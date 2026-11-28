@@ -291,12 +291,16 @@ class Api {
 
   /// Elenco come nel sito: stato '' (tutte), 'transito', 'consegnate', 'bozze'.
   /// {spedizioni: [...], pagina, pagine, totale}
-  static Future<Map<String, dynamic>> leMieSpedizioni({String stato = '', String cerca = '', int pagina = 1}) async {
+  static Future<Map<String, dynamic>> leMieSpedizioni(
+      {String stato = '', String cerca = '', int pagina = 1, String? dataDa, String? dataA}) async {
     final parametri = Uri(queryParameters: {
       'stato': stato,
       'search': cerca,
       'page': '$pagina',
       'page_size': '25',
+      // nota 434: periodo da giorno a giorno (YYYY-MM-DD), insieme alla ricerca
+      if (dataDa != null) 'data_da': dataDa,
+      if (dataA != null) 'data_a': dataA,
     }).query;
     return ((await _getCorpo('/cliente/api/le_mie_spedizioni?$parametri'))['data'] as Map<String, dynamic>?) ?? {};
   }

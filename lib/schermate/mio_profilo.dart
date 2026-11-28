@@ -469,7 +469,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
 
       // --------------------------------------------------------- aspetto (nota 373 V3)
       _Titolo(t.t('aspetto')),
-      const SceltaTema(),
+      const SceltaTema(iconeColorate: true),
       const SizedBox(height: 12),
       const _InterruttoreBiometria(),
       const SizedBox(height: 36),

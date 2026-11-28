@@ -9,7 +9,15 @@ import '../testi.dart';
 /// la scelta attiva e' in grassetto e a colore pieno, le altre in grigio.
 /// La stessa in «Il mio profilo» → «Aspetto» e nella schermata di accesso.
 class SceltaTema extends StatelessWidget {
-  const SceltaTema({super.key});
+  const SceltaTema({super.key, this.iconeColorate = false});
+
+  /// Nota 434 V2 (solo nel Profilo): sole sempre arancione, luna scura col tema chiaro
+  /// e chiara col tema scuro, icone piene per riconoscerle subito. La scritta resta com'era.
+  final bool iconeColorate;
+
+  static const _arancione = Color(0xFFFF9800);
+  static const _lunaScura = Color(0xFF37474F);
+  static const _lunaChiara = Color(0xFFFFF59D);
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +40,21 @@ class SceltaTema extends StatelessWidget {
               ),
               onPressed: () => TemaApp.imposta(valore),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-                Icon(icona, size: 20),
+                Icon(
+                  iconeColorate && valore == ThemeMode.light
+                      ? Icons.light_mode
+                      : iconeColorate && valore == ThemeMode.dark
+                          ? Icons.dark_mode
+                          : icona,
+                  size: 20,
+                  color: !iconeColorate
+                      ? null
+                      : valore == ThemeMode.light
+                          ? _arancione
+                          : valore == ThemeMode.dark
+                              ? (context.temaScuro ? _lunaChiara : _lunaScura)
+                              : null,
+                ),
                 const SizedBox(width: 6),
                 Flexible(
                   child: FittedBox(

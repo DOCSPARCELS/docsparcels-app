@@ -29,6 +29,11 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   final _cerca = TextEditingController();
   Timer? _ritardo;
 
+  /// Nota 434: periodo scelto (da giorno a giorno) e freccina «torna su»
+  DateTimeRange? _periodo;
+  final _scorrimento = ScrollController();
+  bool _frecciaSu = false;
+
   final List<Map<String, dynamic>> _righe = [];
   int _pagina = 0;
   int _pagine = 1;
@@ -50,6 +55,10 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   @override
   void initState() {
     super.initState();
+    _scorrimento.addListener(() {
+      final mostra = _scorrimento.hasClients && _scorrimento.offset > 600;
+      if (mostra != _frecciaSu) setState(() => _frecciaSu = mostra);
+    });
     _schede.addListener(() {
       if (!_schede.indexIsChanging) _ricarica();
     });
@@ -59,6 +68,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   @override
   void dispose() {
     _ritardo?.cancel();
+    _scorrimento.dispose();
     _schede.dispose();
     _cerca.dispose();
     super.dispose();
@@ -116,7 +126,11 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     setState(() => _attesa = true);
     try {
       final r = await Api.leMieSpedizioni(
-          stato: _filtri[_schede.index], cerca: _cerca.text.trim(), pagina: _pagina + 1);
+          stato: _filtri[_schede.index],
+          cerca: _cerca.text.trim(),
+          pagina: _pagina + 1,
+          dataDa: _periodo == null ? null : _iso(_periodo!.start),
+          dataA: _periodo == null ? null : _iso(_periodo!.end));
       if (!mounted || giro != _giro) return;
       setState(() {
         _righe.addAll(((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>());
@@ -137,6 +151,45 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
       setState(() => _errore = e.messaggio ?? _t.errore(e.codice));
     } finally {
       if (mounted && giro == _giro) setState(() => _attesa = false);
+    }
+  }
+
+  static String _iso(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// gg.mm.aa, come nel resto del programma
+  static String _breve(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${(d.year % 100).toString().padLeft(2, '0')}';
+
+  /// Nota 434: filtro per data, da giorno a giorno, insieme alla ricerca
+  Future<void> _scegliPeriodo() async {
+    final oggi = DateTime.now();
+    final scelto = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2015),
+      lastDate: DateTime(oggi.year, oggi.month, oggi.day).add(const Duration(days: 60)),
+      initialDateRange: _periodo,
+      helpText: _t.t('filtro_data'),
+      builder: (c, figlio) => Theme(
+        data: Theme.of(c).copyWith(
+          colorScheme: Theme.of(c).colorScheme.copyWith(primary: Stile.verde, onPrimary: Colors.white),
+        ),
+        child: figlio!,
+      ),
+    );
+    if (scelto == null || !mounted) return;
+    setState(() => _periodo = scelto);
+    _ricarica();
+  }
+
+  void _togliPeriodo() {
+    setState(() => _periodo = null);
+    _ricarica();
+  }
+
+  void _tornaSu() {
+    if (_scorrimento.hasClients) {
+      _scorrimento.animateTo(0, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
     }
   }
 
@@ -181,6 +234,17 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   Widget build(BuildContext context) {
     final t = _t;
     return Scaffold(
+      // Nota 434: con migliaia di spedizioni, un tocco riporta in cima
+      floatingActionButton: _frecciaSu
+          ? FloatingActionButton.small(
+              tooltip: t.t('torna_su'),
+              backgroundColor: Stile.verdePulsanti,
+              foregroundColor: Colors.white,
+              shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+              onPressed: _tornaSu,
+              child: const Icon(Icons.keyboard_arrow_up),
+            )
+          : null,
       appBar: barraApp(
         context,
         titolo: t.t('le_mie_spedizioni'),
@@ -202,7 +266,8 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: TextField(
+              child: Row(children: [
+                Expanded(child: TextField(
                 controller: _cerca,
                 onChanged: _cercaCambiata,
                 textInputAction: TextInputAction.search,
@@ -221,8 +286,32 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                           },
                         ),
                 ),
-              ),
+              )),
+                // Nota 434: calendario accanto alla ricerca, verde quando c'e' un periodo
+                IconButton(
+                  tooltip: t.t('filtro_data'),
+                  onPressed: _scegliPeriodo,
+                  icon: Icon(Icons.date_range, color: _periodo == null ? Stile.grigio : Stile.verde),
+                ),
+              ]),
             ),
+            if (_periodo != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+                    side: const BorderSide(color: Stile.verde),
+                    label: Text('${_breve(_periodo!.start)} – ${_breve(_periodo!.end)}',
+                        style: const TextStyle(color: Stile.verde)),
+                    onPressed: _scegliPeriodo,
+                    deleteIcon: const Icon(Icons.close, size: 18, color: Stile.verde),
+                    deleteButtonTooltipMessage: t.t('togli_date'),
+                    onDeleted: _togliPeriodo,
+                  ),
+                ),
+              ),
             Expanded(child: _elenco(t)),
           ],
         ),
@@ -282,6 +371,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           return false;
         },
         child: ListView.separated(
+          controller: _scorrimento,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           itemCount: righe.length + 1,
           separatorBuilder: (_, __) => const SizedBox(height: 8),
