@@ -18,6 +18,7 @@ import 'prenota_ritiro.dart';
 import 'ritiri.dart';
 import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
+import '../widget/elimina_spedizione.dart';
 
 /// Pagina principale (nota 373 V3): saluto e codice cliente, quattro card (Nuova spedizione,
 /// Preventivo veloce, Le mie spedizioni, Fatture e pagamenti), credito solo per i prepagati,
@@ -34,6 +35,9 @@ class SchermataProfiloState extends State<SchermataProfilo> {
   Map<String, dynamic>? _credito;
   /// Nota 373 V18: le ultime 5 spedizioni, quante fatture ci sono e quante sono da pagare
   List<Map<String, dynamic>> _ultime = [];
+
+  /// Nota 434 V4: testi del sito per eliminare e per la richiesta in corso, come nella lista
+  Map<String, dynamic> _testiElim = {};
   int _fattureTotali = 0;
   int _fattureDaPagare = 0;
   double _totaleDaPagare = 0;
@@ -60,8 +64,10 @@ class SchermataProfiloState extends State<SchermataProfilo> {
         credito = {'attivo': false};
       }
       var ultime = <Map<String, dynamic>>[];
+      var testiElim = _testiElim;
       try {
         final r = await Api.leMieSpedizioni();
+        testiElim = (r['testi_eliminazione'] as Map<String, dynamic>?) ?? testiElim;
         final righe = ((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>();
         // le bozze non sono spedizioni partite (nota 373 V8)
         ultime = righe.where((x) => !const {'bozza', 'da_completare'}.contains('${x['tipo']}')).take(5).toList();
@@ -89,6 +95,7 @@ class SchermataProfiloState extends State<SchermataProfilo> {
         _io = io;
         _credito = credito;
         _ultime = ultime;
+        _testiElim = testiElim;
         _fattureTotali = fattureTotali;
         _fattureDaPagare = daPagare;
         _totaleDaPagare = totaleDaPagare;
@@ -406,20 +413,49 @@ class SchermataProfiloState extends State<SchermataProfilo> {
         for (final riga in _ultime)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: _UltimaSpedizione(riga: riga, apri: _apri),
+            child: _scorrevole(riga),
           ),
       ],
     ]);
+  }
+
+  /// Nota 434 V4: eliminare scorrendo anche dalla home, con le stesse regole e funzioni della lista
+  Widget _scorrevole(Map<String, dynamic> riga) {
+    final card = _UltimaSpedizione(riga: riga, apri: _apri,
+        testoRichiesta: '${_testiElim['elim_richiesta_aperta'] ?? ''}');
+    final azione = riga['da_pagare'] == true ? null : riga['elimina'] as String?;
+    if (azione == null || riga['id'] is! int) return card;
+    return Dismissible(
+      key: ValueKey('home-${riga['tipo']}-${riga['id']}'),
+      direction: DismissDirection.endToStart,
+      background: sfondoElimina(context),
+      confirmDismiss: (_) async {
+        final esito = await eliminaSpedizione(context, riga['id'] as int, azione, _testiElim);
+        if (esito == EsitoEliminazione.richiestaInviata && mounted) {
+          // resta in elenco col riquadro rosso, e non scorre piu'
+          setState(() {
+            riga['elimina'] = null;
+            riga['eliminazione_richiesta'] = true;
+          });
+        }
+        return esito == EsitoEliminazione.eliminata;
+      },
+      onDismissed: (_) => setState(() => _ultime.remove(riga)),
+      child: card,
+    );
   }
 }
 
 /// Nota 373 V18: una delle ultime spedizioni. MOS e data, mittente e destinatario, servizio
 /// con la sua striscia e lo stato; una freccina a destra, si apre toccando la card.
 class _UltimaSpedizione extends StatelessWidget {
-  const _UltimaSpedizione({required this.riga, required this.apri});
+  const _UltimaSpedizione({required this.riga, required this.apri, this.testoRichiesta = ''});
 
   final Map<String, dynamic> riga;
   final Future<void> Function(Widget) apri;
+
+  /// Nota 434 V4: testo del riquadro rosso «Eliminazione richiesta»
+  final String testoRichiesta;
 
   static const _arancio = Color(0xFFFF9800);
 
@@ -487,6 +523,11 @@ class _UltimaSpedizione extends StatelessWidget {
                       style: TextStyle(color: scuro, fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
             ]),
+            // Nota 434 V4: richiesta di eliminazione in corso, come nella lista e nella scheda
+            if (riga['eliminazione_richiesta'] == true) ...[
+              const SizedBox(height: 6),
+              RiquadroEliminazioneRichiesta(testo: testoRichiesta),
+            ],
           ]),
         ),
         Icon(Icons.chevron_right, color: Stile.grigio),

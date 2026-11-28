@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../servizi/api.dart';
+import '../widget/elimina_spedizione.dart';
 import '../servizi/notifiche.dart';
 import '../stile.dart';
 import '../widget/barra.dart';
@@ -274,7 +275,16 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   @override
   Widget build(BuildContext context) {
     final t = _t;
-    return Scaffold(
+    // Nota 434 V4: richiesta di eliminazione partita da qui, tornando la lista si rilegge
+    return PopScope(
+      canPop: !_cambiata,
+      onPopInvokedWithResult: (fatto, _) {
+        if (!fatto) {
+          _cambiata = false;
+          Navigator.of(context).pop(true);
+        }
+      },
+      child: Scaffold(
       appBar: barraApp(context, prefisso: 'MOS', titolo: _mosGruppi(widget.id), azioni: [
         IconButton(tooltip: t.t('aggiorna'), icon: const Icon(Icons.refresh), onPressed: _attesa ? null : _carica),
       ]),
@@ -294,11 +304,36 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                   )
                 : RefreshIndicator(onRefresh: _carica, child: _contenuto(t)),
       ),
-    );
+    ));
+  }
+
+  /// Nota 434 V4: «Elimina» nella scheda, con le regole dello scorrimento nella lista (nota 406)
+  bool _cambiata = false;
+
+  Future<void> _eliminaDaScheda() async {
+    final s = _sped ?? {};
+    final azione = s['elimina'] as String?;
+    if (azione == null) return;
+    final testi = (s['testi_eliminazione'] as Map?)?.cast<String, dynamic>() ?? {};
+    final esito = await eliminaSpedizione(context, widget.id, azione, testi);
+    if (!mounted) return;
+    if (esito == EsitoEliminazione.eliminata) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    if (esito == EsitoEliminazione.richiestaInviata) {
+      _cambiata = true;
+      setState(() {
+        s['elimina'] = null;
+        s['eliminazione_richiesta'] = true;
+      });
+    }
   }
 
   Widget _contenuto(Testi t) {
     final s = _sped ?? {};
+    final elimina = !widget.vecchia && s['elimina'] != null && s['eliminazione_richiesta'] != true;
+    final testiElim = (s['testi_eliminazione'] as Map?) ?? {};
     final totale = s['totale'] as num?;
     final colli = ((s['colli'] as List?) ?? []).whereType<Map>().toList();
     final peso = s['peso_tassato'] as num?;
@@ -309,6 +344,12 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Nota 434 V4: richiesta di eliminazione gia' partita (dalla lista o da qui)
+        if (s['eliminazione_richiesta'] == true)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: RiquadroEliminazioneRichiesta(testo: '${testiElim['elim_richiesta_aperta'] ?? ''}'),
+          ),
         // Nota 373 V18: spedizione non ancora generata (richiesta) = in lavorazione, in sola lettura
         if (s['generata'] == false)
           Padding(
@@ -378,7 +419,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           const SizedBox(height: 20),
           _titolo(t.t('documenti_spedizione')),
             // Nota 373 V17: «Invia» ed «Etichetta» dentro Documenti (un solo «Etichetta»)
-          if (!widget.vecchia && (invia || etichetta != null)) ...[
+          if (!widget.vecchia && (invia || etichetta != null || elimina)) ...[
             Row(children: [
               if (invia)
                 Expanded(
@@ -411,6 +452,21 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                         : const Icon(Icons.picture_as_pdf, size: 20, color: Color(0xFFFA0F00)),
                     label: Text(t.t('doc_etichetta_breve')),
                     onPressed: _scaricando == null ? () => _apriDocumento(etichetta) : null,
+                  ),
+                ),
+              // Nota 434 V4: stesse regole dello scorrimento nella lista
+              if (elimina && (invia || etichetta != null)) const SizedBox(width: 10),
+              if (elimina)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Stile.rosso,
+                      side: const BorderSide(color: Stile.rosso),
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    label: Text(t.t('elimina')),
+                    onPressed: _scaricando == null ? _eliminaDaScheda : null,
                   ),
                 ),
             ]),
