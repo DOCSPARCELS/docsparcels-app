@@ -143,8 +143,10 @@ class Api {
       _risposta(await _manda(() async => http.get(_url('/app/api/io'), headers: await _intestazioni())));
 
   /// GET /cliente/api/credito: saldo del credito prepagato ({'attivo': false} se non c'e').
-  static Future<Map<String, dynamic>> credito() async =>
-      _risposta(await _manda(() async => http.get(_url('/cliente/api/credito'), headers: await _intestazioni())));
+  /// Nota 434 V6: [soloSaldo] per la home, senza scaricare i movimenti.
+  static Future<Map<String, dynamic>> credito({bool soloSaldo = false}) async => _risposta(await _manda(() async =>
+      http.get(_url(soloSaldo ? '/cliente/api/credito?solo_saldo=1' : '/cliente/api/credito'),
+          headers: await _intestazioni())));
 
   /// GET /api/nazioni/elenco: tutte le nazioni con codice, nome, alias e se il CAP e' obbligatorio.
   static Future<List<Map<String, dynamic>>> nazioni() async {

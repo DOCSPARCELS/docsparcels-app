@@ -38,7 +38,8 @@ class _SchermataPagamentoCartaState extends State<SchermataPagamentoCarta> {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Stile.sfondo)
+      // nota 434 V6: fondo chiaro col tema chiaro (mentre la pagina carica si vedeva nero)
+      ..setBackgroundColor(Stile.temaScuro ? Stile.sfondo : Colors.white)
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) => setState(() => _caricamento = true),
         onPageFinished: (url) {

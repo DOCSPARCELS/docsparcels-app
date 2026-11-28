@@ -9,6 +9,10 @@ import 'package:flutter/material.dart';
 class Stile {
   static const Color verdePulsanti = Color(0xFF1A6B3C);
   static const Color verde = Color(0xFF4CAF50);
+
+  /// Nota 434 V6: verde delle scritte (importi, titoli, link). Nel tema chiaro piu' scuro, perche'
+  /// il #4CAF50 sul bianco si legge poco; nel tema scuro resta il verde chiaro. I pulsanti non cambiano.
+  static Color get verdeTesto => temaScuro ? verde : const Color(0xFF2E7D32);
   /// Testi secondari. Nota 373 V14: nel tema chiaro un grigio scuro ben leggibile sul bianco,
   /// nel tema scuro com'era. [temaScuro] lo aggiorna l'app a ogni cambio di tema (main.dart).
   static bool temaScuro = false;
@@ -166,7 +170,7 @@ class Colori {
     testo: Color(0xFF1E1E1E),
     cerchioIcona: Color(0xFFDCEFE0),
     fondoCampi: Color(0xFFE9EBEE),
-    grigioLeggero: Color(0xFFA0A0A0),
+    grigioLeggero: Color(0xFF7A7A7A), // nota 434 V6: piu' leggibile sul bianco
   );
 }
 

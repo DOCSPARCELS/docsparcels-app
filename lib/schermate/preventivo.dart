@@ -69,6 +69,19 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   String? _errore;
   bool _attesa = false;
 
+  /// Nota 434 V6: azienda (0) o privato (1), come nella nuova spedizione, cosi' il prezzo e' lo stesso
+  int? _residenziale;
+
+  /// Nota 434 V6: nazioni UE e territori fuori dogana, per avvisare subito della merce fuori UE
+  Set<String> _ue = {};
+  Map<String, dynamic> _territori = {};
+
+  bool get _fuoriUe =>
+      _tipologiaDaUsare != _tipologiaDocumenti &&
+      _arrivo.nazione != null &&
+      _ue.isNotEmpty &&
+      Api.fuoriUe('${_arrivo.nazione?['codice'] ?? ''}', _arrivo.cap.text, _ue, _territori);
+
   @override
   void initState() {
     super.initState();
@@ -88,6 +101,13 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   Future<void> _caricaNazioni() async {
     try {
       final r = await Future.wait([Api.nazioni(), Api.datiNuovaSpedizione()]);
+      try {
+        final ue = await Api.nazioniUe();
+        _ue = ue.codici;
+        _territori = ue.territori;
+      } on ErroreApi catch (_) {
+        // senza l'elenco UE l'avviso non compare: lo dira' la nuova spedizione
+      }
       final nazioni = r[0] as List<Map<String, dynamic>>;
       // Nota 373 V18: partenza gia' compilata con l'indirizzo del cliente
       final m = ((r[1] as Map<String, dynamic>)['mittente'] as Map?) ?? {};
@@ -129,6 +149,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     for (var i = 0; i < _colli.length; i++) {
       if (_numero(_colli[i].peso) <= 0) mancanti.add('peso_$i');
     }
+    if (_residenziale == null) mancanti.add('residenziale');
     return mancanti;
   }
 
@@ -216,6 +237,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         'dest_cap': _arrivo.cap.text.trim(),
         'mitt_citta': _partenza.citta.text.trim(),
         'dest_citta': _arrivo.citta.text.trim(),
+        'residenziale': _residenziale,
         'colli': [
           for (final c in _colli)
             {
@@ -315,6 +337,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                   }
               ],
               'servizio_id': tariffa['id'],
+              'residenziale': _residenziale,
             })));
   }
 
@@ -339,7 +362,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   Widget _titolo(String testo, {VoidCallback? rubrica}) => Padding(
         padding: EdgeInsets.only(top: rubrica == null ? 20 : 8, bottom: rubrica == null ? 10 : 2),
         child: Row(children: [
-          Expanded(child: Text(testo, style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600))),
           // Nota 373 V11: come nel gestionale, l'iconcina apre la rubrica
           if (rubrica != null)
             IconButton(
@@ -535,7 +558,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             Center(
               // nota 373 V23: senza bordo
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: Stile.verde),
+                style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
                 icon: const Icon(Icons.swap_vert),
                 label: Text(testi.t('inverti')),
                 onPressed: _inverti,
@@ -543,7 +566,27 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             ),
             _titolo(testi.t('arrivo'), rubrica: () => _dallaRubrica(_arrivo)),
             _luogo(testi, _arrivo, 'a'),
-            const SizedBox(height: 20),
+            // Nota 434 V6: azienda o privato, come nella nuova spedizione (cambia il prezzo)
+            const SizedBox(height: 12),
+            Text(testi.t('destinatario_e'),
+                style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio)),
+            Row(children: [
+              for (final (valore, chiave) in [(0, 'azienda'), (1, 'privato')])
+                Expanded(
+                  child: RadioListTile<int>(
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: Stile.verde,
+                    value: valore,
+                    groupValue: _residenziale,
+                    title: Text(testi.t(chiave)),
+                    onChanged: (v) {
+                      setState(() => _residenziale = v);
+                      _cambiato();
+                    },
+                  ),
+                ),
+            ]),
+            const SizedBox(height: 8),
             SegmentedButton<int>(
               style: SegmentedButton.styleFrom(
                 selectedBackgroundColor: Stile.verdePulsanti,
@@ -561,11 +604,18 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                 _cambiato();
               },
             ),
+            // Nota 434 V6: merce fuori UE detta subito, non al passo dei colli della spedizione
+            if (_fuoriUe)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(testi.t('fuori_ue_avviso'),
+                    textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso, fontSize: 13)),
+              ),
             const SizedBox(height: 20),
             for (var i = 0; i < _colli.length; i++) _collo(testi, i),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: Stile.verde,
+                foregroundColor: Stile.verdeTesto,
                 side: BorderSide(color: Stile.bordoVerde),
                 shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
                 minimumSize: const Size.fromHeight(44),

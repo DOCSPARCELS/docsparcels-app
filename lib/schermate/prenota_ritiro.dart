@@ -322,7 +322,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
 
   Widget _titolo(String testo) => Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 10),
-        child: Text(testo, style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600)),
+        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
       );
 
   String _dataBreve(String? iso) =>

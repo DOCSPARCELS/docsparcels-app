@@ -13,6 +13,7 @@ import '../stile.dart';
 import '../widget/barra.dart';
 import '../testi.dart';
 import 'entrata.dart';
+import 'pagamenti_fatture.dart';
 import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
 
@@ -71,8 +72,22 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
         }
       }
       if (passaggi.isEmpty) passaggi = _dalloStorico(sped['storico']);
+      // Nota 434 V6: spedizione in attesa di pagamento, come nell'elenco (stessa lettura)
+      Map<String, dynamic>? daPagare;
+      if (!widget.vecchia) {
+        try {
+          final aperti = await Api.pagamentiAperti();
+          daPagare = ((aperti['spedizioni'] as List?) ?? [])
+              .cast<Map<String, dynamic>>()
+              .where((s) => s['id'] == widget.id)
+              .firstOrNull;
+        } on ErroreApi catch (e) {
+          if (e.codice == 'chiave_non_valida') rethrow;
+        }
+      }
       if (!mounted) return;
       setState(() {
+        _daPagare = daPagare;
         _sped = sped;
         _passaggi = passaggi;
         _documenti = documenti;
@@ -310,6 +325,18 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   /// Nota 434 V4: «Elimina» nella scheda, con le regole dello scorrimento nella lista (nota 406)
   bool _cambiata = false;
 
+  /// Nota 434 V6: richiesta di pagamento aperta per questa spedizione (null = niente da pagare)
+  Map<String, dynamic>? _daPagare;
+
+  Future<void> _paga() async {
+    final metodi = (((_daPagare?['pagamento'] as Map?)?['metodi'] as List?) ?? ['carta', 'bonifico']).cast<String>();
+    final cambiato = await pagaCon(context, metodi, (m) => Api.pagaSpedizione(widget.id, m));
+    if (cambiato && mounted) {
+      _cambiata = true;
+      _carica();
+    }
+  }
+
   Future<void> _eliminaDaScheda() async {
     final s = _sped ?? {};
     final azione = s['elimina'] as String?;
@@ -359,6 +386,21 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                     color: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00),
                     fontWeight: FontWeight.w700)),
           ),
+        // Nota 434 V6: «Paga» anche qui, non solo nell'elenco
+        if (_daPagare != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Stile.verdePulsanti,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(44),
+              ),
+              icon: const Icon(Icons.payment, size: 20),
+              label: Text('${t.t('paga')} ${SchermataProfiloState.euro((_daPagare!['importo'] as num?) ?? 0, t.lingua)}'),
+              onPressed: _paga,
+            ),
+          ),
         // Nota 373 V8: niente stato qui (c'e' il tracciamento sotto); importo a destra con la sua scritta
         if (totale != null)
           Row(
@@ -367,7 +409,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
               Text(t.t('costo_spedizione'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
               const SizedBox(width: 10),
               Text(SchermataProfiloState.euro(totale, t.lingua),
-                  style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 16)),
+                  style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
             ],
           ),
         if (s['ruolo'] == 'mittente') ...[
@@ -419,7 +461,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           const SizedBox(height: 20),
           _titolo(t.t('documenti_spedizione')),
             // Nota 373 V17: «Invia» ed «Etichetta» dentro Documenti (un solo «Etichetta»)
-          if (!widget.vecchia && (invia || etichetta != null || elimina)) ...[
+          if (!widget.vecchia && (invia || etichetta != null)) ...[
             Row(children: [
               if (invia)
                 Expanded(
@@ -454,22 +496,23 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                     onPressed: _scaricando == null ? () => _apriDocumento(etichetta) : null,
                   ),
                 ),
-              // Nota 434 V4: stesse regole dello scorrimento nella lista
-              if (elimina && (invia || etichetta != null)) const SizedBox(width: 10),
-              if (elimina)
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Stile.rosso,
-                      side: const BorderSide(color: Stile.rosso),
-                      minimumSize: const Size.fromHeight(44),
-                    ),
-                    icon: const Icon(Icons.delete_outline, size: 20),
-                    label: Text(t.t('elimina')),
-                    onPressed: _scaricando == null ? _eliminaDaScheda : null,
-                  ),
-                ),
             ]),
+            const SizedBox(height: 4),
+          ],
+          // Nota 434 V4 e V6: «Elimina» su una riga sua (tre pulsanti in fila erano troppo stretti),
+          // stesse regole dello scorrimento nella lista
+          if (elimina) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Stile.rosso,
+                side: const BorderSide(color: Stile.rosso),
+                minimumSize: const Size.fromHeight(44),
+              ),
+              icon: const Icon(Icons.delete_outline, size: 20),
+              label: Text(t.t('elimina')),
+              onPressed: _scaricando == null ? _eliminaDaScheda : null,
+            ),
             const SizedBox(height: 4),
           ],
           if (altri.isEmpty && etichetta == null)
@@ -482,7 +525,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
               padding: const EdgeInsets.only(top: 8),
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Stile.verde,
+                  foregroundColor: Stile.verdeTesto,
                   side: BorderSide(color: Stile.bordoVerde),
                   shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
                   minimumSize: const Size.fromHeight(44),
@@ -553,7 +596,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
 
   Widget _titolo(String testo) => Padding(
         padding: const EdgeInsets.only(bottom: 4),
-        child: Text(testo, style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600)),
+        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
       );
 
   Widget _riga(String etichetta, String valore) {
@@ -603,9 +646,10 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     final cerca = parti.map((v) => '${v ?? ''}'.trim()).where((v) => v.isNotEmpty).join(', ');
     if (cerca.isEmpty) return const SizedBox.shrink();
     return IconButton(
-      tooltip: 'Google',
+      tooltip: Testi.di(context).t('apri_mappa'),
       visualDensity: VisualDensity.compact,
-      icon: Image.asset('assets/immagini/google_g.png', width: 20, height: 20),
+      // Nota 434 V6: icona della mappa (la «G» di Google come pulsante non va bene per il marchio)
+      icon: Icon(Icons.place_outlined, size: 22, color: Stile.verdeTesto),
       onPressed: () async {
         final url = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': cerca});
         try {
@@ -658,7 +702,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p['testo'] ?? '', style: TextStyle(fontSize: 13, color: ultimo ? Stile.verde : null)),
+                Text(p['testo'] ?? '', style: TextStyle(fontSize: 13, color: ultimo ? Stile.verdeTesto : null)),
                 if ((p['luogo'] ?? '').isNotEmpty)
                   Text(p['luogo']!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
                 if (quando.isNotEmpty) Text(quando, style: TextStyle(color: Stile.grigio, fontSize: 12)),

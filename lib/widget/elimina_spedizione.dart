@@ -18,7 +18,8 @@ Future<EsitoEliminazione> eliminaSpedizione(
     context: context,
     builder: (c) => AlertDialog(
       shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-      content: Text(richiesta ? '${testi['elim_conferma'] ?? ''}' : t.t('conferma_elimina_bozza'),
+      // nota 434 V6: testo dell'app se il server non lo manda
+      content: Text(richiesta ? _testo(testi['elim_conferma'], t.t('elim_conferma_riserva')) : t.t('conferma_elimina_bozza'),
           textAlign: TextAlign.center),
       actions: [
         Row(children: [
@@ -46,12 +47,19 @@ Future<EsitoEliminazione> eliminaSpedizione(
       return EsitoEliminazione.eliminata;
     }
     final messaggio = await Api.richiediEliminazione(id);
-    if (context.mounted) await avvisoEliminazione(context, messaggio ?? '${testi['elim_richiesta_inviata'] ?? ''}');
+    if (context.mounted) {
+      await avvisoEliminazione(context, _testo(messaggio ?? testi['elim_richiesta_inviata'], t.t('elim_richiesta_inviata_riserva')));
+    }
     return EsitoEliminazione.richiestaInviata;
   } on ErroreApi catch (e) {
     if (context.mounted) await avvisoEliminazione(context, e.messaggio ?? t.errore(e.codice));
   }
   return EsitoEliminazione.niente;
+}
+
+String _testo(dynamic dalServer, String riserva) {
+  final s = '${dalServer ?? ''}'.trim();
+  return s.isEmpty ? riserva : s;
 }
 
 Future<void> avvisoEliminazione(BuildContext context, String testo) => showDialog<void>(
@@ -79,7 +87,8 @@ class RiquadroEliminazioneRichiesta extends StatelessWidget {
           const Icon(Icons.delete_outline, color: Stile.rosso, size: 16),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(testo, style: const TextStyle(color: Stile.rosso, fontSize: 12, fontWeight: FontWeight.w600)),
+            child: Text(_testo(testo, Testi.di(context).t('elim_richiesta_aperta_riserva')),
+                style: const TextStyle(color: Stile.rosso, fontSize: 12, fontWeight: FontWeight.w600)),
           ),
         ]),
       );

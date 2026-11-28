@@ -88,8 +88,13 @@ class Notifiche {
     nav.push(MaterialPageRoute(builder: (_) => SchermataDettaglioSpedizione(id: id)));
   }
 
+  /// Nota 434 V6: telefono gia' registrato in questa apertura dell'app, con questa lingua
+  static String? _registratoPer;
+
   /// Da chiamare con la chiave valida (dopo l'entrata o all'apertura del profilo).
+  /// Nota 434 V6: una volta sola per apertura dell'app (di nuovo solo se cambia la lingua).
   static Future<void> attiva(String lingua) async {
+    if (_registratoPer == lingua) return;
     _lingua = lingua;
     try {
       final messaggi = FirebaseMessaging.instance;
@@ -100,6 +105,7 @@ class Notifiche {
       if (codice == null) return;
       _codice = codice;
       await Api.registraTelefono(codice, Platform.isIOS ? 'ios' : 'android', lingua, concesso);
+      _registratoPer = lingua;
       if (!_ascolto) {
         _ascolto = true;
         // Firebase a volte cambia il codice: il gestionale va aggiornato
@@ -118,6 +124,7 @@ class Notifiche {
   /// All'uscita: il telefono non riceve piu' notifiche per questo account.
   static Future<void> disattiva() async {
     _profiloPronto = false;
+    _registratoPer = null; // nota 434 V6: al prossimo accesso si registra di nuovo
     _daAprire = null;
     mostraNumero(0);
     final codice = _codice ?? await _codiceAttuale();

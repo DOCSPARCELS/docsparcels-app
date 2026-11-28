@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nota 434 V6: nome sotto l'icona, con apostrofo e & (nel manifest andrebbero scritti a parte) -->
+<resources>
+    <string name="app_name">Doc\'s &amp; Parcels</string>
+</resources>

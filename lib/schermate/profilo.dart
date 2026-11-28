@@ -56,39 +56,44 @@ class SchermataProfiloState extends State<SchermataProfilo> {
       _errore = null;
     });
     try {
-      final io = await Api.io();
-      Map<String, dynamic>? credito;
-      try {
-        credito = await Api.credito();
-      } on ErroreApi {
-        credito = {'attivo': false};
+      // Nota 434 V6: le letture partono tutte insieme; una che non riesce non ferma le altre
+      // (solo la chiave non valida riporta all'entrata). Il credito senza i movimenti.
+      Future<Map<String, dynamic>?> facoltativa(Future<Map<String, dynamic>> chiamata) async {
+        try {
+          return await chiamata;
+        } on ErroreApi catch (e) {
+          if (e.codice == 'chiave_non_valida') rethrow;
+          return null;
+        }
       }
+
+      final letture = await Future.wait<Map<String, dynamic>?>([
+        Api.io(),
+        Api.credito(soloSaldo: true).then<Map<String, dynamic>?>((c) => c, onError: (_) => {'attivo': false}),
+        facoltativa(Api.leMieSpedizioni()),
+        facoltativa(Api.fatture(perPagina: 1)),
+        facoltativa(Api.pagamentiAperti()),
+      ]);
+      final io = letture[0]!;
+      final Map<String, dynamic>? credito = letture[1];
       var ultime = <Map<String, dynamic>>[];
       var testiElim = _testiElim;
-      try {
-        final r = await Api.leMieSpedizioni();
+      final r = letture[2];
+      if (r != null) {
         testiElim = (r['testi_eliminazione'] as Map<String, dynamic>?) ?? testiElim;
         final righe = ((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>();
         // le bozze non sono spedizioni partite (nota 373 V8)
         ultime = righe.where((x) => !const {'bozza', 'da_completare'}.contains('${x['tipo']}')).take(5).toList();
-      } on ErroreApi catch (e) {
-        if (e.codice == 'chiave_non_valida') rethrow;
       }
-      // Nota 373 V22: le due letture sono separate, una che non riesce non fa sparire la card Fatture
+      // Nota 373 V22: le letture sono separate, una che non riesce non fa sparire la card Fatture
       var fattureTotali = _fattureTotali;
       var daPagare = _fattureDaPagare;
       var totaleDaPagare = _totaleDaPagare;
-      try {
-        fattureTotali = ((await Api.fatture(perPagina: 1))['totale_fatture'] as num?)?.toInt() ?? 0;
-      } on ErroreApi catch (e) {
-        if (e.codice == 'chiave_non_valida') rethrow;
-      }
-      try {
-        final f = ((await Api.pagamentiAperti())['fatture'] as Map?) ?? {};
+      if (letture[3] != null) fattureTotali = (letture[3]!['totale_fatture'] as num?)?.toInt() ?? 0;
+      if (letture[4] != null) {
+        final f = (letture[4]!['fatture'] as Map?) ?? {};
         daPagare = (f['quante'] as num?)?.toInt() ?? 0;
         totaleDaPagare = (f['totale'] as num?)?.toDouble() ?? 0;
-      } on ErroreApi catch (e) {
-        if (e.codice == 'chiave_non_valida') rethrow;
       }
       if (!mounted) return;
       setState(() {
@@ -310,7 +315,7 @@ class SchermataProfiloState extends State<SchermataProfilo> {
       const SizedBox(height: 4),
       Text.rich(TextSpan(children: [
         TextSpan(text: '${t.t('codice_cliente')} ', style: TextStyle(color: Stile.grigio)),
-        TextSpan(text: '${_io?['codice'] ?? '-'}', style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600)),
+        TextSpan(text: '${_io?['codice'] ?? '-'}', style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
       ]), textAlign: TextAlign.center),
       const SizedBox(height: 20),
       // 24.11.26: quadrati piu' piccoli di una volta, con un po' di margine ai lati
@@ -376,7 +381,7 @@ class SchermataProfiloState extends State<SchermataProfilo> {
                   // 23.11.26: stessa grandezza delle scritte delle quattro voci (16), colori di prima
                   Expanded(child: Text(t.t('saldo'), style: TextStyle(color: Stile.grigio, fontSize: 16))),
                   Text(euro((_credito?['saldo'] as num?) ?? 0, t.lingua),
-                      style: const TextStyle(color: Stile.verde, fontSize: 16, fontWeight: FontWeight.w700)),
+                      style: TextStyle(color: Stile.verdeTesto, fontSize: 16, fontWeight: FontWeight.w700)),
                 ]),
               ),
             ),
@@ -408,7 +413,7 @@ class SchermataProfiloState extends State<SchermataProfilo> {
       ],
       if (_ultime.isNotEmpty) ...[
         const SizedBox(height: 20),
-        Text(t.t('ultime_spedizioni'), style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600)),
+        Text(t.t('ultime_spedizioni'), style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         for (final riga in _ultime)
           Padding(

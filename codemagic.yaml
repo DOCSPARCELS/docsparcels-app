@@ -27,7 +27,7 @@ workflows:
         - ios_firma
       vars:
         APP_STORE_APPLE_ID: "6837154046"   # numero dell'app in App Store Connect
-        VERSIONE_APP: "0.1.0"
+        VERSIONE_APP: "1.0.0"
     scripts:
       - name: File di Firebase (solo durante la compilazione, mai nel repository)
         script: |

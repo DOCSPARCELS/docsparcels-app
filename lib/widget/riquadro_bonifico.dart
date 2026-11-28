@@ -39,7 +39,17 @@ class RiquadroBonifico {
                 trailing: IconButton(
                   tooltip: t.t('copia'),
                   icon: const Icon(Icons.copy, size: 18, color: Stile.verde),
-                  onPressed: () => Clipboard.setData(ClipboardData(text: r[1].replaceAll(' ', r[0] == 'IBAN' ? '' : ' '))),
+                  // Nota 434 V6: si dice «Copiato»; l'importo si copia senza «€», come lo vuole la banca
+                  onPressed: () async {
+                    var testo = r[1].replaceAll(' ', r[0] == 'IBAN' ? '' : ' ');
+                    if (testo.trim().startsWith('€')) testo = testo.replaceAll('€', '').trim();
+                    await Clipboard.setData(ClipboardData(text: testo));
+                    if (c.mounted) {
+                      ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(
+                          content: Text(t.t('copiato'), textAlign: TextAlign.center),
+                          duration: const Duration(seconds: 2)));
+                    }
+                  },
                 ),
               ),
           ]),

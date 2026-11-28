@@ -539,7 +539,7 @@ class _Titolo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(testo, style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 16)),
+        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
       );
 }
 
@@ -966,7 +966,7 @@ class _SchermataContattoState extends State<SchermataContatto> {
           _campo('telefono_op', t.t('telefono'), tastiera: TextInputType.phone),
           _campo('email_op', t.t('email_campo'), tastiera: TextInputType.emailAddress),
           const SizedBox(height: 8),
-          Text(t.t('ritiro_abituale'), style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600)),
+          Text(t.t('ritiro_abituale'), style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: _campo('ritiro_ora_mattino_dalle', '${t.t('mattino')} ${t.t('dalle')}', ora: true)),

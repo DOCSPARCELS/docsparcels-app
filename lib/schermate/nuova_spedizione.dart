@@ -117,6 +117,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   final _dest = _Sezione();
   final List<_Collo> _colli = [_Collo()];
   final _descrizione = TextEditingController();
+
+  /// Nota 434 V6: assicurazione come sul sito: valore in euro sulla merce, «E» (copertura) sui documenti
+  final _assicurazione = TextEditingController();
+  bool _coperturaDocumenti = false;
+
+  String get _assicurazionePerServer => _documenti
+      ? (_coperturaDocumenti ? 'E' : '')
+      : _assicurazione.text.replaceAll('€', '').replaceAll(' ', '').replaceAll(',', '.').trim();
   bool _documenti = false;
   int? _residenziale; // 0 azienda, 1 privato
   String? _dataSpedizione; // AAAA-MM-GG
@@ -157,7 +165,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     for (final c in _colli) {
       c.dispose();
     }
-    for (final c in [_descrizione, _puntoRitiro, _noteRitiro]) {
+    for (final c in [_descrizione, _assicurazione, _puntoRitiro, _noteRitiro]) {
       c.dispose();
     }
     super.dispose();
@@ -213,6 +221,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     _dest.compila(sezione('dest'), _nazione(v('dest_codice_nazione')) ?? _nazione('IT'));
     _dest.codiceRubrica = v('dest_codice_rubrica').isEmpty ? null : v('dest_codice_rubrica');
     _descrizione.text = v('descrizione_contenuto');
+    // Nota 434 V6: assicurazione della bozza
+    _coperturaDocumenti = v('copertura_documenti') == '1';
+    final assicurato = double.tryParse(v('valore_assicurato')) ?? 0;
+    _assicurazione.text = assicurato > 0 ? _numeroLingua(assicurato, decimali: 0) : '';
     // la scelta azienda/privato sta in residenziale_radio; «residenziale» e' l'importo
     final res = int.tryParse(v('residenziale_radio'));
     _residenziale = res == null ? null : (res == 1 ? 1 : 0);
@@ -246,6 +258,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     final scelta = v('ritiro_scelta').toLowerCase();
     if (scelta == 'si' || scelta == 'no') _ritiro = scelta == 'si';
     if (v('ritiro_data').length >= 10) _ritiroData = v('ritiro_data').substring(0, 10);
+    // Nota 434 V6: data di ritiro ormai passata nella bozza: si propone la prima data valida
+    if (_ritiroData != null && _dataSpedizione != null && _ritiroData!.compareTo(_dataSpedizione!) < 0) {
+      _ritiroData = _dataSpedizione;
+    }
     for (final chiave in _orari.keys.toList()) {
       if (RegExp(r'^\d{2}:\d{2}').hasMatch(v(chiave))) _orari[chiave] = v(chiave).substring(0, 5);
     }
@@ -291,6 +307,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     lato(_mitt, p['mitt'] as Map?, mittente: true);
     lato(_dest, p['dest'] as Map?, mittente: false);
     _documenti = p['documenti'] == true;
+    // Nota 434 V6: azienda o privato scelto nel preventivo
+    final res = p['residenziale'];
+    if (res is int) _residenziale = res == 1 ? 1 : 0;
     final colli = ((p['colli'] as List?) ?? []).cast<Map>();
     if (colli.isNotEmpty) {
       for (final c in _colli) {
@@ -407,6 +426,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         'colli': _colliPerServer,
         'descrizione_contenuto': _descrizione.text.trim(),
         'residenziale': _residenziale,
+        'assicurazione': _assicurazionePerServer, // nota 434 V6
         'data_spedizione': _dataSpedizione,
         'servizio_id': _servizio?['id'],
         'agenzia_point_mittente': _puntoMittente == null ? '' : jsonEncode(_puntoMittente),
@@ -613,6 +633,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         'mitt_cap': _mitt.cap.text.trim(),
         'dest_cap': _dest.cap.text.trim(),
         'residenziale': _residenziale,
+        'assicurazione': _assicurazionePerServer, // nota 434 V6
         'colli': _colliPerServer,
       });
       _servizi = servizi;
@@ -796,6 +817,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ..._sezionePerServer('dest', _dest),
         'colli': _colliPerServer,
         'residenziale': _residenziale,
+        'assicurazione': _assicurazionePerServer, // nota 434 V6
       });
     } on ErroreApi catch (e) {
       await _gestisciErrore(e);
@@ -861,7 +883,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   Widget _pulsanteBordo(String testo, VoidCallback? azione, {IconData? icona}) => OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
-          foregroundColor: Stile.verde,
+          foregroundColor: Stile.verdeTesto,
           side: BorderSide(color: Stile.bordoVerde),
           shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
           minimumSize: const Size.fromHeight(44),
@@ -871,9 +893,31 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         onPressed: azione,
       );
 
+  /// Nota 434 V6: cosa costa l'assicurazione (percentuale del valore, con un minimo)
+  String? _testoAssicurazione(Testi t) {
+    final a = (_dati['assicurazione'] as Map?) ?? {};
+    final perc = (a['percentuale'] as num?) ?? num.tryParse('${a['percentuale'] ?? ''}');
+    final minimo = (a['minimo'] as num?) ?? num.tryParse('${a['minimo'] ?? ''}');
+    if (perc == null || perc <= 0) return null;
+    return t.t('assicurazione_costo')
+        .replaceAll('{percentuale}', '% ${_numeroLingua(perc, decimali: perc == perc.roundToDouble() ? 0 : 2)}')
+        .replaceAll('{minimo}', '€ ${_numeroLingua(minimo ?? 0, decimali: 2)}');
+  }
+
+  /// Nota 434 V6: destinazione fuori UE (la merce si spedisce dal sito, i documenti da qui)
+  bool get _destFuoriUe =>
+      _dest.nazione != null && Api.fuoriUe('${_dest.nazione?['codice'] ?? ''}', _dest.cap.text, _ue, _territori);
+
   Widget _sezione(String pre, _Sezione s) {
     final t = _t;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // Nota 434 V6: detto subito, non al passo dei colli
+      if (pre == 'dest' && _destFuoriUe)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(t.t('fuori_ue_avviso'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso, fontSize: 13)),
+        ),
       _campo(s.societa, t.t('societa'), '${pre}_societa', sezione: s, maiuscole: TextCapitalization.words),
       _campo(s.contatto, t.t('nome'), '${pre}_contatto', sezione: s, maiuscole: TextCapitalization.words),
       Padding(
@@ -1046,6 +1090,29 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }, icona: Icons.add),
       const SizedBox(height: 16),
       _campo(_descrizione, t.t('descrizione_contenuto'), 'descrizione', max: 15),
+      // Nota 434 V6: assicurazione, come sul sito (percentuale e minimo del cliente)
+      if (_documenti)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          activeColor: Stile.verde,
+          value: _coperturaDocumenti,
+          title: Text(t.t('copertura_documenti')),
+          onChanged: (v) => setState(() => _coperturaDocumenti = v),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: TextField(
+            controller: _assicurazione,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: t.t('assicurazione'),
+              prefixText: '€ ',
+              helperText: _testoAssicurazione(t),
+              helperMaxLines: 2,
+            ),
+          ),
+        ),
       Text(t.t('destinatario_e'),
           style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio)),
       Row(children: [
@@ -1105,7 +1172,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(_euro(s['totale'] as num?),
-                          style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 16)),
+                          style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
                       if (s['iva_inclusa'] == true) Text(t.t('iva_inclusa'), style: const TextStyle(fontSize: 11)),
                     ],
                   ),
@@ -1171,11 +1238,19 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   Future<void> _scegliData(void Function(String) imposta, String? attuale) async {
     final primo = DateTime.tryParse(_dataSpedizione ?? '') ?? DateTime.now();
+    final ultimo = primo.add(const Duration(days: 60));
+    // Nota 434 V6: una data fuori dal calendario (es. ritiro passato in una bozza) non deve
+    // impedirgli di aprirsi: si parte dal primo giorno valido, mai sabato o domenica
+    var iniziale = DateTime.tryParse(attuale ?? '') ?? primo;
+    if (iniziale.isBefore(primo) || iniziale.isAfter(ultimo)) iniziale = primo;
+    while (iniziale.weekday > 5) {
+      iniziale = iniziale.add(const Duration(days: 1));
+    }
     final scelto = await showDatePicker(
       context: context,
-      initialDate: DateTime.tryParse(attuale ?? '') ?? primo,
+      initialDate: iniziale,
       firstDate: primo,
-      lastDate: primo.add(const Duration(days: 60)),
+      lastDate: ultimo.isBefore(iniziale) ? iniziale : ultimo,
       selectableDayPredicate: (d) => d.weekday <= 5,
     );
     if (scelto == null) return;
@@ -1191,8 +1266,22 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       builder: (c, figlio) => MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: figlio!),
     );
     if (scelta == null) return;
-    setState(() => _orari[chiave] =
-        '${scelta.hour.toString().padLeft(2, '0')}:${scelta.minute.toString().padLeft(2, '0')}');
+    final nuovo = '${scelta.hour.toString().padLeft(2, '0')}:${scelta.minute.toString().padLeft(2, '0')}';
+    // Nota 434 V6: «dalle» sempre prima di «alle», nella stessa fascia
+    final dalle = chiave.endsWith('_alle') ? chiave.replaceFirst(RegExp(r'_alle$'), '_dalle') : chiave;
+    final alle = chiave.endsWith('_dalle') ? chiave.replaceFirst(RegExp(r'_dalle$'), '_alle') : chiave;
+    if (dalle != alle && _orari.containsKey(dalle) && _orari.containsKey(alle)) {
+      final inizio = chiave == dalle ? nuovo : _orari[dalle]!;
+      final fine = chiave == alle ? nuovo : _orari[alle]!;
+      if (inizio.compareTo(fine) >= 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(_t.t('orario_dalle_alle'), textAlign: TextAlign.center)));
+        }
+        return;
+      }
+    }
+    setState(() => _orari[chiave] = nuovo);
   }
 
   Widget _riquadroOra(String etichetta, String chiave) => Expanded(
@@ -1300,8 +1389,27 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ]),
       );
 
-  String _indirizzoBreve(_Sezione s) =>
-      '${s.societa.text.trim()}\n${s.indirizzo.text.trim()}, ${s.cap.text.trim()} ${s.citta.text.trim()} (${s.nazione?['codice'] ?? ''})';
+  /// Nota 434 V6: nel riepilogo anche il referente
+  String _indirizzoBreve(_Sezione s) => [
+        s.societa.text.trim(),
+        if (s.contatto.text.trim().isNotEmpty && s.contatto.text.trim() != s.societa.text.trim()) s.contatto.text.trim(),
+        '${s.indirizzo.text.trim()}, ${s.cap.text.trim()} ${s.citta.text.trim()} (${s.nazione?['codice'] ?? ''})',
+      ].where((r) => r.isNotEmpty).join('\n');
+
+  /// Numero col separatore della lingua (virgola, punto in inglese)
+  String _numeroLingua(num v, {int decimali = 1}) {
+    final testo = v.toStringAsFixed(decimali);
+    return _t.lingua == 'en' ? testo : testo.replaceAll('.', ',');
+  }
+
+  /// Nota 434 V6: misure di ogni collo nel riepilogo (peso e L x P x H)
+  String _misureColli() => [
+        for (var i = 0; i < _colli.length; i++)
+          '${i + 1}) ${_numeroLingua(_numero(_colli[i].peso))} kg'
+              '${_numero(_colli[i].lunghezza) > 0 ? ' · ${_numeroLingua(_numero(_colli[i].lunghezza), decimali: 0)}'
+                  ' × ${_numeroLingua(_numero(_colli[i].larghezza), decimali: 0)}'
+                  ' × ${_numeroLingua(_numero(_colli[i].altezza), decimali: 0)} cm' : ''}',
+      ].join('\n');
 
   Widget _passoRiepilogo() {
     final t = _t;
@@ -1312,13 +1420,22 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _riga(t.t('mittente'), _indirizzoBreve(_mitt)),
       _riga(t.t('destinatario'), _indirizzoBreve(_dest)),
       _riga(t.t('colli_titolo'),
-          '${_colli.length} · ${_colli.fold<double>(0, (a, c) => a + _numero(c.peso)).toStringAsFixed(1).replaceAll('.', ',')} kg'),
+          '${_colli.length} · ${_numeroLingua(_colli.fold<double>(0, (a, c) => a + _numero(c.peso)))} kg'),
+      // Nota 434 V6: misure di ogni collo e contenuto
+      _riga(t.t('misure'), _misureColli()),
+      if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
       _riga(t.t('servizio'), '${_servizio?['nome'] ?? ''}'),
       if (_puntoMittente != null) _riga(t.t('punto_partenza'), '${_puntoMittente!['name'] ?? ''}'),
       if (_puntoDestinazione != null) _riga(t.t('punto_arrivo'), '${_puntoDestinazione!['name'] ?? ''}'),
       _riga(t.t('data_spedizione'), _data(_dataSpedizione)),
       if (!_portaAlPunto)
         _riga(t.t('ritiro'), _ritiro == true ? '${_data(_ritiroData)} · ${_puntoRitiro.text.trim()}' : t.t('no')),
+      // Nota 434 V6: orari del ritiro
+      if (!_portaAlPunto && _ritiro == true)
+        _riga(t.t('orari_ritiro'),
+            '${_orari['ritiro_ora_mattino_dalle']}-${_orari['ritiro_ora_mattino_alle']} · '
+            '${_orari['ritiro_ora_pomeriggio_dalle']}-${_orari['ritiro_ora_pomeriggio_alle']}\n'
+            '${t.t('pronti_dalle')} ${_orari['ritiro_ora_pronti_dalle']}'),
       const Divider(height: 24),
       _riga(t.t('totale'), _euro(totale), forte: true),
       if (_servePagamento) ...[
@@ -1332,7 +1449,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             groupValue: _metodo,
             title: Text(t.t('paga_credito')),
             subtitle: Text('${t.t('credito_residuo')} ${_euro(p['residuo'] as num?)}',
-                style: TextStyle(color: p['sufficiente'] == true ? Stile.verde : Stile.rosso, fontSize: 12)),
+                style: TextStyle(color: p['sufficiente'] == true ? Stile.verdeTesto : Stile.rosso, fontSize: 12)),
             onChanged: p['sufficiente'] == true ? (v) => setState(() => _metodo = v) : null,
           ),
         RadioListTile<String>(
@@ -1418,7 +1535,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                             child: Row(children: [
                               Expanded(
                                 child: Text('${_passo + 1}/$_passi · ${_titoloPasso(_passo)}',
-                                    style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 16)),
+                                    style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
                               ),
                               if (_passo < 2)
                                 IconButton(
@@ -1563,7 +1680,7 @@ class _SceltaPunto extends StatelessWidget {
           if (indice == 0) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(titolo, style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 16)),
+              child: Text(titolo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
             );
           }
           final i = indice - 1;
@@ -1578,7 +1695,7 @@ class _SceltaPunto extends StatelessWidget {
             trailing: diff == null || diff <= 0
                 ? null
                 : Text('${euro(diff)} ${testi.t('in_piu')}',
-                    style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w700, fontSize: 15)),
+                    style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 15)),
             onTap: () => Navigator.pop(context, p),
           );
         },

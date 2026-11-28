@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// La chiave personale dell'app, nel portachiavi del telefono
 /// (Keychain su iPhone, Keystore su Android). Mai in chiaro.
@@ -9,7 +12,28 @@ class ArchivioChiave {
   );
   static const _nome = 'chiave_app';
 
-  static Future<String?> leggi() => _archivio.read(key: _nome);
+  static Future<String?> leggi() async {
+    await _dopoInstallazione();
+    return _archivio.read(key: _nome);
+  }
+
+  /// Nota 434 V6: su iPhone il portachiavi sopravvive alla disinstallazione, e reinstallando
+  /// si rientrava senza password. I file dell'app invece spariscono: se il segno non c'e',
+  /// e' un'installazione nuova e il portachiavi si svuota (si chiede di nuovo l'accesso).
+  static bool _controllato = false;
+
+  static Future<void> _dopoInstallazione() async {
+    if (_controllato) return;
+    _controllato = true;
+    try {
+      final segno = File('${(await getApplicationSupportDirectory()).path}/installata');
+      if (await segno.exists()) return;
+      await _archivio.deleteAll();
+      await segno.create(recursive: true);
+    } catch (_) {
+      // se non si riesce a leggere o scrivere il segno, si resta come prima
+    }
+  }
 
   static Future<void> salva(String chiave) => _archivio.write(key: _nome, value: chiave);
 

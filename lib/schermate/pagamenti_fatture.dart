@@ -39,8 +39,10 @@ String _data(dynamic v) => v == null ? '' : Api.dataBreve('$v');
 
 /// Scelta del metodo, chiamata al server e seguito: carta (myPOS), bonifico (riquadro), credito.
 /// Ritorna true se qualcosa e' cambiato e la schermata va riletta.
+/// Nota 434 V6: con [soloSeRiuscito] la carta annullata o rifiutata ritorna false, cosi' chi
+/// chiama non mostra un messaggio di riuscita (es. la ricarica del credito).
 Future<bool> pagaCon(BuildContext context, List<String> metodi,
-    Future<Map<String, dynamic>> Function(String metodo) chiamata) async {
+    Future<Map<String, dynamic>> Function(String metodo) chiamata, {bool soloSeRiuscito = false}) async {
   final t = Testi.di(context);
   final icone = {'credito': Icons.account_balance_wallet_outlined, 'carta': Icons.credit_card, 'bonifico': Icons.account_balance};
   final metodo = metodi.length == 1
@@ -78,6 +80,7 @@ Future<bool> pagaCon(BuildContext context, List<String> metodi,
           : esito == EsitoCarta.nonRiuscito
               ? 'pagamento_non_riuscito'
               : 'pagamento_non_completato'), riuscito: esito == EsitoCarta.riuscito);
+      if (soloSeRiuscito && esito != EsitoCarta.riuscito) return false;
     } else if (metodo == 'bonifico') {
       await RiquadroBonifico.mostra(context, r, titolo: t.t('paga_con_bonifico'));
     } else {
@@ -516,7 +519,7 @@ class _SchermataFatturaState extends State<SchermataFattura> {
                             style: TextStyle(color: _coloreFattura(f), fontWeight: FontWeight.w600)),
                         const Spacer(),
                         Text(_euro(f['totale'] as num?, t),
-                            style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 16)),
+                            style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
                       ]),
                       const SizedBox(height: 16),
                       _Riga(t.t('data'), _data(f['data'])),
@@ -654,7 +657,8 @@ class _CreditoState extends State<_Credito> with AutomaticKeepAliveClientMixin {
       await _messaggio(context, t.t('ricarica_minima'), riuscito: false);
       return;
     }
-    if (await pagaCon(context, ['carta', 'bonifico'], (m) => Api.richiediRicarica(importo, m))) {
+    // Nota 434 V6: il messaggio verde solo se la carta e' passata (o col bonifico, che arriva dopo)
+    if (await pagaCon(context, ['carta', 'bonifico'], (m) => Api.richiediRicarica(importo, m), soloSeRiuscito: true)) {
       if (mounted) await _messaggio(context, t.t('ricarica_in_attesa'), riuscito: true);
       widget.cambiato();
     }
@@ -707,7 +711,7 @@ class _CreditoState extends State<_Credito> with AutomaticKeepAliveClientMixin {
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(
             '${importo < 0 ? '−' : ''}${_euro(importo.abs(), t)}',
-            style: TextStyle(fontSize: 13, color: importo > 0 ? Stile.verde : null),
+            style: TextStyle(fontSize: 13, color: importo > 0 ? Stile.verdeTesto : null),
           ),
           if (m['saldo'] != null) Text(_euro(m['saldo'] as num?, t), style: TextStyle(color: Stile.grigio, fontSize: 11)),
         ]),
@@ -751,7 +755,7 @@ class _CreditoState extends State<_Credito> with AutomaticKeepAliveClientMixin {
           child: Row(children: [
             Expanded(child: Text(t.t('saldo'), style: TextStyle(color: Stile.grigio))),
             Text(_euro(c['saldo'] as num?, t),
-                style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 18)),
+                style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 18)),
           ]),
         ),
         _Riquadro(
@@ -798,7 +802,7 @@ class _Titolo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(testo, style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600)),
+        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
       );
 }
 

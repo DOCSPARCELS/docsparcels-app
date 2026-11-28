@@ -100,6 +100,8 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           .cast<Map<String, dynamic>>()
           .where((s) => cerca.isEmpty ||
               ['id', 'destinatario', 'dest_citta'].any((k) => '${s[k] ?? ''}'.toLowerCase().contains(cerca)))
+          // Nota 434 V6: anche il filtro per data
+          .where((s) => _nelPeriodo('${s['data'] ?? ''}'))
           .map((s) => {
                 ...s,
                 'tipo': 'spedizione',
@@ -120,10 +122,14 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     if (cambiato && mounted) _ricarica();
   }
 
+  /// Nota 434 V6: giro che sta caricando; due letture dello stesso giro davano righe doppie
+  int? _giroInCorso;
+
   Future<void> _caricaAltre() async {
-    if (_attesa && _pagina > 0) return;
+    if (_attesa && _giroInCorso == _giro) return;
     if (_pagina >= _pagine) return;
     final giro = _giro;
+    _giroInCorso = giro;
     setState(() => _attesa = true);
     try {
       final r = await Api.leMieSpedizioni(
@@ -153,6 +159,20 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     } finally {
       if (mounted && giro == _giro) setState(() => _attesa = false);
     }
+  }
+
+  /// Nota 434 V6: data della spedizione (YYYY-MM-DD... o gg.mm.aa) dentro il periodo scelto
+  bool _nelPeriodo(String data) {
+    if (_periodo == null) return true;
+    DateTime? giorno = DateTime.tryParse(data.length >= 10 ? data.substring(0, 10) : data);
+    final parti = data.split('.');
+    if (giorno == null && parti.length == 3) {
+      final anno = int.tryParse(parti[2]);
+      giorno = DateTime.tryParse(
+          '${anno == null ? '' : (anno < 100 ? 2000 + anno : anno)}-${parti[1].padLeft(2, '0')}-${parti[0].padLeft(2, '0')}');
+    }
+    if (giorno == null) return true;
+    return !giorno.isBefore(_periodo!.start) && !giorno.isAfter(_periodo!.end);
   }
 
   static String _iso(DateTime d) =>
@@ -306,7 +326,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                     shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
                     side: const BorderSide(color: Stile.verde),
                     label: Text('${_breve(_periodo!.start)} – ${_breve(_periodo!.end)}',
-                        style: const TextStyle(color: Stile.verde)),
+                        style: TextStyle(color: Stile.verdeTesto)),
                     onPressed: _scegliPeriodo,
                     deleteIcon: const Icon(Icons.close, size: 18, color: Stile.verde),
                     deleteButtonTooltipMessage: t.t('togli_date'),
@@ -504,7 +524,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                 ),
                 if (totale != null)
                   Text(SchermataProfiloState.euro(totale, t.lingua),
-                      style: const TextStyle(color: Stile.verde, fontWeight: FontWeight.w600, fontSize: 16)),
+                      style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
               ],
             ),
             const SizedBox(height: 8),
@@ -586,7 +606,8 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                 if (r['scadenza_link'] != null)
                   Expanded(
                     child: Text('${t.t('paga_entro')} ${Api.dataBreve('${r['scadenza_link']}')}',
-                        style: const TextStyle(color: _arancio, fontSize: 12)),
+                        // nota 434 V6: arancio piu' scuro nel tema chiaro, sul bianco si leggeva poco
+                        style: TextStyle(color: context.temaScuro ? _arancio : const Color(0xFFB36A00), fontSize: 12)),
                   )
                 else
                   const Spacer(),

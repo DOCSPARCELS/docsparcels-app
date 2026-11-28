@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config.dart';
 import '../servizi/api.dart';
 import '../servizi/apple.dart';
 import '../servizi/biometria.dart';
@@ -110,13 +112,13 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SchermataProfilo()));
     } on ErroreGoogle catch (e) {
-      debugPrint('🔐 Accedi con Google: $e');
+      if (kDebugMode) debugPrint('🔐 Accedi con Google: $e'); // nota 434 V6: solo nelle prove
       if (mounted) {
         setState(() => _errore =
             testi.t(e.codice == 'non_disponibile' ? 'google_non_disponibile' : 'errore_google_non_valido'));
       }
     } on ErroreApple catch (e) {
-      debugPrint('🔐 Accedi con Apple: $e');
+      if (kDebugMode) debugPrint('🔐 Accedi con Apple: $e'); // nota 434 V6: solo nelle prove
       if (mounted) {
         setState(() => _errore =
             testi.t(e.codice == 'non_disponibile' ? 'apple_non_disponibile' : 'errore_apple_non_valido'));
@@ -187,7 +189,7 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
               Expanded(
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Stile.verde,
+                    foregroundColor: Stile.verdeTesto,
                     side: BorderSide(color: Stile.bordoVerde),
                     shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
                     minimumSize: const Size.fromHeight(48),
@@ -223,6 +225,15 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(Testi.di(context).t('non_apribile'), textAlign: TextAlign.center)));
     }
+  }
+
+  /// Nota 434 V6: «Richiedi l'accesso» del sito, nella lingua dell'app, dentro l'app
+  Future<void> _registrati(Testi testi) async {
+    final indirizzo = Uri.parse('${Config.indirizzo}/register').replace(queryParameters: {'lang': testi.lingua});
+    try {
+      if (await launchUrl(indirizzo, mode: LaunchMode.inAppBrowserView)) return;
+    } catch (_) {}
+    await _apri(indirizzo);
   }
 
   /// Piè di pagina (nota 373 V4): marchio, email e telefono che si toccano
@@ -312,11 +323,20 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
                   // Nota 373 V37: stessa procedura della pagina del sito
                   const SizedBox(height: 8),
                   TextButton(
-                    style: TextButton.styleFrom(foregroundColor: Stile.verde),
+                    style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => SchermataRecuperoPassword(email: _login.text))),
                     child: Text(testi.t('password_dimenticata')),
                   ),
+                  // Nota 434 V6: chi non ha un account lo chiede con la pagina del sito (approvazione dell'agenzia)
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Flexible(child: Text(testi.t('non_hai_account'), style: TextStyle(color: Stile.grigio))),
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
+                      onPressed: () => _registrati(testi),
+                      child: Text(testi.t('registrati')),
+                    ),
+                  ]),
                   // Nota 373 V41: oppure, accedi con Google
                   const SizedBox(height: 8),
                   Row(children: [

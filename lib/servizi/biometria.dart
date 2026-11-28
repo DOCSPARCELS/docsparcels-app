@@ -65,11 +65,11 @@ class Biometria {
         case LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable:
           ultimoErrore = testi.t('biometria_non_disponibile');
         default:
-          ultimoErrore = '${testi.t('biometria_non_riuscita')} (${e.code.name})';
+          ultimoErrore = testi.t('biometria_non_riuscita'); // nota 434 V6: niente codici tecnici
       }
       return false;
-    } on PlatformException catch (e) {
-      ultimoErrore = '${testi.t('biometria_non_riuscita')} (${e.code})';
+    } on PlatformException {
+      ultimoErrore = testi.t('biometria_non_riuscita');
       return false;
     } catch (_) {
       ultimoErrore = testi.t('biometria_non_riuscita');
