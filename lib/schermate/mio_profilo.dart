@@ -234,6 +234,8 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
     final valore = password.text;
     Future.delayed(const Duration(seconds: 1), password.dispose);
     if (ok != true || !mounted) return;
+    // Nota 434 V7: seconda conferma, scrivendo la parola
+    if (!await _confermaParola(t) || !mounted) return;
     try {
       await Api.eliminaAccount(valore);
       await Api.esci();
@@ -242,6 +244,48 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
     } on ErroreApi catch (e) {
       if (mounted) await _esitoErrore(context, e);
     }
+  }
+
+  /// Nota 434 V7: seconda conferma dell'eliminazione: si scrive la parola «elimina»
+  /// (nella lingua dell'app), maiuscole e minuscole indifferenti.
+  Future<bool> _confermaParola(Testi t) async {
+    final parola = t.t('parola_elimina');
+    final campo = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, aggiorna) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+          title: Text(t.t('elimina_account'), textAlign: TextAlign.center),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(t.t('elimina_scrivi_parola').replaceAll('{parola}', parola), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            TextField(
+              controller: campo,
+              autocorrect: false,
+              autofocus: true,
+              onChanged: (_) => aggiorna(() {}),
+              decoration: InputDecoration(hintText: parola),
+            ),
+          ]),
+          actions: [
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(c, false), child: Text(t.t('annulla')))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: Stile.rosso),
+                  onPressed: campo.text.trim().toLowerCase() == parola.toLowerCase() ? () => Navigator.pop(c, true) : null,
+                  child: Text(t.t('elimina')),
+                ),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+    Future.delayed(const Duration(seconds: 1), campo.dispose);
+    return ok == true;
   }
 
   /// Eliminazione confermata con Apple o Google (nota 373 V43). Per Apple il gestionale
@@ -259,6 +303,8 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       ),
     );
     if (ok != true || !mounted) return;
+    // Nota 434 V7: seconda conferma, scrivendo la parola
+    if (!await _confermaParola(t) || !mounted) return;
     try {
       Map<String, dynamic>? credenziali;
       if (fornitore == 'apple') {

@@ -149,15 +149,18 @@ class Api {
           headers: await _intestazioni())));
 
   /// GET /api/nazioni/elenco: tutte le nazioni con codice, nome, alias e se il CAP e' obbligatorio.
-  static Future<List<Map<String, dynamic>>> nazioni() async {
-    final corpo = _corpo(await _manda(() async => http.get(_url('/api/nazioni/elenco'), headers: await _intestazioni())));
+  /// Nota 434 V7: [pubblico] senza la chiave dell'app (preventivo senza accesso)
+  static Future<List<Map<String, dynamic>>> nazioni({bool pubblico = false}) async {
+    final corpo = _corpo(await _manda(() async =>
+        http.get(_url('/api/nazioni/elenco'), headers: await _intestazioni(conChiave: !pubblico))));
     return ((corpo['data'] as List?) ?? []).cast<Map<String, dynamic>>();
   }
 
   /// GET /api/nazioni/ue: codici delle nazioni UE (fuori UE con un pacco serve la dogana) e territori
   /// che si riconoscono dal CAP ({'ES': {'35': 'IC'}}: le Canarie sono fuori UE, nota 373 V22).
-  static Future<({Set<String> codici, Map<String, dynamic> territori})> nazioniUe() async {
-    final corpo = _corpo(await _manda(() async => http.get(_url('/api/nazioni/ue'), headers: await _intestazioni())));
+  static Future<({Set<String> codici, Map<String, dynamic> territori})> nazioniUe({bool pubblico = false}) async {
+    final corpo = _corpo(await _manda(() async =>
+        http.get(_url('/api/nazioni/ue'), headers: await _intestazioni(conChiave: !pubblico))));
     final dati = (corpo['data'] as Map?) ?? {};
     return (
       codici: ((dati['codici'] as List?) ?? []).map((c) => '$c'.toUpperCase()).toSet(),
@@ -180,6 +183,31 @@ class Api {
 
   /// Nota 373 V22: a video il numero della fattura e' senza anno (399/2026 -> 399). Il numero vero non cambia.
   static String numeroFattura(dynamic numero) => '${numero ?? ''}'.replaceFirst(RegExp(r'/\d{4}$'), '');
+
+  /// Nota 434 V7: POST /api/preventivo-pubblico, senza accesso: il listino pubblico del sito.
+  /// Le tariffe hanno gli stessi campi di [calcola] (nome, colore, totale), gia' in ordine.
+  static Future<List<Map<String, dynamic>>> preventivoPubblico(Map<String, dynamic> dati) async {
+    final corpo = _corpo(await _manda(() async => http.post(
+          _url('/api/preventivo-pubblico'),
+          headers: await _intestazioni(conChiave: false),
+          body: jsonEncode(dati),
+        ), tempo: const Duration(seconds: 60)));
+    final d = (corpo['data'] as Map?) ?? {};
+    final ivaInclusa = d['imponibile'] == true;
+    final servizi = ((d['servizi'] as List?) ?? [])
+        .cast<Map<String, dynamic>>()
+        .map((s) => {...s, 'iva_inclusa': ivaInclusa})
+        .toList();
+    servizi.sort((a, b) => ((a['totale'] as num?) ?? 0).compareTo((b['totale'] as num?) ?? 0));
+    return servizi;
+  }
+
+  /// Nota 434 V7: GET /api/traccia-pubblica, senza accesso: stato e passaggi da AWB o MOS,
+  /// senza dati personali (solo CAP, citta' e nazione). Il server limita le ricerche.
+  static Future<Map<String, dynamic>> tracciaPubblica(String numero, String lingua) async => _risposta(
+      await _manda(() async => http.get(
+          _url('/api/traccia-pubblica').replace(queryParameters: {'numero': numero, 'lang': lingua}),
+          headers: await _intestazioni(conChiave: false)), tempo: const Duration(seconds: 40)));
 
   /// POST /cliente/api/calcola: le tariffe che il cliente vede nell'area cliente, gia' in ordine
   /// dalla piu' economica. Il calcolo lo fa tutto il server (listini, sconti, carburante, IVA).

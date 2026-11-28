@@ -14,7 +14,9 @@ import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
 import 'profilo.dart';
+import 'preventivo.dart';
 import 'recupero_password.dart';
+import 'traccia_pubblica.dart';
 import '../widget/scelta_tema.dart';
 import '../widget/scelta_lingua.dart';
 import '../servizi/chiave.dart';
@@ -227,14 +229,20 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
     }
   }
 
-  /// Nota 434 V6: «Richiedi l'accesso» del sito, nella lingua dell'app, dentro l'app
-  Future<void> _registrati(Testi testi) async {
-    final indirizzo = Uri.parse('${Config.indirizzo}/register').replace(queryParameters: {'lang': testi.lingua});
-    try {
-      if (await launchUrl(indirizzo, mode: LaunchMode.inAppBrowserView)) return;
-    } catch (_) {}
-    await _apri(indirizzo);
-  }
+  Future<void> _registrati(Testi testi) => apriRegistrazione(context);
+
+  /// Nota 434 V7: voce usabile senza accesso (preventivo, tracciamento)
+  Widget _senzaAccesso(IconData icona, String testo, Widget Function() schermata) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Stile.verdeTesto,
+          side: BorderSide(color: Stile.bordoVerde),
+          minimumSize: const Size.fromHeight(48),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        icon: Icon(icona, size: 20),
+        label: Text(testo, textAlign: TextAlign.center, maxLines: 2),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => schermata())),
+      );
 
   /// Piè di pagina (nota 373 V4): marchio, email e telefono che si toccano
   Widget _piede(Testi testi) {
@@ -351,6 +359,15 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
                   _pulsanteGoogle(testi),
                   // Nota 373 V43: Apple solo su iPhone
                   if (AccessoApple.previsto) ...[const SizedBox(height: 12), _pulsanteApple(testi)],
+                  // Nota 434 V7: preventivo e tracciamento anche senza account
+                  const SizedBox(height: 20),
+                  Row(children: [
+                    Expanded(child: _senzaAccesso(Icons.calculate_outlined, testi.t('calcola_preventivo'),
+                        () => const SchermataPreventivo(pubblico: true))),
+                    const SizedBox(width: 10),
+                    Expanded(child: _senzaAccesso(Icons.local_shipping_outlined, testi.t('traccia_spedizione'),
+                        () => const SchermataTracciaPubblica())),
+                  ]),
                   const SizedBox(height: 24),
                   // Tema (nota 373 V4): la stessa scelta di «Il mio profilo» → «Aspetto»
                   const SceltaTema(),
@@ -364,5 +381,22 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         ),
       ),
     );
+  }
+}
+
+/// Nota 434 V6 e V7: «Richiedi l'accesso» del sito, nella lingua dell'app, dentro l'app.
+/// La usano la schermata di accesso e il preventivo senza account.
+Future<void> apriRegistrazione(BuildContext context) async {
+  final testi = Testi.di(context);
+  final indirizzo = Uri.parse('${Config.indirizzo}/register').replace(queryParameters: {'lang': testi.lingua});
+  try {
+    if (await launchUrl(indirizzo, mode: LaunchMode.inAppBrowserView)) return;
+  } catch (_) {}
+  try {
+    if (await launchUrl(indirizzo)) return;
+  } catch (_) {}
+  if (context.mounted) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(testi.t('non_apribile'), textAlign: TextAlign.center)));
   }
 }

@@ -14,7 +14,11 @@ import '../widget/campo_cap.dart';
 /// Preventivo veloce: partenza, arrivo, documenti o pacco, colli e «Calcola».
 /// I prezzi li calcola il server (/cliente/api/calcola), gli stessi dell'area cliente.
 class SchermataPreventivo extends StatefulWidget {
-  const SchermataPreventivo({super.key});
+  const SchermataPreventivo({super.key, this.pubblico = false});
+
+  /// Nota 434 V7: dalla schermata di accesso, senza account: listino pubblico, niente rubrica,
+  /// e al posto di «Spedisci» «Registrati per spedire» e «Accedi»
+  final bool pubblico;
 
   @override
   State<SchermataPreventivo> createState() => _SchermataPreventivoState();
@@ -100,9 +104,11 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
 
   Future<void> _caricaNazioni() async {
     try {
-      final r = await Future.wait([Api.nazioni(), Api.datiNuovaSpedizione()]);
+      final r = widget.pubblico
+          ? [await Api.nazioni(pubblico: true), <String, dynamic>{}]
+          : await Future.wait([Api.nazioni(), Api.datiNuovaSpedizione()]);
       try {
-        final ue = await Api.nazioniUe();
+        final ue = await Api.nazioniUe(pubblico: widget.pubblico);
         _ue = ue.codici;
         _territori = ue.territori;
       } on ErroreApi catch (_) {
@@ -125,6 +131,11 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   }
 
   Future<void> _gestisciErrore(ErroreApi e) async {
+    if (widget.pubblico) {
+      // senza accesso non c'e' una chiave da rinnovare: si mostra il messaggio del server
+      if (mounted) setState(() => _errore = e.messaggio ?? Testi.di(context).errore(e.codice));
+      return;
+    }
     if (e.codice == 'chiave_non_valida') {
       await Api.esci();
       if (!mounted) return;
@@ -230,7 +241,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     if (mancanti.isNotEmpty) return;
     setState(() => _attesa = true);
     try {
-      final tariffe = await Api.calcola({
+      final Map<String, dynamic> dati = {
         'mitt_codice_nazione': _partenza.nazione!['codice'],
         'dest_codice_nazione': _arrivo.nazione!['codice'],
         'mitt_cap': _partenza.cap.text.trim(),
@@ -249,7 +260,11 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               'altezza': _numero(c.altezza),
             }
         ],
-      });
+      };
+      // Nota 434 V7: senza accesso il listino pubblico del sito (la tipologia 1 sono i documenti)
+      final tariffe = widget.pubblico
+          ? await Api.preventivoPubblico({...dati, 'tipologia': '$_tipologiaDaUsare'})
+          : await Api.calcola(dati);
       if (!mounted) return;
       setState(() {
         _tariffe = tariffe;
@@ -525,8 +540,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                             foregroundColor: Colors.white,
                             minimumSize: const Size(130, 40)),
                         icon: const Icon(Icons.public, size: 18),
-                        label: Text(testi.t('spedisci')),
-                        onPressed: () => _spedisci(t),
+                        label: Text(testi.t(widget.pubblico ? 'registrati_per_spedire' : 'spedisci')),
+                        onPressed: () => widget.pubblico ? apriRegistrazione(context) : _spedisci(t),
                       ),
                     ),
                   ],
@@ -552,7 +567,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _titolo(testi.t('partenza'), rubrica: () => _dallaRubrica(_partenza)),
+            _titolo(testi.t('partenza'), rubrica: widget.pubblico ? null : () => _dallaRubrica(_partenza)),
             _luogo(testi, _partenza, 'p'),
             // Nota 373 V18: inverte partenza e arrivo
             Center(
@@ -564,7 +579,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                 onPressed: _inverti,
               ),
             ),
-            _titolo(testi.t('arrivo'), rubrica: () => _dallaRubrica(_arrivo)),
+            _titolo(testi.t('arrivo'), rubrica: widget.pubblico ? null : () => _dallaRubrica(_arrivo)),
             _luogo(testi, _arrivo, 'a'),
             // Nota 434 V6: azienda o privato, come nella nuova spedizione (cambia il prezzo)
             const SizedBox(height: 12),
@@ -641,6 +656,22 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             if (_tariffe != null && _tariffe!.isNotEmpty) ...[
               KeyedSubtree(key: _chiaveTariffe, child: _titolo(testi.t('tariffe'))),
               for (final t in _tariffe!) _tariffa(testi, t),
+              // Nota 434 V7: senza accesso, per spedire serve un account
+              if (widget.pubblico) ...[
+                const SizedBox(height: 12),
+                Text(testi.t('prezzi_pubblici'), textAlign: TextAlign.center,
+                    style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                const SizedBox(height: 12),
+                ElevatedButton(onPressed: () => apriRegistrazione(context), child: Text(testi.t('registrati_per_spedire'))),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: Stile.verdeTesto, side: BorderSide(color: Stile.bordoVerde),
+                      minimumSize: const Size.fromHeight(44)),
+                  onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                  child: Text(testi.t('accedi')),
+                ),
+              ],
             ],
           ]),
         ),
