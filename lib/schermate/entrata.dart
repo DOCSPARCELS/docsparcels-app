@@ -9,6 +9,8 @@ import '../servizi/apple.dart';
 import '../servizi/biometria.dart';
 import '../servizi/google.dart';
 import 'collega_account.dart';
+import 'completa_registrazione.dart';
+import 'spedizione_ospite.dart' show richiestaCreaAccount;
 import '../servizi/lingua.dart';
 import '../stile.dart';
 import '../testi.dart';
@@ -18,6 +20,7 @@ import 'preventivo.dart';
 import 'recupero_password.dart';
 import 'traccia_pubblica.dart';
 import '../widget/scelta_tema.dart';
+import '../widget/lettore_codice.dart';
 import '../widget/menu_ospite.dart';
 import '../widget/scelta_lingua.dart';
 import '../servizi/chiave.dart';
@@ -43,9 +46,18 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   bool _conEmail = false;
   final _traccia = TextEditingController();
 
+  /// Nota 434 V28: dopo una spedizione da ospite il cliente ha scelto «Crea l'account»
+  void _proponiAccount() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text(Testi.di(context).t('scegli_come_creare_account'), textAlign: TextAlign.center)));
+  }
+
   @override
   void initState() {
     super.initState();
+    richiestaCreaAccount.addListener(_proponiAccount);
     // Nota 373 V11: l'app ricorda con chi si era entrati l'ultima volta
     ArchivioChiave.ultimoLogin().then((v) {
       if (mounted && v != null && _login.text.isEmpty) setState(() => _login.text = v);
@@ -54,6 +66,7 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
 
   @override
   void dispose() {
+    richiestaCreaAccount.removeListener(_proponiAccount);
     _login.dispose();
     _password.dispose();
     _traccia.dispose();
@@ -109,6 +122,15 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
           await Api.entraGoogle(credenziali['id_token'] as String, testi.lingua);
         }
       } on ErroreApi catch (e) {
+        // Nota 434 V28: nessun cliente con quell'email: l'account e' stato creato, in attesa di
+        // approvazione. Si chiedono i dati mancanti; intanto si puo' spedire senza account
+        if (e.codice == 'da_completare' && mounted) {
+          final d = (e.corpo?['data'] as Map?)?.cast<String, dynamic>() ?? {};
+          await Navigator.of(context).push<bool>(MaterialPageRoute(
+              builder: (_) => SchermataCompletaRegistrazione(
+                  gettone: '${d['gettone'] ?? ''}', nome: '${d['nome'] ?? ''}', cognome: '${d['cognome'] ?? ''}')));
+          return;
+        }
         if (e.codice != 'da_collegare' || !mounted) rethrow;
         final dati = credenziali;
         final collegato = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -235,6 +257,14 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         builder: (_) => SchermataTracciaPubblica(numero: _traccia.text.replaceAll(' ', '').trim())));
   }
 
+  /// Nota 434 V28: numero letto con la fotocamera, poi il tracciamento
+  Future<void> _leggiCodice() async {
+    final numero = await LettoreCodice.apri(context);
+    if (numero == null || !mounted) return;
+    _traccia.text = numero;
+    _cercaTraccia();
+  }
+
   /// Pulsante verde grande (proposta V9): icona, titolo e una riga sotto
   Widget _pulsanteGrande(IconData icona, String titolo, String sotto, VoidCallback onTap) => Material(
         color: Stile.verdePulsanti,
@@ -271,6 +301,17 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
                 autocorrect: false,
                 onSubmitted: (_) => _cercaTraccia(),
                 decoration: InputDecoration(hintText: testi.t('awb_o_mos'), isDense: true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Nota 434 V28: fotocamera, legge il QR col MOS o il codice a barre del corriere
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 48)),
+                onPressed: _leggiCodice,
+                child: Tooltip(message: testi.t('inquadra_codice'), child: const Icon(Icons.qr_code_scanner, size: 24)),
               ),
             ),
             const SizedBox(width: 8),
@@ -354,8 +395,11 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
     final sinistra = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _riquadroTraccia(testi),
       const SizedBox(height: 10),
-      // «Spedisci ora» arriva con la spedizione senza account (nota successiva)
       _pulsanteGrande(Icons.calculate_outlined, testi.t('calcola_preventivo'), testi.t('preventivo_sotto'),
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataPreventivo(pubblico: true)))),
+      const SizedBox(height: 10),
+      // Nota 434 V28: si spedisce e si paga con la carta senza account (dal preventivo pubblico)
+      _pulsanteGrande(Icons.local_shipping_outlined, testi.t('spedisci_ora'), testi.t('spedisci_ora_sotto'),
           () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataPreventivo(pubblico: true)))),
       const SizedBox(height: 10),
       _pulsanteGrande(Icons.person_add_alt, testi.t('registrati'), testi.t('registrati_sotto'), () => _registrati(testi)),

@@ -1,0 +1,280 @@
+import 'package:flutter/material.dart';
+
+import '../servizi/api.dart';
+import '../stile.dart';
+import '../testi.dart';
+import '../widget/barra.dart';
+import '../widget/scelta_nazione.dart';
+import '../widget/spunta_consenso.dart';
+import 'profilo.dart' show CardApp;
+
+/// Nota 434 V28: primo accesso con Google o Apple di chi non e' ancora cliente. L'account e'
+/// gia' stato creato dal server in attesa dell'approvazione di Luca (come la registrazione del
+/// sito); qui si chiedono solo i dati mancanti. Ritorna true se inviati.
+class SchermataCompletaRegistrazione extends StatefulWidget {
+  const SchermataCompletaRegistrazione({super.key, required this.gettone, this.nome = '', this.cognome = ''});
+
+  final String gettone;
+  final String nome;
+  final String cognome;
+
+  @override
+  State<SchermataCompletaRegistrazione> createState() => _SchermataCompletaRegistrazioneState();
+}
+
+class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegistrazione> {
+  late final _nome = TextEditingController(text: widget.nome);
+  late final _cognome = TextEditingController(text: widget.cognome);
+  final _telefono = TextEditingController();
+  final _indirizzo = TextEditingController();
+  final _cap = TextEditingController();
+  final _citta = TextEditingController();
+  final _provincia = TextEditingController();
+  final _societa = TextEditingController();
+  final _codiceFiscale = TextEditingController();
+  final _partitaIva = TextEditingController();
+  final _sdi = TextEditingController();
+  final _pec = TextEditingController();
+  List<Map<String, dynamic>> _nazioni = [];
+  Map<String, dynamic>? _nazione;
+  bool _azienda = false;
+  bool _privacy = false;
+  bool _condizioni = false;
+  Set<String> _mancanti = {};
+  String? _errore;
+  bool _attesa = false;
+
+  Testi get _t => Testi.di(context);
+
+  List<TextEditingController> get _campi => [
+        _nome, _cognome, _telefono, _indirizzo, _cap, _citta, _provincia, _societa, _codiceFiscale, _partitaIva, _sdi, _pec
+      ];
+
+  @override
+  void initState() {
+    super.initState();
+    Api.nazioni(pubblico: true).then((n) {
+      if (!mounted) return;
+      setState(() {
+        _nazioni = n;
+        _nazione = n.where((x) => '${x['codice']}'.toUpperCase() == 'IT').firstOrNull;
+      });
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    for (final c in _campi) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  bool get _italia => '${_nazione?['codice'] ?? ''}'.toUpperCase() == 'IT';
+
+  Set<String> _controlla() {
+    final m = <String>{};
+    void vuoto(String chiave, TextEditingController c) {
+      if (c.text.trim().isEmpty) m.add(chiave);
+    }
+
+    vuoto('nome', _nome);
+    vuoto('cognome', _cognome);
+    vuoto('telefono', _telefono);
+    vuoto('indirizzo', _indirizzo);
+    vuoto('cap', _cap);
+    vuoto('citta', _citta);
+    if (_italia) vuoto('provincia', _provincia);
+    if (_nazione == null) m.add('nazione');
+    if (_azienda) {
+      vuoto('societa', _societa);
+      vuoto('partita_iva', _partitaIva);
+    } else {
+      vuoto('codice_fiscale', _codiceFiscale);
+    }
+    if (!_privacy) m.add('privacy');
+    if (!_condizioni) m.add('condizioni');
+    return m;
+  }
+
+  Future<void> _invia() async {
+    FocusScope.of(context).unfocus();
+    final mancanti = _controlla();
+    setState(() {
+      _mancanti = mancanti;
+      _errore = mancanti.isEmpty ? null : _t.t('errore_campi_mancanti');
+    });
+    if (mancanti.isNotEmpty) return;
+    setState(() => _attesa = true);
+    String v(TextEditingController c) => c.text.trim();
+    try {
+      final messaggio = await Api.completaRegistrazione({
+        'gettone': widget.gettone,
+        'nome': v(_nome),
+        'cognome': v(_cognome),
+        'telefono': v(_telefono),
+        'indirizzo': v(_indirizzo),
+        'cap': v(_cap),
+        'citta': v(_citta),
+        'provincia': v(_provincia).toUpperCase(),
+        'codice_nazione': '${_nazione?['codice'] ?? ''}',
+        'tipo': _azienda ? 'azienda' : 'privato',
+        'societa': _azienda ? v(_societa) : '',
+        'codice_fiscale': v(_codiceFiscale).toUpperCase(),
+        'partita_iva': _azienda ? v(_partitaIva) : '',
+        'sdi': _azienda ? v(_sdi).toUpperCase() : '',
+        'pec': _azienda ? v(_pec).toLowerCase() : '',
+        'privacy': _privacy,
+        'condizioni': _condizioni,
+        'lingua': _t.lingua,
+      });
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+          icon: const Icon(Icons.hourglass_top, color: Stile.verde, size: 48),
+          content: Text(messaggio.isEmpty ? _t.t('errore_in_attesa_approvazione') : messaggio, textAlign: TextAlign.center),
+          actions: [ElevatedButton(onPressed: () => Navigator.pop(c), child: Text(_t.t('ok')))],
+        ),
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on ErroreApi catch (e) {
+      if (mounted) setState(() => _errore = e.messaggio ?? _t.errore(e.codice));
+    } finally {
+      if (mounted) setState(() => _attesa = false);
+    }
+  }
+
+  InputDecoration _decorazione(String etichetta, String chiave) => InputDecoration(
+        labelText: etichetta,
+        isDense: true,
+        errorText: _mancanti.contains(chiave) ? '' : null,
+        errorStyle: const TextStyle(height: 0, fontSize: 0),
+      );
+
+  Widget _campo(TextEditingController c, String etichetta, String chiave,
+          {TextInputType? tastiera, int? massimo, bool maiuscole = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: c,
+          keyboardType: tastiera,
+          maxLength: massimo,
+          textCapitalization: maiuscole ? TextCapitalization.characters : TextCapitalization.none,
+          onChanged: (_) {
+            if (_mancanti.contains(chiave)) setState(() => _mancanti.remove(chiave));
+          },
+          decoration: _decorazione(etichetta, chiave).copyWith(counterText: ''),
+        ),
+      );
+
+  Widget _sceltaTipo() => Row(children: [
+        for (final (azienda, testo) in [(false, _t.t('privato')), (true, _t.t('azienda'))]) ...[
+          Expanded(
+            child: _azienda == azienda
+                ? ElevatedButton(onPressed: () => setState(() => _azienda = azienda), child: Text(testo))
+                : OutlinedButton(onPressed: () => setState(() => _azienda = azienda), child: Text(testo)),
+          ),
+          if (!azienda) const SizedBox(width: 10),
+        ],
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _t;
+    return Scaffold(
+      appBar: barraApp(context, titolo: t.t('completa_dati_titolo')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(t.t('completa_dati_testo'), textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio)),
+              const SizedBox(height: 14),
+              CardApp(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: _campo(_nome, t.t('nome'), 'nome')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _campo(_cognome, t.t('cognome'), 'cognome')),
+                  ]),
+                  _campo(_telefono, t.t('telefono'), 'telefono', tastiera: TextInputType.phone),
+                  _campo(_indirizzo, t.t('indirizzo'), 'indirizzo'),
+                  Row(children: [
+                    Expanded(flex: 3, child: _campo(_cap, t.t('cap'), 'cap')),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 4, child: _campo(_citta, t.t('citta'), 'citta')),
+                    if (_italia) ...[
+                      const SizedBox(width: 8),
+                      Expanded(flex: 2, child: _campo(_provincia, t.t('provincia'), 'provincia', massimo: 2, maiuscole: true)),
+                    ],
+                  ]),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: InkWell(
+                      onTap: () async {
+                        final scelta = await SceltaNazione.apri(context, _nazioni);
+                        if (scelta != null) setState(() => _nazione = scelta);
+                      },
+                      child: InputDecorator(
+                        decoration: _decorazione(t.t('nazione'), 'nazione'),
+                        child: Text('${_nazione?['nome'] ?? ''}'),
+                      ),
+                    ),
+                  ),
+                  _sceltaTipo(),
+                  const SizedBox(height: 12),
+                  if (_azienda) ...[
+                    _campo(_societa, t.t('societa'), 'societa'),
+                    _campo(_partitaIva, t.t('partita_iva'), 'partita_iva'),
+                    Row(children: [
+                      Expanded(child: _campo(_sdi, '${t.t('codice_sdi')} (${t.t('facoltativo')})', 'sdi', massimo: 7, maiuscole: true)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _campo(_pec, 'PEC (${t.t('facoltativo')})', 'pec', tastiera: TextInputType.emailAddress)),
+                    ]),
+                  ] else
+                    _campo(_codiceFiscale, t.t('codice_fiscale'), 'codice_fiscale', maiuscole: true),
+                  SpuntaConsenso(
+                    valore: _privacy,
+                    testo: t.t('accetto_privacy'),
+                    indirizzo: indirizzoPrivacy,
+                    errore: _mancanti.contains('privacy'),
+                    onChanged: (v) => setState(() {
+                      _privacy = v;
+                      _mancanti.remove('privacy');
+                    }),
+                  ),
+                  SpuntaConsenso(
+                    valore: _condizioni,
+                    testo: t.t('accetto_condizioni'),
+                    indirizzo: indirizzoCondizioni,
+                    errore: _mancanti.contains('condizioni'),
+                    onChanged: (v) => setState(() {
+                      _condizioni = v;
+                      _mancanti.remove('condizioni');
+                    }),
+                  ),
+                ]),
+              ),
+              if (_errore != null) ...[
+                const SizedBox(height: 12),
+                Text(_errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
+              ],
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                onPressed: _attesa ? null : _invia,
+                child: _attesa
+                    ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(t.t('invia'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

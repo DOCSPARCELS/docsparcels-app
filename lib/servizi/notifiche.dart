@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:app_badge_plus/app_badge_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../schermate/dettaglio_spedizione.dart';
 import 'api.dart';
@@ -104,7 +105,8 @@ class Notifiche {
       final codice = await messaggi.getToken();
       if (codice == null) return;
       _codice = codice;
-      await Api.registraTelefono(codice, Platform.isIOS ? 'ios' : 'android', lingua, concesso);
+      // Nota 434 V21: col si'/no scelto dal cliente nel profilo
+      await Api.registraTelefono(codice, Platform.isIOS ? 'ios' : 'android', lingua, concesso && await attiveSulTelefono());
       _registratoPer = lingua;
       if (!_ascolto) {
         _ascolto = true;
@@ -112,7 +114,7 @@ class Notifiche {
         messaggi.onTokenRefresh.listen((nuovo) async {
           _codice = nuovo;
           try {
-            await Api.registraTelefono(nuovo, Platform.isIOS ? 'ios' : 'android', _lingua, true);
+            await Api.registraTelefono(nuovo, Platform.isIOS ? 'ios' : 'android', _lingua, await attiveSulTelefono());
           } catch (_) {}
         });
       }
@@ -133,6 +135,43 @@ class Notifiche {
       await Api.togliTelefono(codice);
     } catch (_) {}
     _codice = null;
+  }
+
+  // ------------------------------------------------------------ nota 434 V21: si'/no del cliente
+  static const _archivio = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+  );
+  static const _nomeScelta = 'notifiche_attive';
+
+  /// Notifiche sul telefono volute dal cliente (senza scelta: si')
+  static Future<bool> attiveSulTelefono() async {
+    try {
+      return await _archivio.read(key: _nomeScelta) != 'no';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Accende o spegne le notifiche di questo telefono sul gestionale. true se riuscito.
+  static Future<bool> impostaAttive(bool attive, String lingua) async {
+    try {
+      final messaggi = FirebaseMessaging.instance;
+      var concesso = true;
+      if (attive) {
+        final permesso = await messaggi.requestPermission(alert: true, badge: true, sound: true);
+        concesso = permesso.authorizationStatus == AuthorizationStatus.authorized ||
+            permesso.authorizationStatus == AuthorizationStatus.provisional;
+      }
+      final codice = _codice ?? await messaggi.getToken();
+      if (codice == null) return false;
+      _codice = codice;
+      await Api.registraTelefono(codice, Platform.isIOS ? 'ios' : 'android', lingua, attive && concesso);
+      await _archivio.write(key: _nomeScelta, value: attive ? 'si' : 'no');
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<String?> _codiceAttuale() async {

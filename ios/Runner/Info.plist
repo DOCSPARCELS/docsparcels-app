@@ -12,8 +12,16 @@
 		<string>Per entrare nell'app Doc's &amp; Parcels con Face ID invece della password.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Per scegliere la foto del tuo profilo in Doc's &amp; Parcels.</string>
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>it</string>
+			<string>en</string>
+			<string>es</string>
+			<string>fr</string>
+			<string>de</string>
+		</array>
 		<key>NSCameraUsageDescription</key>
-		<string>Per scattare la foto del tuo profilo in Doc's &amp; Parcels.</string>
+		<string>Per leggere il QR o il codice a barre della spedizione e per scattare la foto del tuo profilo.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>

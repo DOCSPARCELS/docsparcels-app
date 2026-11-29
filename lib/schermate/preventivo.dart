@@ -11,6 +11,7 @@ import 'nuova_spedizione.dart';
 import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/campo_cap.dart';
+import 'spedizione_ospite.dart';
 
 /// Preventivo veloce: partenza, arrivo, documenti o pacco, colli e «Calcola».
 /// I prezzi li calcola il server (/cliente/api/calcola), gli stessi dell'area cliente.
@@ -60,9 +61,21 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   final _partenza = _Luogo();
   final _arrivo = _Luogo();
   final List<_Collo> _colli = [_Collo()];
-  int _tipologia = _tipologiaPacco;
+  /// Nota 434 V21: all'apertura non e' scelto ne' «Documenti» ne' «Merce»
+  int? _tipologia;
+
+  /// Nota 434 V21: imballaggio, solo sul primo collo, con le regole del gestionale
+  /// (Envelope, id 1, solo con i documenti e da solo). Elenco del cliente; senza account non c'e'.
+  List<Map<String, dynamic>> _tuttiImballaggi = [];
+  int? _imballaggio;
+
+  List<Map<String, dynamic>> get _imballaggi =>
+      _tuttiImballaggi.where((i) => _tipologia == _tipologiaDocumenti || i['id'] != 1).toList();
   List<Map<String, dynamic>> _nazioni = [];
   List<Map<String, dynamic>>? _tariffe;
+
+  /// Nota 434 V28: dati dell'ultimo calcolo, per spedire senza account con lo stesso prezzo
+  Map<String, dynamic>? _ultimoCalcolo;
 
   /// Nota 373 V5: dopo «Calcola» la pagina scorre da sola fino alle tariffe
   final _chiaveTariffe = GlobalKey();
@@ -116,6 +129,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         // senza l'elenco UE l'avviso non compare: lo dira' la nuova spedizione
       }
       final nazioni = r[0] as List<Map<String, dynamic>>;
+      _tuttiImballaggi = (((r[1] as Map<String, dynamic>)['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>();
       // Nota 373 V18: partenza gia' compilata con l'indirizzo del cliente
       final m = ((r[1] as Map<String, dynamic>)['mittente'] as Map?) ?? {};
       if (!mounted) return;
@@ -162,6 +176,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       if (_numero(_colli[i].peso) <= 0) mancanti.add('peso_$i');
     }
     if (_residenziale == null) mancanti.add('residenziale');
+    if (_tipologia == null) mancanti.add('tipologia');
+    if (_imballaggi.isNotEmpty && _imballaggio == null) mancanti.add('imballaggio');
     return mancanti;
   }
 
@@ -202,12 +218,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     return true;
   }
 
-  /// Documenti oltre 2,5 kg (peso reale o volumetrico): si calcolano come merce, senza avvisi
-  int get _tipologiaDaUsare {
-    if (_tipologia != _tipologiaDocumenti) return _tipologia;
-    final oltre = _colli.any((c) => _numero(c.peso) > _sogliaVolumetrico || _volumetrico(c) > _sogliaVolumetrico);
-    return oltre ? _tipologiaPacco : _tipologia;
-  }
+  /// Nota 434 V23: la regola dei documenti oltre 2,5 kg e' quella del gestionale
+  /// (regola_documenti sul server, peso tassato totale): il server risponde con l'avviso
+  int get _tipologiaDaUsare => _tipologia ?? _tipologiaPacco;
 
   /// Nota 373 V18: inverte partenza e arrivo
   void _inverti() {
@@ -237,7 +250,11 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     setState(() {
       _mancanti = mancanti;
       _tariffe = null;
-      _errore = mancanti.isEmpty ? null : testi.t('errore_campi_mancanti');
+      _errore = mancanti.isEmpty
+          ? null
+          : mancanti.contains('tipologia')
+              ? testi.t('scegli_documenti_merce')
+              : testi.t('errore_campi_mancanti');
     });
     if (mancanti.isNotEmpty) return;
     setState(() => _attesa = true);
@@ -254,7 +271,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           for (final c in _colli)
             {
               'tipologia': _tipologiaDaUsare,
-              'imballaggio': '',
+              // Nota 434 V21: l'imballaggio e' quello del primo collo
+              'imballaggio': identical(c, _colli.first) && _imballaggio != null ? _imballaggio : '',
               'peso': _numero(c.peso),
               'lunghezza': _numero(c.lunghezza),
               'larghezza': _numero(c.larghezza),
@@ -262,6 +280,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             }
         ],
       };
+      _ultimoCalcolo = {...dati, 'tipologia': '$_tipologiaDaUsare'};
       // Nota 434 V7: senza accesso il listino pubblico del sito (la tipologia 1 sono i documenti)
       final tariffe = widget.pubblico
           ? await Api.preventivoPubblico({...dati, 'tipologia': '$_tipologiaDaUsare'})
@@ -346,6 +365,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               'colli': [
                 for (final c in _colli)
                   {
+                    if (identical(c, _colli.first) && _imballaggio != null) 'imballaggio': _imballaggio,
                     'peso': c.peso.text.trim(),
                     'lunghezza': c.lunghezza.text.trim(),
                     'larghezza': c.larghezza.text.trim(),
@@ -355,6 +375,47 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               'servizio_id': tariffa['id'],
               'residenziale': _residenziale,
             })));
+  }
+
+  /// Nota 434 V28: senza account. Fuori dall'Unione Europea solo documenti (la dogana chiede
+  /// dati che l'app non raccoglie): la merce si spedisce con l'account. Lo controlla anche il server.
+  Future<void> _spedisciOspite(Map<String, dynamic> tariffa) async {
+    final testi = Testi.di(context);
+    if (_fuoriUe) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+          icon: Icon(Icons.info_outline, color: Stile.grigio, size: 48),
+          content: Text(testi.t('ospite_fuori_ue'), textAlign: TextAlign.center),
+          actions: [
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(c), child: Text(testi.t('chiudi')))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    apriRegistrazione(context);
+                  },
+                  child: Text(testi.t('registrati')),
+                ),
+              ),
+            ]),
+          ],
+        ),
+      );
+      return;
+    }
+    final calcolo = _ultimoCalcolo;
+    if (calcolo == null) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => SchermataSpedizioneOspite(
+              calcolo: calcolo,
+              tariffa: tariffa,
+              nazioneMitt: '${_partenza.nazione?['nome'] ?? ''}',
+              nazioneDest: '${_arrivo.nazione?['nome'] ?? ''}',
+            )));
   }
 
   Future<void> _scegliNazione(_Luogo luogo) async {
@@ -447,6 +508,35 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         decoration: _decorazione(etichetta, campo).copyWith(suffixText: unita),
       );
 
+  /// Nota 434 V22: come nel form dell'ufficio, un valore non indicato svuota il campo
+  void _misureImballaggio(_Collo c, int? imballaggio, Testi testi) {
+    final dati = _tuttiImballaggi.where((i) => i['id'] == imballaggio).firstOrNull;
+    if (dati == null) return;
+    String n(dynamic v) {
+      final numero = v is num ? v : num.tryParse('${v ?? ''}');
+      if (numero == null || numero <= 0) return '';
+      final testo = numero == numero.roundToDouble() ? numero.toStringAsFixed(0) : '$numero';
+      return testi.lingua == 'en' ? testo : testo.replaceAll('.', ',');
+    }
+
+    c.peso.text = n(dati['peso']);
+    c.lunghezza.text = n(dati['lunghezza']);
+    c.larghezza.text = n(dati['larghezza']);
+    c.altezza.text = n(dati['altezza']);
+  }
+
+  Future<void> _avvisoEnvelope() {
+    final testi = Testi.di(context);
+    return showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        content: Text(testi.t('envelope_unico'), textAlign: TextAlign.center),
+        actions: [ElevatedButton(onPressed: () => Navigator.pop(c), child: Text(testi.t('ok')))],
+      ),
+    );
+  }
+
   Widget _collo(Testi testi, int i) {
     final c = _colli[i];
     return Container(
@@ -479,6 +569,38 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             padding: const EdgeInsets.only(right: 8),
             child: Column(
               children: [
+                // Nota 434 V21: imballaggio solo sul primo collo
+                if (i == 0 && _imballaggi.isNotEmpty) ...[
+                  DropdownButtonFormField<int>(
+                    key: ValueKey('imballaggio_$_imballaggio$_tipologia'),
+                    initialValue: _imballaggi.any((im) => im['id'] == _imballaggio) ? _imballaggio : null,
+                    isDense: true,
+                    decoration: InputDecoration(
+                      labelText: testi.t('imballaggio'),
+                      enabledBorder: _mancanti.contains('imballaggio')
+                          ? const OutlineInputBorder(borderRadius: Stile.angoli, borderSide: BorderSide(color: Stile.rosso, width: 2))
+                          : null,
+                    ),
+                    items: [
+                      for (final im in _imballaggi) DropdownMenuItem(value: im['id'] as int, child: Text('${im['nome']}')),
+                    ],
+                    onChanged: (v) {
+                      if (v == 1 && _colli.length > 1) {
+                        _avvisoEnvelope();
+                        setState(() {});
+                        return;
+                      }
+                      setState(() {
+                        _imballaggio = v;
+                        _mancanti.remove('imballaggio');
+                        // Nota 434 V22: peso e misure dalla sezione Imballaggi del gestionale
+                        _misureImballaggio(c, v, testi);
+                      });
+                      _cambiato();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _numeroCampo(c.peso, testi.t('peso_kg'), 'peso_$i'),
                 const SizedBox(height: 12),
                 Row(
@@ -544,9 +666,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                             backgroundColor: Stile.blu, foregroundColor: Colors.white, minimumSize: const Size(140, 42)),
-                        onPressed: () => widget.pubblico ? apriRegistrazione(context) : _spedisci(t),
-                        child: Text(testi.t(widget.pubblico ? 'registrati_per_spedire' : 'spedisci'),
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        // Nota 434 V28: senza account si spedisce e si paga con la carta
+                        onPressed: () => widget.pubblico ? _spedisciOspite(t) : _spedisci(t),
+                        child: Text(testi.t('spedisci'), style: const TextStyle(fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ],
@@ -608,21 +730,31 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                   ),
                 ),
             ]),
+            // Nota 434 V22 (proposta V16)
+            Text(testi.t('prezzo_azienda_privato'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
             const SizedBox(height: 8),
             SegmentedButton<int>(
               style: SegmentedButton.styleFrom(
                 selectedBackgroundColor: Stile.verdePulsanti,
                 selectedForegroundColor: Colors.white,
                 shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+                side: _mancanti.contains('tipologia') ? const BorderSide(color: Stile.rosso, width: 2) : null,
               ),
               showSelectedIcon: false,
               segments: [
                 ButtonSegment(value: _tipologiaDocumenti, label: Text(testi.t('documenti'))),
                 ButtonSegment(value: _tipologiaPacco, label: Text(testi.t('merce'))),
               ],
-              selected: {_tipologia},
+              selected: _tipologia == null ? <int>{} : {_tipologia!},
+              emptySelectionAllowed: true,
               onSelectionChanged: (s) {
-                setState(() => _tipologia = s.first);
+                if (s.isEmpty) return;
+                setState(() {
+                  _tipologia = s.first;
+                  _mancanti.remove('tipologia');
+                  // l'Envelope vale solo per i documenti
+                  if (_tipologia != _tipologiaDocumenti && _imballaggio == 1) _imballaggio = null;
+                });
                 _cambiato();
               },
             ),
@@ -645,6 +777,11 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               icon: const Icon(Icons.add),
               label: Text(testi.t('aggiungi_collo')),
               onPressed: () {
+                // Nota 434 V21: l'Envelope si spedisce da solo, come nel gestionale
+                if (_imballaggio == 1) {
+                  _avvisoEnvelope();
+                  return;
+                }
                 setState(() => _colli.add(_Collo()));
                 _cambiato();
               },

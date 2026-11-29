@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
+import '../widget/lettore_codice.dart';
 import '../widget/barra.dart';
 import '../widget/menu_ospite.dart';
 
@@ -89,7 +90,21 @@ class _SchermataTracciaPubblicaState extends State<SchermataTracciaPubblica> {
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _attesa ? null : _cerca(),
-              decoration: InputDecoration(labelText: t.t('traccia_numero'), prefixIcon: const Icon(Icons.search)),
+              decoration: InputDecoration(
+                labelText: t.t('traccia_numero'),
+                prefixIcon: const Icon(Icons.search),
+                // Nota 434 V28: fotocamera, legge il QR col MOS o il codice a barre del corriere
+                suffixIcon: IconButton(
+                  tooltip: t.t('inquadra_codice'),
+                  icon: const Icon(Icons.qr_code_scanner),
+                  onPressed: () async {
+                    final numero = await LettoreCodice.apri(context);
+                    if (numero == null || !mounted) return;
+                    _numero.text = numero;
+                    _cerca();
+                  },
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             ElevatedButton(

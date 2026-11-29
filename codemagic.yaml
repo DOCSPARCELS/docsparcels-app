@@ -10,6 +10,13 @@
 #    certificato di distribuzione, «Secure»): con questa e la chiave API, al primo giro
 #    Codemagic crea da solo certificato e profilo App Store e poi li riusa;
 #  - APP_STORE_APPLE_ID qui sotto: il numero dell'app in App Store Connect (gia' inserito).
+#
+# Android (nota 434 V28, flusso «Android per il Play Store»): produce il file .aab da caricare
+# a mano nella Play Console. Da preparare una volta sola:
+#  - Team settings > Code signing identities > Android keystores: caricare il file della chiave
+#    (.jks) con nome di riferimento esattamente «docsparcels_android», con le sue password e alias;
+#  - nel gruppo di variabili «firebase»: GOOGLE_SERVICES_JSON = il file google-services.json
+#    in base64 (variabile «Secure»).
 
 workflows:
   ios-testflight:
@@ -58,3 +65,43 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+
+  android-play-store:
+    name: Android per il Play Store
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      java: 17
+      android_signing:
+        - docsparcels_android
+      groups:
+        - firebase
+      vars:
+        VERSIONE_APP: "1.0.0"
+    scripts:
+      - name: File di Firebase (solo durante la compilazione, mai nel repository)
+        script: |
+          echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/google-services.json
+      - name: Dati della chiave di firma (dal keystore caricato in Codemagic)
+        script: |
+          cat > "$CM_BUILD_DIR/android/key.properties" <<EOF
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=$CM_KEYSTORE_PATH
+          EOF
+      - name: Librerie dell'app
+        script: |
+          flutter pub get
+      - name: Prove automatiche
+        script: |
+          flutter test
+      - name: Compilazione per il Play Store (numero di build = numero della compilazione Codemagic)
+        script: |
+          flutter build appbundle --release \
+            --build-name="$VERSIONE_APP" \
+            --build-number=$BUILD_NUMBER
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - build/app/outputs/mapping/release/mapping.txt

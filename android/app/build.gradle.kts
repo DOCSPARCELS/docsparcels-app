@@ -1,8 +1,19 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
+}
+
+// Nota 434 V28: firma vera per il Play Store. I dati della chiave stanno in android/key.properties
+// (escluso da git, lo scrive Codemagic durante la compilazione). Se il file manca resta la firma di prova.
+val chiaveProprieta = Properties()
+val chiaveFile = rootProject.file("key.properties")
+if (chiaveFile.exists()) {
+    FileInputStream(chiaveFile).use { chiaveProprieta.load(it) }
 }
 
 android {
@@ -30,11 +41,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (chiaveFile.exists()) {
+            create("release") {
+                keyAlias = chiaveProprieta.getProperty("keyAlias")
+                keyPassword = chiaveProprieta.getProperty("keyPassword")
+                storeFile = file(chiaveProprieta.getProperty("storeFile"))
+                storePassword = chiaveProprieta.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (chiaveFile.exists()) signingConfigs.getByName("release")
+                            else signingConfigs.getByName("debug")
         }
     }
 }

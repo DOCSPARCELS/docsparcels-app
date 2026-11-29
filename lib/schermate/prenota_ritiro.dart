@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
+import '../widget/avvisi_ritiro.dart';
 import '../widget/barra.dart';
 import '../widget/campo_cap.dart';
+import '../widget/indirizzo_google.dart';
 import '../widget/pulisci_campi.dart';
 import '../widget/scelta_nazione.dart';
 import 'entrata.dart';
@@ -205,14 +207,21 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       if (c.text.trim().isEmpty) m.add(chiave);
     }
 
+    // Nota 434 V24: la regola unica del gestionale (completezza_spedizione_service.campi_mancanti):
+    // societa', nome, nazione, indirizzo, citta', telefono, email valida, CAP dove serve, provincia in Italia
+    vuoto('societa', _societa);
     vuoto('contatto', _contatto);
     vuoto('indirizzo', _indirizzo);
     vuoto('citta', _citta);
     vuoto('telefono', _telefono);
     vuoto('email', _email);
+    if (_email.text.trim().isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim())) m.add('email');
     if (_nazione == null) m.add('nazione');
     if (_nazione?['cap_obbligatorio'] != false) vuoto('cap', _cap);
-    if ('${_nazione?['codice'] ?? ''}'.toUpperCase() == 'IT') vuoto('provincia', _provincia);
+    if (const {'IT', 'ITA'}.contains('${_nazione?['codice'] ?? ''}'.toUpperCase()) ||
+        const {'italia', 'italy'}.contains('${_nazione?['nome'] ?? ''}'.toLowerCase())) {
+      vuoto('provincia', _provincia);
+    }
     if (_vettore == null) m.add('vettore');
     if (_giorno == null) m.add('giorno');
     vuoto('punto', _punto);
@@ -238,12 +247,17 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       });
       return;
     }
+    // nota 434 V27: con UPS (oggi non si puo' scegliere) lo stesso avviso del ritiro a pagamento;
+    // con «Annulla» il ritiro nasce «Da prenotare», senza prenotazione
+    final confermaUps = _vettore == 'UPS' ? await confermaRitiroUps(context) : true;
+    if (!mounted) return;
     setState(() {
       _invio = true;
       _errore = null;
     });
     try {
       final r = await Api.prenotaRitiro({
+        'conferma_ups': confermaUps,
         'mitt_societa': _societa.text.trim(),
         'mitt_contatto': _contatto.text.trim(),
         'mitt_indirizzo': _indirizzo.text.trim(),
@@ -305,11 +319,12 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       );
 
   Widget _campo(TextEditingController c, String etichetta, String campo,
-          {TextInputType? tipo, int? max, TextCapitalization maiuscole = TextCapitalization.none}) =>
+          {TextInputType? tipo, int? max, TextCapitalization maiuscole = TextCapitalization.none, FocusNode? focus}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: c,
+          focusNode: focus,
           keyboardType: tipo,
           maxLength: max,
           textCapitalization: maiuscole,
@@ -470,11 +485,27 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                       ),
                     ),
                   ),
-                  _campo(_indirizzo, t.t('indirizzo'), 'indirizzo', max: 35, maiuscole: TextCapitalization.words),
+                  // Nota 434 V22: Nazione, Indirizzo (suggerimenti di Google nella nazione scelta), Citta', CAP e Provincia
+                  IndirizzoGoogle(
+                    controller: _indirizzo,
+                    codiceNazione: '${_nazione?['codice'] ?? ''}',
+                    campo: (controller, focus) => _campo(controller, t.t('indirizzo'), 'indirizzo',
+                        max: 35, maiuscole: TextCapitalization.words, focus: focus),
+                    scelto: (d) => setState(() {
+                      String v(String k) => '${d[k] ?? ''}'.trim();
+                      if (v('indirizzo').isNotEmpty) _indirizzo.text = v('indirizzo');
+                      if (v('citta').isNotEmpty) _citta.text = v('citta');
+                      if (v('cap').isNotEmpty) _cap.text = v('cap');
+                      final prov = v('provincia');
+                      _provincia.text = prov.length > 3 ? '' : prov.toUpperCase();
+                      _mancanti.clear();
+                    }),
+                  ),
+                  _campo(_citta, t.t('citta'), 'citta', maiuscole: TextCapitalization.words),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    // Nota 434 V21: CAP e provincia sulla stessa riga, citta' sotto a tutta larghezza
                     if (CampoCap.serve(_nazione)) ...[
-                      SizedBox(
-                        width: 120,
+                      Expanded(
                         child: CampoCap(
                           controller: _cap,
                           nazione: _nazione,
@@ -485,30 +516,48 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                    ],
-                    Expanded(child: _campo(_citta, t.t('citta'), 'citta', maiuscole: TextCapitalization.words)),
-                    const SizedBox(width: 8),
+                    ] else
+                      const Spacer(),
                     SizedBox(
-                        width: 80,
-                        child: _campo(_provincia, t.t('provincia'), 'provincia',
+                        width: 96,
+                        child: _campo(_provincia, t.t('prov'), 'provincia',
                             max: 3, maiuscole: TextCapitalization.characters)),
                   ]),
                   _campo(_telefono, t.t('telefono'), 'telefono', tipo: TextInputType.phone, max: 15),
                   _campo(_email, t.t('email_campo'), 'email', tipo: TextInputType.emailAddress, max: 50),
                   PulisciCampi(pulisci: _pulisci),
                   _titolo(t.t('corriere_ritiro')),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final v in _vettori)
-                      ChoiceChip(
-                        label: Text(v),
-                        selected: _vettore == v,
-                        side: _mancanti.contains('vettore') ? const BorderSide(color: Stile.rosso, width: 2) : null,
-                        onSelected: (_) => setState(() {
-                          _vettore = v;
-                          _mancanti.remove('vettore');
-                        }),
-                      ),
-                  ]),
+                  // Nota 434 V21: pulsanti tutti della stessa larghezza, centrati, solo i nomi
+                  LayoutBuilder(builder: (context, spazio) {
+                    const colonne = 3;
+                    const spazioFra = 8.0;
+                    final larghezza = (spazio.maxWidth - spazioFra * (colonne - 1)) / colonne;
+                    final manca = _mancanti.contains('vettore');
+                    return Wrap(alignment: WrapAlignment.center, spacing: spazioFra, runSpacing: spazioFra, children: [
+                      for (final v in _vettori)
+                        SizedBox(
+                          width: larghezza,
+                          height: 44,
+                          child: _vettore == v
+                              ? ElevatedButton(
+                                  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                                  onPressed: () {},
+                                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(v, maxLines: 1)),
+                                )
+                              : OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    side: manca ? const BorderSide(color: Stile.rosso, width: 2) : null,
+                                  ),
+                                  onPressed: () => setState(() {
+                                    _vettore = v;
+                                    _mancanti.remove('vettore');
+                                  }),
+                                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(v, maxLines: 1)),
+                                ),
+                        ),
+                    ]);
+                  }),
                   _titolo(t.t('ritiro')),
                   InkWell(
                     onTap: _scegliGiorno,

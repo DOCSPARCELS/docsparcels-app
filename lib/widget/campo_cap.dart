@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../stile.dart';
 import '../testi.dart';
@@ -47,12 +48,24 @@ class CampoCap extends StatelessWidget {
     );
   }
 
+  /// Nota 434 V21: il CAP non ha mai spazi fra le cifre
+  static final senzaSpazi = FilteringTextInputFormatter.deny(RegExp(r'\s'));
+
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    if (controller.text.contains(' ')) {
+      // dati arrivati con lo spazio (rubrica, bozza): si tolgono appena disegnato il campo
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final pulito = controller.text.replaceAll(RegExp(r'\s'), '');
+        if (pulito != controller.text) controller.text = pulito;
+      });
+    }
+    return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: controller,
           maxLength: 10,
+          inputFormatters: [senzaSpazi],
           textCapitalization: TextCapitalization.characters,
           textInputAction: TextInputAction.next,
           onChanged: (_) => cambiato?.call(),
@@ -67,4 +80,5 @@ class CampoCap extends StatelessWidget {
           ),
         ),
       );
+  }
 }

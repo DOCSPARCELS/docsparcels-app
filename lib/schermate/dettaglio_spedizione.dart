@@ -461,7 +461,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           const SizedBox(height: 20),
           _titolo(t.t('documenti_spedizione')),
             // Nota 373 V17: «Invia» ed «Etichetta» dentro Documenti (un solo «Etichetta»)
-          if (!widget.vecchia && (invia || etichetta != null)) ...[
+          // Nota 434 V24: «Invia» ed «Etichetta» larghi uguali e, sulla stessa riga, il cestino rosso piccolo
+          if (!widget.vecchia && (invia || etichetta != null || elimina)) ...[
             Row(children: [
               if (invia)
                 Expanded(
@@ -496,25 +497,28 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                     onPressed: _scaricando == null ? () => _apriDocumento(etichetta) : null,
                   ),
                 ),
+              // Compare solo se il server lo permette: bozze e spedizioni non ancora partite
+              if (elimina) ...[
+                if (invia || etichetta != null) const SizedBox(width: 10) else const Spacer(),
+                SizedBox(
+                  width: 48,
+                  height: 44,
+                  child: Tooltip(
+                    message: t.t('elimina'),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Stile.rossoElimina,
+                        foregroundColor: Colors.white,
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(48, 44),
+                      ),
+                      onPressed: _scaricando == null ? _eliminaDaScheda : null,
+                      child: const Icon(Icons.delete, size: 22, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
             ]),
-            const SizedBox(height: 4),
-          ],
-          // Nota 434 V4 e V6: «Elimina» su una riga sua (tre pulsanti in fila erano troppo stretti),
-          // stesse regole dello scorrimento nella lista
-          if (elimina) ...[
-            const SizedBox(height: 8),
-            // Nota 434 V20: rosso pieno col cestino bianco, come «Elimina spedizione» del gestionale.
-            // Compare solo se il server lo permette: bozze e spedizioni non ancora partite
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Stile.rossoElimina,
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(46),
-              ),
-              icon: const Icon(Icons.delete, size: 20, color: Colors.white),
-              label: Text(t.t('elimina'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              onPressed: _scaricando == null ? _eliminaDaScheda : null,
-            ),
             const SizedBox(height: 4),
           ],
           if (altri.isEmpty && etichetta == null)

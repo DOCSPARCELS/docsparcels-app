@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../servizi/api.dart';
@@ -8,16 +10,17 @@ import '../servizi/chiave.dart';
 import '../servizi/google.dart';
 import '../servizi/lingua.dart';
 import '../stile.dart';
-import '../widget/icona_ritiro.dart';
-import 'ritiri.dart';
 import '../widget/barra.dart';
 import '../testi.dart';
+import '../widget/campo_cap.dart';
+import '../widget/indirizzo_google.dart';
 import '../widget/scelta_nazione.dart';
 import 'entrata.dart';
 import 'nuova_spedizione.dart';
 import 'profilo.dart';
 import '../widget/scelta_tema.dart';
 import '../widget/scelta_lingua.dart';
+import '../widget/preferenze_notifiche.dart';
 import '../servizi/biometria.dart';
 
 /// Il mio profilo (nota 372): account, la mia scheda, rubrica, lingua. Come «Il mio profilo» e
@@ -398,10 +401,10 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         .where((v) => v.isNotEmpty)
         .map((v) => v[0].toUpperCase())
         .join();
+    // Nota 434 V21 (proposta V10): sezioni raccolte, si aprono con un tocco
     return ListView(padding: const EdgeInsets.all(16), children: [
-      // --------------------------------------------------------- account
-      _Titolo(t.t('il_mio_account')),
-      Row(children: [
+      CardApp(
+        child: Row(children: [
         GestureDetector(
           onTap: _foto,
           child: Stack(children: [
@@ -428,7 +431,9 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         ),
         IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit_outlined, color: Stile.verde), onPressed: _modificaAccount),
       ]),
-      const SizedBox(height: 12),
+      ),
+      _Titolo(t.t('il_mio_account')),
+      _SezioneRaccolta(icona: Icons.lock_outline, titolo: t.t('dati_password'), figli: [
       _Riga(t.t('nome_utente'), _testo(a['nome_utente'])),
       _Riga(t.t('codice_cliente'), _testo(a['codice'])),
       _Riga(t.t('registrato_il'), _testo(a['registrato_il']).split(' - ').first),
@@ -440,11 +445,14 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         label: Text(t.t('cambia_password')),
         onPressed: _cambiaPassword,
       ),
-      const SizedBox(height: 28),
-
+      ]),
+      // Face ID / impronta: accensione e spegnimento (prima stava sotto il tema)
+      const CardApp(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: _InterruttoreBiometria()),
+      const SizedBox(height: 8),
+      _SezioneRaccolta(icona: Icons.badge_outlined, titolo: t.t('la_mia_scheda'), figli: [
       // --------------------------------------------------------- la mia scheda
       Row(children: [
-        Expanded(child: _Titolo(t.t('la_mia_scheda'))),
+        const Spacer(),
         IconButton(
           tooltip: t.t('modifica'),
           icon: const Icon(Icons.edit_outlined, color: Stile.verde),
@@ -496,39 +504,24 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
           stretta: true),
       _Riga(t.t('supplemento_carburante'), cond['carburante'] is num ? '${_numero(cond['carburante'] as num, t)}%' : '',
           stretta: true),
-      const SizedBox(height: 28),
-
-      // --------------------------------------------------------- rubrica
-      _Titolo(t.t('rubrica')),
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-        icon: const Icon(Icons.contacts_outlined),
-        label: Text(t.t('apri_rubrica')),
-        onPressed: () => Navigator.of(context)
+      ]),
+      _VoceProfilo(
+        icona: Icons.people,
+        titolo: t.t('rubrica'),
+        onTap: () => Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => SchermataRubrica(codiceCliente: _testo(a['codice'])))),
       ),
-      // Nota 434 V20: i ritiri non sono piu' nel menu in basso, si aprono da qui
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-        icon: const IconaRitiro(size: 22),
-        label: Text(t.t('ritiri')),
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataRitiri())),
-      ),
-      const SizedBox(height: 28),
-
-      // --------------------------------------------------------- lingua
-      _Titolo(t.t('lingua')),
-      // Nota 373 V11: uguali all'accesso
-      SceltaLingua(scegli: _lingua),
-      const SizedBox(height: 28),
-
-      // --------------------------------------------------------- aspetto (nota 373 V3)
-      _Titolo(t.t('aspetto')),
-      const SceltaTema(iconeColorate: true),
-      const SizedBox(height: 12),
-      const _InterruttoreBiometria(),
-      const SizedBox(height: 36),
+      _Titolo(t.t('notifiche')),
+      _SezioneRaccolta(icona: Icons.notifications_outlined, titolo: t.t('scegli_notifiche'), figli: const [
+        PreferenzeNotifiche(),
+      ]),
+      _Titolo(t.t('aspetto_lingua')),
+      _SezioneRaccolta(icona: Icons.contrast, titolo: t.t('tema'), figli: const [SceltaTema(iconeColorate: true)]),
+      _SezioneRaccolta(icona: Icons.translate, titolo: t.t('lingua'), figli: [
+        // Nota 373 V11: uguali all'accesso
+        SceltaLingua(scegli: _lingua),
+      ]),
+      const SizedBox(height: 20),
       OutlinedButton.icon(
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
         icon: const Icon(Icons.logout),
@@ -546,6 +539,21 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         onPressed: _eliminaAccount,
         child: Text(t.t('elimina_account')),
       ),
+      const SizedBox(height: 12),
+      // Nota 434 V21: link a privacy e condizioni del sito
+      Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
+          onPressed: () => _apriSito('https://www.docsparcels.com/privacy-policy'),
+          child: Text(t.t('privacy')),
+        ),
+        Text('·', style: TextStyle(color: Stile.grigio)),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
+          onPressed: () => _apriSito('https://www.docsparcels.com/termini-condizioni-generali-di-trasporto'),
+          child: Text(t.t('condizioni_trasporto'), textAlign: TextAlign.center),
+        ),
+      ]),
     ]);
   }
 
@@ -555,6 +563,15 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         [d['indirizzo_$lato'], d['indirizzo2_$lato']].map(_testo).where((v) => v.isNotEmpty).join(', '),
         Api.rigaLuogo(d['cap_$lato'], d['citta_$lato'], d['provincia_$lato'], d['nazione_$lato']),
       ].where((v) => v.isNotEmpty).join('\n');
+
+  Future<void> _apriSito(String indirizzo) async {
+    try {
+      if (await launchUrl(Uri.parse(indirizzo), mode: LaunchMode.inAppBrowserView)) return;
+    } catch (_) {}
+    try {
+      await launchUrl(Uri.parse(indirizzo));
+    } catch (_) {}
+  }
 
   static String _fascia(dynamic dalle, dynamic alle) {
     final a = _testo(dalle);
@@ -586,6 +603,77 @@ Widget _dueBottoni(BuildContext c, String no, String si, {bool rosso = false}) =
         ),
       ),
     ]);
+
+/// Nota 434 V21: sezione del profilo che si apre e si chiude con un tocco
+class _SezioneRaccolta extends StatefulWidget {
+  const _SezioneRaccolta({required this.icona, required this.titolo, required this.figli});
+
+  final IconData icona;
+  final String titolo;
+  final List<Widget> figli;
+
+  @override
+  State<_SezioneRaccolta> createState() => _SezioneRaccoltaState();
+}
+
+class _SezioneRaccoltaState extends State<_SezioneRaccolta> {
+  bool _aperta = false;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: CardApp(
+          padding: EdgeInsets.zero,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            InkWell(
+              onTap: () => setState(() => _aperta = !_aperta),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                child: Row(children: [
+                  Icon(widget.icona, color: Stile.verdeTesto, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(widget.titolo, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                  AnimatedRotation(
+                    turns: _aperta ? 0.25 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(Icons.chevron_right, color: Stile.verdeTesto),
+                  ),
+                ]),
+              ),
+            ),
+            if (_aperta)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.figli),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// Nota 434 V21: voce del profilo che apre un'altra schermata
+class _VoceProfilo extends StatelessWidget {
+  const _VoceProfilo({required this.icona, required this.titolo, required this.onTap});
+
+  final IconData icona;
+  final String titolo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: CardApp(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          onTap: onTap,
+          child: Row(children: [
+            Icon(icona, color: Stile.verdeTesto, size: 22),
+            const SizedBox(width: 12),
+            Expanded(child: Text(titolo, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+            Icon(Icons.chevron_right, color: Stile.verdeTesto),
+          ]),
+        ),
+      );
+}
 
 class _Titolo extends StatelessWidget {
   const _Titolo(this.testo);
@@ -925,6 +1013,11 @@ class _SchermataContattoState extends State<SchermataContatto> {
       ..['provincia_op'] = _campi['provincia_op']!.text.trim().toUpperCase()
       ..['nazione_op'] = _nazione
       ..['codice_nazione_op'] = _codiceNazione;
+    // Nota 434 V21: email e telefono obbligatori (lo controlla anche il server)
+    if (valori['telefono_op']!.isEmpty || valori['email_op']!.isEmpty) {
+      _avviso(context, t.t('email_telefono_obbligatori'));
+      return;
+    }
     setState(() => _attesa = true);
     try {
       if (widget.id == null) {
@@ -971,12 +1064,17 @@ class _SchermataContattoState extends State<SchermataContatto> {
     }
   }
 
-  Widget _campo(String chiave, String etichetta, {TextInputType? tastiera, bool ora = false}) => Padding(
+  Widget _campo(String chiave, String etichetta,
+          {TextInputType? tastiera, bool ora = false, List<TextInputFormatter>? formati, int? massimo, FocusNode? focus}) =>
+      Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: _campi[chiave],
+          focusNode: focus,
           keyboardType: tastiera,
-          decoration: InputDecoration(labelText: etichetta, hintText: ora ? 'hh:mm' : null),
+          inputFormatters: formati,
+          maxLength: massimo,
+          decoration: InputDecoration(labelText: etichetta, hintText: ora ? 'hh:mm' : null, counterText: ''),
         ),
       );
 
@@ -1000,15 +1098,7 @@ class _SchermataContattoState extends State<SchermataContatto> {
         child: ListView(padding: const EdgeInsets.all(16), children: [
           _campo('societa_op', t.t('societa')),
           _campo('resp_settore_op', t.t('referente')),
-          _campo('indirizzo_op', t.t('indirizzo')),
-          _campo('indirizzo2_op', t.t('indirizzo_2')),
-          Row(children: [
-            Expanded(flex: 2, child: _campo('cap_op', t.t('cap'))),
-            const SizedBox(width: 12),
-            Expanded(flex: 4, child: _campo('citta_op', t.t('citta'))),
-            const SizedBox(width: 12),
-            Expanded(flex: 2, child: _campo('provincia_op', t.t('prov'))),
-          ]),
+          // Nota 434 V22: Nazione, Indirizzo (suggerimenti di Google nella nazione scelta), Citta', CAP e Provincia
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: InkWell(
@@ -1019,6 +1109,27 @@ class _SchermataContattoState extends State<SchermataContatto> {
               ),
             ),
           ),
+          IndirizzoGoogle(
+            controller: _campi['indirizzo_op']!,
+            codiceNazione: _codiceNazione,
+            campo: (controller, focus) => _campo('indirizzo_op', t.t('indirizzo'), focus: focus),
+            scelto: (d) => setState(() {
+              String v(String k) => '${d[k] ?? ''}'.trim();
+              if (v('indirizzo').isNotEmpty) _campi['indirizzo_op']!.text = v('indirizzo');
+              if (v('citta').isNotEmpty) _campi['citta_op']!.text = v('citta');
+              if (v('cap').isNotEmpty) _campi['cap_op']!.text = v('cap');
+              final prov = v('provincia');
+              _campi['provincia_op']!.text = prov.length > 3 ? '' : prov.toUpperCase();
+            }),
+          ),
+          _campo('indirizzo2_op', t.t('indirizzo_2')),
+          _campo('citta_op', t.t('citta')),
+          // Nota 434 V21: CAP (fino a 10 caratteri, senza spazi) e provincia (3) sulla stessa riga
+          Row(children: [
+            Expanded(child: _campo('cap_op', t.t('cap'), formati: [CampoCap.senzaSpazi], massimo: 10)),
+            const SizedBox(width: 12),
+            SizedBox(width: 96, child: _campo('provincia_op', t.t('prov'), massimo: 3)),
+          ]),
           _campo('telefono_op', t.t('telefono'), tastiera: TextInputType.phone),
           _campo('email_op', t.t('email_campo'), tastiera: TextInputType.emailAddress),
           const SizedBox(height: 8),

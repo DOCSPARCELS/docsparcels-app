@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 
 import '../servizi/api.dart';
@@ -14,7 +15,9 @@ import 'entrata.dart';
 import 'pagamento_carta.dart';
 import 'profilo.dart';
 import '../widget/campo_cap.dart';
+import '../widget/indirizzo_google.dart';
 import '../widget/pulisci_campi.dart';
+import '../widget/avvisi_ritiro.dart';
 
 /// Nuova spedizione del cliente (nota 367 V2): la stessa richiesta dell'area cliente web.
 /// Un passo alla volta: mittente, destinatario, colli, servizio, ritiro, riepilogo e invio.
@@ -61,6 +64,35 @@ class _Sezione {
   String? codiceRubrica;
   bool salvaInRubrica = false;
 
+  /// Nota 434 V21: contatto della rubrica da cui e' partita la sezione (resta anche se la si ritocca),
+  /// con i valori di allora: se il cliente completa i dati si aggiorna lui, non se ne crea un altro
+  int? idRubrica;
+  Map<String, String> valoriRubrica = {};
+  bool aggiornaContatto = false;
+
+  /// Campi della sezione con la chiave della scheda contatto
+  Map<String, String> get perScheda => {
+        'societa_op': societa.text.trim(),
+        'resp_settore_op': contatto.text.trim(),
+        'indirizzo_op': indirizzo.text.trim(),
+        'cap_op': cap.text.trim(),
+        'citta_op': citta.text.trim(),
+        'provincia_op': provincia.text.trim().toUpperCase(),
+        'telefono_op': telefono.text.trim(),
+        'email_op': email.text.trim().toLowerCase(),
+      };
+
+  /// Campi cambiati rispetto al contatto della rubrica
+  Map<String, String> get cambiati =>
+      {for (final e in perScheda.entries) if ((valoriRubrica[e.key] ?? '') != e.value) e.key: e.value};
+
+  void dimenticaRubrica() {
+    codiceRubrica = null;
+    idRubrica = null;
+    valoriRubrica = {};
+    aggiornaContatto = false;
+  }
+
   List<TextEditingController> get campi => [societa, contatto, indirizzo, cap, citta, provincia, telefono, email];
 
   void compila(Map<String, dynamic> c, Map<String, dynamic>? naz) {
@@ -75,7 +107,10 @@ class _Sezione {
     nazione = naz;
   }
 
-  bool get italia => '${nazione?['codice'] ?? ''}'.toUpperCase() == 'IT';
+  /// Nota 434 V24: come e_italia del gestionale (codice IT/ITA o nome Italia)
+  bool get italia =>
+      const {'IT', 'ITA'}.contains('${nazione?['codice'] ?? ''}'.toUpperCase()) ||
+      const {'italia', 'italy'}.contains('${nazione?['nome'] ?? ''}'.toLowerCase());
 
   void dispose() {
     for (final c in campi) {
@@ -126,6 +161,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       ? (_coperturaDocumenti ? 'E' : '')
       : _assicurazione.text.replaceAll('€', '').replaceAll(' ', '').replaceAll(',', '.').trim();
   bool _documenti = false;
+
+  /// Nota 434 V21: all'apertura non e' scelto ne' «Documenti» ne' «Merce»
+  bool _tipoScelto = false;
+
+  /// Nota 434 V24: bozza inviata o aperta dall'ufficio: solo da guardare, con la scritta del sito
+  String? _solaLettura;
   int? _residenziale; // 0 azienda, 1 privato
   String? _dataSpedizione; // AAAA-MM-GG
 
@@ -189,7 +230,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _mitt.codiceRubrica = '${_dati['codice_cliente'] ?? ''}';
       _dest.nazione = _nazione('IT');
       _dataSpedizione = '${_dati['prima_data_spedizione'] ?? ''}';
-      _colli.first.imballaggio = _imballaggioPredefinito();
+      // Nota 434 V21: nessun imballaggio gia' scelto
       if (widget.daPreventivo != null) {
         _compilaDaPreventivo(widget.daPreventivo!);
         _mancanti = _controllaSezione('mitt', _mitt);
@@ -214,6 +255,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         };
     _bozzaId = widget.bozzaId;
     _mos = v('mos').isEmpty ? null : v('mos');
+    _solaLettura = v('sola_lettura').isEmpty ? null : v('sola_lettura');
     if (v('mitt_societa').isNotEmpty || v('mitt_indirizzo').isNotEmpty) {
       _mitt.compila(sezione('mitt'), _nazione(v('mitt_codice_nazione')) ?? _mitt.nazione);
       _mitt.codiceRubrica = v('mitt_codice_rubrica').isEmpty ? null : v('mitt_codice_rubrica');
@@ -235,6 +277,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     if (colli.isNotEmpty) {
       final docs = _tipologia('DOCS');
       _documenti = docs != null && colli.first['tipologia'] == docs;
+      _tipoScelto = true;
       for (final c in _colli) {
         c.dispose();
       }
@@ -307,6 +350,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     lato(_mitt, p['mitt'] as Map?, mittente: true);
     lato(_dest, p['dest'] as Map?, mittente: false);
     _documenti = p['documenti'] == true;
+    _tipoScelto = p['documenti'] != null;
     // Nota 434 V6: azienda o privato scelto nel preventivo
     final res = p['residenziale'];
     if (res is int) _residenziale = res == 1 ? 1 : 0;
@@ -318,7 +362,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _colli
         ..clear()
         ..addAll(colli.map((c) {
-          final collo = _Collo()..imballaggio = _imballaggioPredefinito();
+          // Nota 434 V21: l'imballaggio scelto nel preventivo (sul primo collo), gli altri da scegliere
+          final collo = _Collo()..imballaggio = c['imballaggio'] as int?;
           collo.peso.text = v(c['peso']);
           collo.lunghezza.text = v(c['lunghezza']);
           collo.larghezza.text = v(c['larghezza']);
@@ -347,19 +392,25 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         orElse: () => lista.first)['id'] as int?;
   }
 
-  /// Nota 373 V8: «Envelope» (A4, id 1) mette da solo 0,5 kg e 29 × 25 × 2 cm; «Busta» (id 2) azzera
+  /// Nota 434 V22: peso e misure dell'imballaggio scelto vengono dalla sezione Imballaggi del
+  /// gestionale, come nel form dell'ufficio: un valore non indicato svuota il campo
   void _misureImballaggio(_Collo c, int? imballaggio) {
-    String n(double v) => _t.lingua == 'en' ? '$v'.replaceAll(RegExp(r'\.0$'), '') : '$v'.replaceAll(RegExp(r'\.0$'), '').replaceAll('.', ',');
-    if (imballaggio == 1) {
-      c.peso.text = n(0.5);
-      c.lunghezza.text = '29';
-      c.larghezza.text = '25';
-      c.altezza.text = '2';
-    } else if (imballaggio == 2) {
-      for (final campo in [c.peso, c.lunghezza, c.larghezza, c.altezza]) {
-        campo.clear();
-      }
+    final dati = ((_dati['imballaggi'] as List?) ?? [])
+        .cast<Map<String, dynamic>>()
+        .where((i) => i['id'] == imballaggio)
+        .firstOrNull;
+    if (dati == null) return;
+    String n(dynamic v) {
+      final numero = v is num ? v : num.tryParse('${v ?? ''}');
+      if (numero == null || numero <= 0) return '';
+      final testo = numero == numero.roundToDouble() ? numero.toStringAsFixed(0) : '$numero';
+      return _t.lingua == 'en' ? testo : testo.replaceAll('.', ',');
     }
+
+    c.peso.text = n(dati['peso']);
+    c.lunghezza.text = n(dati['lunghezza']);
+    c.larghezza.text = n(dati['larghezza']);
+    c.altezza.text = n(dati['altezza']);
   }
 
   int? _tipologia(String tipo) => ((_dati['tipologie'] as List?) ?? [])
@@ -501,11 +552,16 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         return null;
       case 2:
         _mancanti = {
+          // Nota 434 V21: tipologia e imballaggio di ogni collo si scelgono (come nel gestionale)
+          if (!_tipoScelto) 'tipologia',
+          for (var i = 0; i < _colli.length; i++)
+            if (_imballaggi.isNotEmpty && _colli[i].imballaggio == null) 'imballaggio_$i',
           for (var i = 0; i < _colli.length; i++)
             if (_numero(_colli[i].peso) <= 0) 'peso_$i',
           if (_descrizione.text.trim().isEmpty) 'descrizione',
           if (_residenziale == null) 'residenziale',
         };
+        if (_mancanti.contains('tipologia')) return t.t('scegli_documenti_merce');
         if (_mancanti.isNotEmpty) return t.t('errore_campi_mancanti');
         if (_fuoriUe) return t.t('fuori_ue_dal_sito');
         return null;
@@ -599,6 +655,24 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   }
 
   Future<void> _salvaInRubricaSeServe(_Sezione s) async {
+    // Nota 434 V21: contatto preso dalla rubrica e completato: si aggiorna lo stesso contatto
+    if (s.idRubrica != null) {
+      final cambiati = s.cambiati;
+      if (!s.aggiornaContatto || cambiati.isEmpty) return;
+      try {
+        await Api.aggiornaContatto(s.idRubrica!, cambiati);
+        s.valoriRubrica = s.perScheda;
+        s.aggiornaContatto = false;
+        _rubrica = null;
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(_t.t('contatto_aggiornato'), textAlign: TextAlign.center)));
+        }
+      } on ErroreApi catch (e) {
+        if (mounted) await _avvisoRubrica(e.messaggio ?? _t.t('rubrica_non_salvata'));
+      }
+      return;
+    }
     if (!s.salvaInRubrica || s.codiceRubrica != null) return;
     try {
       await Api.salvaInRubrica({
@@ -616,12 +690,20 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       s.salvaInRubrica = false;
       _rubrica = null; // la prossima apertura la ricarica
     } on ErroreApi catch (e) {
-      // la spedizione va avanti lo stesso: si avvisa e basta
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.messaggio ?? _t.t('rubrica_non_salvata'))));
-      }
+      // la spedizione va avanti lo stesso: si avvisa e basta. Nota 434 V21: col pop-up, come nel
+      // gestionale («Questo contatto e' gia' nella tua rubrica»)
+      if (mounted) await _avvisoRubrica(e.messaggio ?? _t.t('rubrica_non_salvata'));
     }
   }
+
+  Future<void> _avvisoRubrica(String testo) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+          content: Text(testo, textAlign: TextAlign.center),
+          actions: [ElevatedButton(onPressed: () => Navigator.pop(c), child: Text(_t.t('ok')))],
+        ),
+      );
 
   Future<void> _calcola() async {
     try {
@@ -684,6 +766,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       final r = await Api.inviaSpedizione(_bozzaId!, _servePagamento ? _metodo : null);
       if (!mounted) return;
       final numero = '${r['nuova_id'] ?? _mos ?? ''}';
+      // nota 434 V26: avviso UPS (come sul sito) e ritiro doppio o rifiutato
+      await _ritiroDopoInvio(r);
+      if (!mounted) return;
       final pagamento = (r['pagamento'] as Map?)?.cast<String, dynamic>();
       if (pagamento?['metodo'] == 'carta' && pagamento?['url'] != null) {
         await _pagaConCarta(numero, '${pagamento!['url']}');
@@ -703,6 +788,31 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     } finally {
       if (mounted) setState(() => _attesa = false);
     }
+  }
+
+  /// Nota 434 V26: dopo l'invio. Con UPS il ritiro e' a pagamento: lo stesso avviso del sito,
+  /// con «Sì» si prenota con la rotta del sito, con «Annulla» resta «Da prenotare».
+  /// Se il ritiro non e' partito (doppione o corriere che rifiuta) lo si dice con le parole del server.
+  Future<void> _ritiroDopoInvio(Map<String, dynamic> r) async {
+    final testi = (r['testi_ritiro'] as Map?)?.cast<String, dynamic>() ?? {};
+    var errore = r['ritiro_error'];
+    final id = int.tryParse('${r['nuova_id'] ?? ''}');
+    if (r['ritiro_ups_da_confermare'] == true && id != null) {
+      setState(() => _attesa = false);
+      final si = await confermaRitiroUps(context, testo: testi['ritiro_ups'] as String?);
+      if (si) {
+        if (mounted) setState(() => _attesa = true);
+        try {
+          await Api.confermaRitiroUps(id);
+        } on ErroreApi catch (e) {
+          errore = e.messaggio ?? true;
+        }
+        if (mounted) setState(() => _attesa = false);
+      }
+    }
+    if (errore == null || errore == false || !mounted) return;
+    await avvisoRitiroNonPrenotato(context,
+        titolo: testi['ritiro_ko'] as String?, motivo: errore is String ? errore : null);
   }
 
   Future<void> _pagaConCarta(String numero, String url) async {
@@ -796,10 +906,53 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       s.compila(SchermataNuovaSpedizione.campiDaRubrica(scelto), _nazione('${scelto['codice_nazione_op'] ?? ''}'));
       s.codiceRubrica = scelto['tipo'] == 'contatto' ? '${scelto['codice'] ?? ''}' : null;
       s.salvaInRubrica = false;
+      // Nota 434 V21: si ricorda da quale contatto viene, per aggiornarlo invece di duplicarlo
+      s.idRubrica = scelto['tipo'] == 'contatto' ? scelto['id'] as int? : null;
+      s.valoriRubrica = s.idRubrica == null ? {} : s.perScheda;
+      s.aggiornaContatto = false;
       // nota 373 V17: i dati che mancano al contatto si vedono subito in rosso
       _mancanti = _controllaSezione(identical(s, _mitt) ? 'mitt' : 'dest', s);
       _errore = null;
     });
+  }
+
+  /// Nota 434 V21: punti dei corrieri del servizio vicino al mittente, ordinati per distanza
+  Future<void> _mostraPuntiVicini() async {
+    final t = _t;
+    setState(() {
+      _attesa = true;
+      _errore = null;
+    });
+    List<Map<String, dynamic>> punti = [];
+    var nonDeciso = false;
+    try {
+      final r = await Api.puntiVicini({
+        'servizio_id': _servizio?['id'],
+        ..._sezionePerServer('mitt', _mitt),
+        // Nota 434 V23: il point gia' scelto fissa il corriere
+        if ((_puntoDestinazione ?? _puntoMittente)?['rete'] != null) 'rete': (_puntoDestinazione ?? _puntoMittente)!['rete'],
+      });
+      punti = ((r['punti'] as List?) ?? []).cast<Map<String, dynamic>>();
+      nonDeciso = r['corriere_non_deciso'] == true;
+    } on ErroreApi catch (e) {
+      await _gestisciErrore(e);
+    }
+    if (!mounted) return;
+    setState(() => _attesa = false);
+    if (punti.isEmpty) {
+      // Nota 434 V22: servizio con piu' corrieri, il corriere si sceglie alla generazione
+      if (_errore == null) setState(() => _errore = t.t(nonDeciso ? 'corriere_non_deciso' : 'nessun_punto'));
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: context.colori.fondo,
+      shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+      builder: (_) => _SceltaPunto(
+          punti: punti, testi: t, euro: _euro, titolo: t.t('punti_vicini'), nota: t.t('punti_vicini_nota'), soloVedere: true),
+    );
   }
 
   Future<void> _scegliPunto(String ruolo) async {
@@ -818,6 +971,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         'colli': _colliPerServer,
         'residenziale': _residenziale,
         'assicurazione': _assicurazionePerServer, // nota 434 V6
+        // Nota 434 V21: dal server gia' ordinati per distanza, con i km
+        'ordina_distanza': true,
       });
     } on ErroreApi catch (e) {
       await _gestisciErrore(e);
@@ -858,11 +1013,16 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       );
 
   Widget _campo(TextEditingController c, String etichetta, String campo,
-          {TextInputType? tipo, int? max, _Sezione? sezione, TextCapitalization maiuscole = TextCapitalization.none}) =>
+          {TextInputType? tipo,
+          int? max,
+          _Sezione? sezione,
+          TextCapitalization maiuscole = TextCapitalization.none,
+          FocusNode? focus}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: c,
+          focusNode: focus,
           keyboardType: tipo,
           maxLength: max,
           textCapitalization: maiuscole,
@@ -938,12 +1098,30 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           ),
         ),
       ),
-      _campo(s.indirizzo, t.t('indirizzo'), '${pre}_indirizzo', sezione: s, max: 35, maiuscole: TextCapitalization.words),
+      // Nota 434 V22: ordine Nazione, Indirizzo, Citta', CAP e Provincia; nell'indirizzo i suggerimenti
+      // di Google cercano solo nella nazione scelta
+      IndirizzoGoogle(
+        controller: s.indirizzo,
+        codiceNazione: '${s.nazione?['codice'] ?? ''}',
+        campo: (controller, focus) => _campo(controller, t.t('indirizzo'), '${pre}_indirizzo',
+            sezione: s, max: 35, maiuscole: TextCapitalization.words, focus: focus),
+        scelto: (d) => setState(() {
+          String v(String k) => '${d[k] ?? ''}'.trim();
+          if (v('indirizzo').isNotEmpty) s.indirizzo.text = v('indirizzo');
+          if (v('citta').isNotEmpty) s.citta.text = v('citta');
+          if (v('cap').isNotEmpty) s.cap.text = v('cap');
+          final prov = v('provincia');
+          s.provincia.text = prov.length > 3 ? '' : prov.toUpperCase();
+          s.codiceRubrica = null;
+          _mancanti = {};
+        }),
+      ),
+      _campo(s.citta, t.t('citta'), '${pre}_citta', sezione: s, maiuscole: TextCapitalization.words),
+      // Nota 434 V21: CAP (fino a 10 caratteri) e provincia sulla stessa riga
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Nota 373 V18: CAP come nel gestionale (obbligatorio con formato, o niente se la nazione non lo ha)
         if (CampoCap.serve(s.nazione)) ...[
-          SizedBox(
-            width: 118,
+          Expanded(
             child: CampoCap(
               controller: s.cap,
               nazione: s.nazione,
@@ -959,17 +1137,27 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             ),
           ),
           const SizedBox(width: 8),
-        ],
-        Expanded(child: _campo(s.citta, t.t('citta'), '${pre}_citta', sezione: s, maiuscole: TextCapitalization.words)),
-        const SizedBox(width: 8),
+        ] else
+          const Spacer(),
         SizedBox(
-            width: 88,
-            child: _campo(s.provincia, t.t('provincia'), '${pre}_provincia',
+            width: 96,
+            child: _campo(s.provincia, t.t('prov'), '${pre}_provincia',
                 sezione: s, max: s.italia ? 2 : 3, maiuscole: TextCapitalization.characters)),
       ]),
       _campo(s.telefono, t.t('telefono'), '${pre}_telefono', sezione: s, tipo: TextInputType.phone, max: 15),
       _campo(s.email, t.t('email_campo'), '${pre}_email', sezione: s, tipo: TextInputType.emailAddress, max: 50),
-      if (s.codiceRubrica == null)
+      // Nota 434 V21: un contatto preso dalla rubrica non si salva doppio; se e' stato completato
+      // o corretto si puo' aggiornare
+      if (s.idRubrica != null && s.cambiati.isNotEmpty)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          activeColor: Stile.verde,
+          value: s.aggiornaContatto,
+          title: Text(t.t('aggiorna_contatto')),
+          onChanged: (v) => setState(() => s.aggiornaContatto = v ?? false),
+        )
+      else if (s.codiceRubrica == null && s.idRubrica == null)
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
@@ -985,7 +1173,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             for (final c in s.campi) {
               c.clear();
             }
-            s.codiceRubrica = null;
+            s.dimenticaRubrica();
             _mancanti = {};
           }),
         ),
@@ -1001,6 +1189,16 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         decoration: _decorazione(etichetta, campo).copyWith(suffixText: unita),
       );
 
+  /// Nota 434 V21: testo del gestionale (envelope_unico)
+  Future<void> _avvisoEnvelope() => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+          content: Text(_t.t('envelope_unico'), textAlign: TextAlign.center),
+          actions: [ElevatedButton(onPressed: () => Navigator.pop(c), child: Text(_t.t('ok')))],
+        ),
+      );
+
   Widget _passoColli() {
     final t = _t;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1008,7 +1206,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         style: SegmentedButton.styleFrom(
           selectedBackgroundColor: Stile.verdePulsanti,
           selectedForegroundColor: Colors.white,
-          side: BorderSide(color: Stile.grigio.withValues(alpha: 0.35)), // nota 390: bordo piu' tenue
+          // Nota 434 V21: bordo rosso se manca la scelta
+          side: BorderSide(
+              color: _mancanti.contains('tipologia') ? Stile.rosso : Stile.grigio.withValues(alpha: 0.35),
+              width: _mancanti.contains('tipologia') ? 2 : 1),
           shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
         ),
         showSelectedIcon: false,
@@ -1016,9 +1217,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           ButtonSegment(value: true, label: Text(t.t('documenti'))),
           ButtonSegment(value: false, label: Text(t.t('merce'))),
         ],
-        selected: {_documenti},
+        // Nota 434 V21: finche' il cliente non sceglie, nessuno dei due e' evidenziato
+        selected: _tipoScelto ? {_documenti} : <bool>{},
+        emptySelectionAllowed: true,
         // Nota 373 V8: cambiando Documenti/Merce si azzerano imballaggio, peso e misure
         onSelectionChanged: (s) => setState(() {
+          if (s.isEmpty) return;
+          _tipoScelto = true;
+          _mancanti.remove('tipologia');
           _documenti = s.first;
           // l'avviso di prima (es. dogana per la merce) non vale piu'
           _errore = null;
@@ -1064,10 +1270,19 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                       for (final im in _imballaggi)
                         DropdownMenuItem(value: im['id'] as int, child: Text('${im['nome']}')),
                     ],
-                    onChanged: (v) => setState(() {
-                      _colli[i].imballaggio = v;
-                      _misureImballaggio(_colli[i], v);
-                    }),
+                    onChanged: (v) {
+                      // Nota 434 V21: l'Envelope si spedisce da solo, come nel gestionale
+                      if (v == 1 && _colli.length > 1) {
+                        _avvisoEnvelope();
+                        setState(() {});
+                        return;
+                      }
+                      setState(() {
+                        _colli[i].imballaggio = v;
+                        _mancanti.remove('imballaggio_$i');
+                        _misureImballaggio(_colli[i], v);
+                      });
+                    },
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -1085,6 +1300,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           ]),
         ),
       _pulsanteBordo(t.t('aggiungi_collo'), () {
+        // Nota 434 V21: con un Envelope non si aggiungono colli
+        if (_colli.any((c) => c.imballaggio == 1)) {
+          _avvisoEnvelope();
+          return;
+        }
         final nuovo = _Collo()..imballaggio = _colli.last.imballaggio;
         setState(() => _colli.add(nuovo));
       }, icona: Icons.add),
@@ -1137,6 +1357,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           ),
         ),
       ]),
+      // Nota 434 V22 (proposta V16)
+      Text(t.t('prezzo_azienda_privato'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
       if (_fuoriUe && _errore != t.t('fuori_ue_dal_sito'))
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -1151,6 +1373,24 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     if (n <= 0) return null;
     return n == 1 ? _t.t('consegna_giorno') : _t.t('consegna_giorni').replaceAll('{n}', '$n');
   }
+
+  /// Nota 434 V21: spiegazione dei servizi con point (null per gli altri)
+  String? _infoPoint(dynamic id) => switch (id) {
+        810 => _t.t('info_point_home'),
+        14 => _t.t('info_point_point'),
+        811 || 812 || 813 || 814 => _t.t('info_home_point'),
+        _ => null,
+      };
+
+  Future<void> _spiegaPoint(Map<String, dynamic> s) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+          title: Text('${s['nome'] ?? ''}', textAlign: TextAlign.center),
+          content: Text(_infoPoint(s['id']) ?? '', textAlign: TextAlign.center),
+          actions: [ElevatedButton(onPressed: () => Navigator.pop(c), child: Text(_t.t('ok')))],
+        ),
+      );
 
   Widget _passoServizio() {
     final t = _t;
@@ -1189,7 +1429,18 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${s['nome'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Row(children: [
+                              Flexible(child: Text('${s['nome'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                              // Nota 434 V21: cosa vuol dire il servizio con point
+                              if (_infoPoint(s['id']) != null)
+                                InkWell(
+                                  onTap: () => _spiegaPoint(s),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    child: Icon(Icons.info_outline, size: 18, color: Stile.verdeTesto),
+                                  ),
+                                ),
+                            ]),
                             if (_giorni(s) != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
@@ -1379,8 +1630,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           ),
         ),
       ]),
-      if (_ritiro == false)
+      if (_ritiro == false) ...[
         Text(t.t('senza_ritiro_testo'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+        // Nota 434 V21: dove lasciarlo, solo come aiuto
+        const SizedBox(height: 8),
+        _pulsanteBordo(t.t('vedi_punti_vicini'), _attesa ? null : _mostraPuntiVicini, icona: Icons.place_outlined),
+      ],
       if (_ritiro == true) ...[
         const SizedBox(height: 8),
         InkWell(
@@ -1457,6 +1712,23 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   double get _costoSpedizione =>
       ((_prezzo?['sub_totale'] as num?) ?? 0).toDouble() - _costoAssicurazione;
 
+  Widget _rigaPuntoRiepilogo(String etichetta, Map<String, dynamic> p) {
+    final parti = ['${p['name'] ?? ''}', '${p['address'] ?? ''}', '${p['zip_code'] ?? ''} ${p['city'] ?? ''}']
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Expanded(child: _riga(etichetta, parti.join('\n'))),
+      IconButton(
+        tooltip: _t.t('apri_mappa'),
+        icon: Icon(Icons.place_outlined, size: 22, color: Stile.verdeTesto),
+        onPressed: () => launchUrl(
+            Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(parti.join(', '))}'),
+            mode: LaunchMode.externalApplication),
+      ),
+    ]);
+  }
+
   Widget _passoRiepilogo() {
     final t = _t;
     final p = _pagamento ?? {};
@@ -1473,8 +1745,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       // Nota 434 V20: valore assicurato subito sotto il contenuto
       if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
       _riga(t.t('servizio'), '${_servizio?['nome'] ?? ''}'),
-      if (_puntoMittente != null) _riga(t.t('punto_partenza'), '${_puntoMittente!['name'] ?? ''}'),
-      if (_puntoDestinazione != null) _riga(t.t('punto_arrivo'), '${_puntoDestinazione!['name'] ?? ''}'),
+      // Nota 434 V21: la stessa icona della mappa della scheda della spedizione
+      if (_puntoMittente != null) _rigaPuntoRiepilogo(t.t('punto_partenza'), _puntoMittente!),
+      if (_puntoDestinazione != null) _rigaPuntoRiepilogo(t.t('punto_arrivo'), _puntoDestinazione!),
       _riga(t.t('data_spedizione'), _data(_dataSpedizione)),
       if (!_portaAlPunto)
         _riga(t.t('ritiro'), _ritiro == true ? '${_data(_ritiroData)} · ${_puntoRitiro.text.trim()}' : t.t('no')),
@@ -1493,7 +1766,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       ],
       const Divider(height: 24),
       _riga(t.t('totale'), _euro(totale), forte: true),
-      if (_servePagamento) ...[
+      if (_servePagamento && _solaLettura == null) ...[
         const SizedBox(height: 16),
         Text(t.t('come_paghi'), style: TextStyle(color: Stile.grigio)),
         if (p['prepagato'] == true)
@@ -1577,7 +1850,25 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           child: SafeArea(
             child: _dati.isEmpty && _attesa
                 ? const Center(child: CircularProgressIndicator())
-                : Column(children: [
+                // Nota 434 V24: come il sito, la bozza inviata o in lavorazione si puo' solo guardare
+                : _solaLettura != null
+                    ? ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: const Color(0xFFFF9800)),
+                            borderRadius: Stile.angoli,
+                          ),
+                          child: Row(children: [
+                            const Icon(Icons.lock_outline, color: Color(0xFFFF9800)),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(_solaLettura!, style: TextStyle(color: context.colori.testo))),
+                          ]),
+                        ),
+                        const SizedBox(height: 16),
+                        _passoRiepilogo(),
+                      ])
+                    : Column(children: [
                     LinearProgressIndicator(
                         value: (_passo + 1) / _passi, color: Stile.verde, backgroundColor: context.colori.bordo),
                     Expanded(
@@ -1719,7 +2010,17 @@ class SceltaRubricaStato extends State<SceltaRubrica> {
 
 /// Punti dei servizi Point, con la differenza di prezzo quando c'e'.
 class _SceltaPunto extends StatelessWidget {
-  const _SceltaPunto({required this.punti, required this.testi, required this.euro, required this.titolo});
+  const _SceltaPunto(
+      {required this.punti,
+      required this.testi,
+      required this.euro,
+      required this.titolo,
+      this.nota,
+      this.soloVedere = false});
+
+  /// Nota 434 V21: riga in piu' sotto il titolo; elenco solo da guardare (porto io il pacco)
+  final String? nota;
+  final bool soloVedere;
 
   final String titolo;
   final List<Map<String, dynamic>> punti;
@@ -1736,26 +2037,42 @@ class _SceltaPunto extends StatelessWidget {
           if (indice == 0) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(titolo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(titolo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
+                // Nota 434 V21: i piu' vicini per primi
+                Text(testi.t('punti_ordinati'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                if (nota != null) ...[
+                  const SizedBox(height: 4),
+                  Text(nota!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                ],
+              ]),
             );
           }
           final i = indice - 1;
           final p = punti[i];
           final diff = p['differenza'] as num?;
+          final km = p['km'] as num?;
           return ListTile(
             leading: const Icon(Icons.place, color: Stile.verde),
             title: Text('${p['name'] ?? ''}'),
-            subtitle: Text('${p['address'] ?? ''}, ${p['zip_code'] ?? ''} ${p['city'] ?? ''}',
+            subtitle: Text(
+                '${km == null ? '' : '${kmTesto(km, testi.lingua)} · '}${p['address'] ?? ''}, ${p['zip_code'] ?? ''} ${p['city'] ?? ''}',
                 style: TextStyle(color: Stile.grigio, fontSize: 12)),
             // Nota 373 V9: «€ 1,20 in più», piu' grande e in grassetto (in meno non succede)
             trailing: diff == null || diff <= 0
                 ? null
                 : Text('${euro(diff)} ${testi.t('in_piu')}',
                     style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 15)),
-            onTap: () => Navigator.pop(context, p),
+            onTap: soloVedere ? null : () => Navigator.pop(context, p),
           );
         },
       ),
     );
+  }
+
+  /// «1,2 km» (en: «1.2 km»)
+  static String kmTesto(num km, String lingua) {
+    final testo = km.toStringAsFixed(1);
+    return '${lingua == 'en' ? testo : testo.replaceAll('.', ',')} km';
   }
 }

@@ -401,6 +401,60 @@ class Testi {
       'iva': 'IVA', // nota 434 V20
       'tocca_tariffa': 'Tocca un servizio per sceglierlo', // nota 434 V20
       'nuovo_preventivo': 'Nuovo preventivo', // nota 434 V20
+      'dati_password': 'Dati e password', // nota 434 V21
+      'aspetto_lingua': 'Aspetto e lingua', // nota 434 V21
+      'tema': 'Tema', // nota 434 V21
+      'scegli_notifiche': 'Notifiche sul telefono', // nota 434 V21
+      'notifiche_telefono': 'Ricevi le notifiche', // nota 434 V21
+      'notifiche_telefono_testo': 'Spedizioni, ritiri, credito e fatture su questo telefono', // nota 434 V21
+      'privacy': 'Privacy', // nota 434 V21
+      'condizioni_trasporto': 'Condizioni generali di trasporto', // nota 434 V21
+      'scegli_documenti_merce': 'Scegli «Documenti» o «Merce»', // nota 434 V21
+      'envelope_unico': 'Non puoi spedire due Envelope o un Envelope con altro imballaggio. Per più colli scegli Busta.', // nota 434 V21
+      'punti_ordinati': 'Ordinati per distanza dalla posizione scelta', // nota 434 V21
+      'info_home_point': 'Il corriere ritira il pacco al tuo indirizzo e lo consegna in un punto di ritiro (negozio o locker) che scegli tu: il destinatario passa a prenderlo lì.', // nota 434 V21
+      'info_point_home': 'Porti tu il pacco in un punto del corriere che scegli; il corriere lo consegna all’indirizzo del destinatario.', // nota 434 V21
+      'info_point_point': 'Porti tu il pacco in un punto del corriere e il destinatario lo ritira in un altro punto: scegli tu tutti e due.', // nota 434 V21
+      'vedi_punti_vicini': 'Dove posso lasciare il pacco?', // nota 434 V21
+      'punti_vicini': 'Punti del corriere vicino a te', // nota 434 V21
+      'punti_vicini_nota': 'Solo un aiuto: puoi lasciarlo in qualsiasi punto del corriere.', // nota 434 V21
+      'aggiorna_contatto': 'Aggiorna contatto', // nota 434 V21
+      'contatto_aggiornato': 'Contatto aggiornato in rubrica', // nota 434 V21
+      'email_telefono_obbligatori': 'email e telefono sono obbligatori', // nota 434 V21
+      'prezzo_azienda_privato': 'Il prezzo può cambiare fra azienda e privato', // nota 434 V22
+      'corriere_non_deciso': 'Il corriere di questo servizio viene scelto quando generiamo la spedizione: i punti dove lasciarlo li vedrai dopo.', // nota 434 V22
+      'attenzione': "Attenzione", // nota 434 V26
+      'ritiro_ups_a_pagamento': "Attenzione: con UPS il ritiro è a pagamento. Sei sicuro di voler procedere?", // nota 434 V26
+      'es_ritiro_ko': "Ritiro non prenotato presso il corriere", // nota 434 V26
+      'spedisci_ora': "Spedisci ora", // nota 434 V28
+      'spedisci_ora_sotto': "Anche senza account, paghi con la carta", // nota 434 V28
+      'ospite_titolo': "Spedisci senza account", // nota 434 V28
+      'facoltativo': "facoltativo", // nota 434 V28
+      'contenuto_cosa': "Cosa c'è dentro", // nota 434 V28
+      'ritiro_domicilio': "Vuoi il ritiro a domicilio?", // nota 434 V28
+      'colli': "Colli", // nota 434 V28
+      'i_tuoi_dati': "I tuoi dati", // nota 434 V28
+      'i_tuoi_dati_testo': "Per la ricevuta o la fattura. email e telefono sono quelli del mittente.", // nota 434 V28
+      'codice_sdi': "Codice SDI", // nota 434 V28
+      'accetto_privacy': "Ho letto e accetto l'informativa privacy", // nota 434 V28
+      'accetto_condizioni': "Ho letto e accetto le condizioni generali di trasporto", // nota 434 V28
+      'dichiaro_contenuto': "Dichiaro che il contenuto è quello scritto e che non spedisco merci vietate", // nota 434 V28
+      'leggi': "Leggi", // nota 434 V28
+      'paga_con_carta': "Paga con carta", // nota 434 V28
+      'ospite_solo_carta': "Senza account si paga solo con la carta. La spedizione parte dopo il pagamento.", // nota 434 V28
+      'ospite_pagata': "Pagamento riuscito. La spedizione {n} è in lavorazione: ti mandiamo l'etichetta per email appena è pronta.", // nota 434 V28
+      'ospite_non_pagata': "Pagamento non completato: la spedizione non parte. Puoi riprovare.", // nota 434 V28
+      'proponi_account': "Vuoi salvare i tuoi dati per la prossima volta? Crea l'account: non è obbligatorio.", // nota 434 V28
+      'crea_account': "Crea l'account", // nota 434 V28
+      'no_grazie': "No, grazie", // nota 434 V28
+      'scegli_come_creare_account': "Scegli qui sotto come creare l'account: Google, Apple o email", // nota 434 V28
+      'ospite_fuori_ue': "Senza account fuori dall'Unione Europea si spediscono solo documenti: per la merce servono i dati per la dogana, registrati o entra.", // nota 434 V28
+      'completa_dati_titolo': "Completa i tuoi dati", // nota 434 V28
+      'completa_dati_testo': "È il tuo primo accesso: mancano pochi dati. Dopo l'invio l'account resta in attesa di approvazione; intanto puoi spedire senza account.", // nota 434 V28
+      'errore_in_attesa_approvazione': "Il tuo account è in attesa di approvazione. Intanto puoi spedire senza account", // nota 434 V28
+      'inquadra_codice': "Inquadra il codice", // nota 434 V28
+      'inquadra_codice_testo': "Inquadra il QR di Doc's & Parcels o il codice a barre dell'etichetta del corriere", // nota 434 V28
+      'fotocamera_negata': "Per leggere il codice consenti l'uso della fotocamera nelle impostazioni del telefono", // nota 434 V28
       'errore_generico': 'Qualcosa non è andato, riprova',
     },
     'en': {
@@ -778,6 +832,60 @@ class Testi {
       'iva': 'VAT', // nota 434 V20
       'tocca_tariffa': 'Tap a service to choose it', // nota 434 V20
       'nuovo_preventivo': 'New quote', // nota 434 V20
+      'dati_password': 'Details and password', // nota 434 V21
+      'aspetto_lingua': 'Appearance and language', // nota 434 V21
+      'tema': 'Theme', // nota 434 V21
+      'scegli_notifiche': 'Notifications on this phone', // nota 434 V21
+      'notifiche_telefono': 'Receive notifications', // nota 434 V21
+      'notifiche_telefono_testo': 'Shipments, pickups, credit and invoices on this phone', // nota 434 V21
+      'privacy': 'Privacy', // nota 434 V21
+      'condizioni_trasporto': 'General terms of carriage', // nota 434 V21
+      'scegli_documenti_merce': 'Choose «Documents» or «Goods»', // nota 434 V21
+      'envelope_unico': 'You cannot ship two Envelopes or an Envelope with other packaging. For more parcels choose Bag.', // nota 434 V21
+      'punti_ordinati': 'Sorted by distance from the chosen location', // nota 434 V21
+      'info_home_point': 'The courier collects the parcel at your address and delivers it to a pickup point (shop or locker) you choose: the recipient collects it there.', // nota 434 V21
+      'info_point_home': 'You drop the parcel at a courier point you choose; the courier delivers it to the recipient’s address.', // nota 434 V21
+      'info_point_point': 'You drop the parcel at a courier point and the recipient collects it at another point: you choose both.', // nota 434 V21
+      'vedi_punti_vicini': 'Where can I drop off the parcel?', // nota 434 V21
+      'punti_vicini': 'Courier points near you', // nota 434 V21
+      'punti_vicini_nota': 'Just a help: you can drop it at any point of the courier.', // nota 434 V21
+      'aggiorna_contatto': 'Update contact', // nota 434 V21
+      'contatto_aggiornato': 'Contact updated in the address book', // nota 434 V21
+      'email_telefono_obbligatori': 'email and phone are required', // nota 434 V21
+      'prezzo_azienda_privato': 'The price may differ between business and private', // nota 434 V22
+      'corriere_non_deciso': 'The courier for this service is chosen when we create the shipment: you will see the drop-off points afterwards.', // nota 434 V22
+      'attenzione': "Please note", // nota 434 V26
+      'ritiro_ups_a_pagamento': "Please note: with UPS the pickup is charged. Are you sure you want to proceed?", // nota 434 V26
+      'es_ritiro_ko': "Pickup not booked with the carrier", // nota 434 V26
+      'spedisci_ora': "Ship now", // nota 434 V28
+      'spedisci_ora_sotto': "No account needed, pay by card", // nota 434 V28
+      'ospite_titolo': "Ship without an account", // nota 434 V28
+      'facoltativo': "optional", // nota 434 V28
+      'contenuto_cosa': "What is inside", // nota 434 V28
+      'ritiro_domicilio': "Do you want a home pickup?", // nota 434 V28
+      'colli': "Parcels", // nota 434 V28
+      'i_tuoi_dati': "Your details", // nota 434 V28
+      'i_tuoi_dati_testo': "For the receipt or invoice. email and phone are the sender's.", // nota 434 V28
+      'codice_sdi': "SDI code", // nota 434 V28
+      'accetto_privacy': "I have read and accept the privacy policy", // nota 434 V28
+      'accetto_condizioni': "I have read and accept the general terms of carriage", // nota 434 V28
+      'dichiaro_contenuto': "I declare that the contents are as described and that I am not shipping prohibited items", // nota 434 V28
+      'leggi': "Read", // nota 434 V28
+      'paga_con_carta': "Pay by card", // nota 434 V28
+      'ospite_solo_carta': "Without an account you can only pay by card. The shipment leaves after payment.", // nota 434 V28
+      'ospite_pagata': "Payment successful. Shipment {n} is being processed: we will email you the label as soon as it is ready.", // nota 434 V28
+      'ospite_non_pagata': "Payment not completed: the shipment will not leave. You can try again.", // nota 434 V28
+      'proponi_account': "Want to save your details for next time? Create an account: it is optional.", // nota 434 V28
+      'crea_account': "Create an account", // nota 434 V28
+      'no_grazie': "No, thanks", // nota 434 V28
+      'scegli_come_creare_account': "Choose below how to create your account: Google, Apple or email", // nota 434 V28
+      'ospite_fuori_ue': "Without an account only documents can be shipped outside the European Union: goods need customs data, so register or sign in.", // nota 434 V28
+      'completa_dati_titolo': "Complete your details", // nota 434 V28
+      'completa_dati_testo': "This is your first sign-in: just a few details are missing. After sending, your account waits for approval; meanwhile you can ship without an account.", // nota 434 V28
+      'errore_in_attesa_approvazione': "Your account is waiting for approval. Meanwhile you can ship without an account", // nota 434 V28
+      'inquadra_codice': "Scan the code", // nota 434 V28
+      'inquadra_codice_testo': "Point the camera at the Doc's & Parcels QR code or the barcode on the carrier label", // nota 434 V28
+      'fotocamera_negata': "To scan the code, allow camera access in your phone settings", // nota 434 V28
       'errore_generico': 'Something went wrong, try again',
     },
     'es': {
@@ -1155,6 +1263,60 @@ class Testi {
       'iva': 'IVA', // nota 434 V20
       'tocca_tariffa': 'Toca un servicio para elegirlo', // nota 434 V20
       'nuovo_preventivo': 'Nuevo presupuesto', // nota 434 V20
+      'dati_password': 'Datos y contraseña', // nota 434 V21
+      'aspetto_lingua': 'Apariencia e idioma', // nota 434 V21
+      'tema': 'Tema', // nota 434 V21
+      'scegli_notifiche': 'Notificaciones en el teléfono', // nota 434 V21
+      'notifiche_telefono': 'Recibir notificaciones', // nota 434 V21
+      'notifiche_telefono_testo': 'Envíos, recogidas, crédito y facturas en este teléfono', // nota 434 V21
+      'privacy': 'Privacidad', // nota 434 V21
+      'condizioni_trasporto': 'Condiciones generales de transporte', // nota 434 V21
+      'scegli_documenti_merce': 'Elige «Documentos» o «Mercancía»', // nota 434 V21
+      'envelope_unico': 'No puedes enviar dos Envelope o un Envelope con otro embalaje. Para más bultos elige Sobre.', // nota 434 V21
+      'punti_ordinati': 'Ordenados por distancia desde la ubicación elegida', // nota 434 V21
+      'info_home_point': 'El mensajero recoge el paquete en tu dirección y lo entrega en un punto de recogida (tienda o taquilla) que eliges tú: el destinatario lo recoge allí.', // nota 434 V21
+      'info_point_home': 'Llevas tú el paquete a un punto del mensajero que eliges; el mensajero lo entrega en la dirección del destinatario.', // nota 434 V21
+      'info_point_point': 'Llevas tú el paquete a un punto del mensajero y el destinatario lo recoge en otro punto: eliges tú los dos.', // nota 434 V21
+      'vedi_punti_vicini': '¿Dónde puedo dejar el paquete?', // nota 434 V21
+      'punti_vicini': 'Puntos del mensajero cerca de ti', // nota 434 V21
+      'punti_vicini_nota': 'Solo una ayuda: puedes dejarlo en cualquier punto del mensajero.', // nota 434 V21
+      'aggiorna_contatto': 'Actualizar contacto', // nota 434 V21
+      'contatto_aggiornato': 'Contacto actualizado en la agenda', // nota 434 V21
+      'email_telefono_obbligatori': 'El email y el teléfono son obligatorios', // nota 434 V21
+      'prezzo_azienda_privato': 'El precio puede cambiar entre empresa y particular', // nota 434 V22
+      'corriere_non_deciso': 'El mensajero de este servicio se elige al generar el envío: verás los puntos de entrega después.', // nota 434 V22
+      'attenzione': "Atención", // nota 434 V26
+      'ritiro_ups_a_pagamento': "Atención: con UPS la recogida es de pago. ¿Seguro que quieres continuar?", // nota 434 V26
+      'es_ritiro_ko': "Recogida no reservada con el transportista", // nota 434 V26
+      'spedisci_ora': "Enviar ahora", // nota 434 V28
+      'spedisci_ora_sotto': "También sin cuenta, pagas con tarjeta", // nota 434 V28
+      'ospite_titolo': "Enviar sin cuenta", // nota 434 V28
+      'facoltativo': "opcional", // nota 434 V28
+      'contenuto_cosa': "Qué hay dentro", // nota 434 V28
+      'ritiro_domicilio': "¿Quieres la recogida a domicilio?", // nota 434 V28
+      'colli': "Bultos", // nota 434 V28
+      'i_tuoi_dati': "Tus datos", // nota 434 V28
+      'i_tuoi_dati_testo': "Para el recibo o la factura. email y teléfono son los del remitente.", // nota 434 V28
+      'codice_sdi': "Código SDI", // nota 434 V28
+      'accetto_privacy': "He leído y acepto la política de privacidad", // nota 434 V28
+      'accetto_condizioni': "He leído y acepto las condiciones generales de transporte", // nota 434 V28
+      'dichiaro_contenuto': "Declaro que el contenido es el indicado y que no envío mercancías prohibidas", // nota 434 V28
+      'leggi': "Leer", // nota 434 V28
+      'paga_con_carta': "Pagar con tarjeta", // nota 434 V28
+      'ospite_solo_carta': "Sin cuenta solo se paga con tarjeta. El envío sale después del pago.", // nota 434 V28
+      'ospite_pagata': "Pago realizado. El envío {n} está en preparación: te enviaremos la etiqueta por email en cuanto esté lista.", // nota 434 V28
+      'ospite_non_pagata': "Pago no completado: el envío no sale. Puedes volver a intentarlo.", // nota 434 V28
+      'proponi_account': "¿Quieres guardar tus datos para la próxima vez? Crea la cuenta: no es obligatorio.", // nota 434 V28
+      'crea_account': "Crear la cuenta", // nota 434 V28
+      'no_grazie': "No, gracias", // nota 434 V28
+      'scegli_come_creare_account': "Elige abajo cómo crear la cuenta: Google, Apple o email", // nota 434 V28
+      'ospite_fuori_ue': "Sin cuenta, fuera de la Unión Europea solo se envían documentos: la mercancía necesita datos de aduana, regístrate o entra.", // nota 434 V28
+      'completa_dati_titolo': "Completa tus datos", // nota 434 V28
+      'completa_dati_testo': "Es tu primer acceso: faltan pocos datos. Tras el envío la cuenta queda pendiente de aprobación; mientras tanto puedes enviar sin cuenta.", // nota 434 V28
+      'errore_in_attesa_approvazione': "Tu cuenta está pendiente de aprobación. Mientras tanto puedes enviar sin cuenta", // nota 434 V28
+      'inquadra_codice': "Escanea el código", // nota 434 V28
+      'inquadra_codice_testo': "Encuadra el QR de Doc's & Parcels o el código de barras de la etiqueta del transportista", // nota 434 V28
+      'fotocamera_negata': "Para leer el código permite el uso de la cámara en los ajustes del teléfono", // nota 434 V28
       'errore_generico': 'Algo ha fallado, inténtalo de nuevo',
     },
     'fr': {
@@ -1532,6 +1694,60 @@ class Testi {
       'iva': 'TVA', // nota 434 V20
       'tocca_tariffa': 'Touchez un service pour le choisir', // nota 434 V20
       'nuovo_preventivo': 'Nouveau devis', // nota 434 V20
+      'dati_password': 'Données et mot de passe', // nota 434 V21
+      'aspetto_lingua': 'Apparence et langue', // nota 434 V21
+      'tema': 'Thème', // nota 434 V21
+      'scegli_notifiche': 'Notifications sur le téléphone', // nota 434 V21
+      'notifiche_telefono': 'Recevoir les notifications', // nota 434 V21
+      'notifiche_telefono_testo': 'Envois, enlèvements, crédit et factures sur ce téléphone', // nota 434 V21
+      'privacy': 'Confidentialité', // nota 434 V21
+      'condizioni_trasporto': 'Conditions générales de transport', // nota 434 V21
+      'scegli_documenti_merce': 'Choisissez «Documents» ou «Marchandise»', // nota 434 V21
+      'envelope_unico': 'Vous ne pouvez pas envoyer deux Envelope ou un Envelope avec un autre emballage. Pour plusieurs colis choisissez Pochette.', // nota 434 V21
+      'punti_ordinati': "Triés par distance depuis l'adresse choisie", // nota 434 V21
+      'info_home_point': 'Le transporteur enlève le colis à votre adresse et le livre dans un point relais (magasin ou consigne) que vous choisissez : le destinataire le retire là-bas.', // nota 434 V21
+      'info_point_home': 'Vous déposez le colis dans un point du transporteur que vous choisissez ; le transporteur le livre à l’adresse du destinataire.', // nota 434 V21
+      'info_point_point': 'Vous déposez le colis dans un point du transporteur et le destinataire le retire dans un autre point : vous choisissez les deux.', // nota 434 V21
+      'vedi_punti_vicini': 'Où puis-je déposer le colis ?', // nota 434 V21
+      'punti_vicini': 'Points du transporteur près de vous', // nota 434 V21
+      'punti_vicini_nota': "Simple aide : vous pouvez le déposer dans n'importe quel point du transporteur.", // nota 434 V21
+      'aggiorna_contatto': 'Mettre à jour le contact', // nota 434 V21
+      'contatto_aggiornato': "Contact mis à jour dans le carnet d'adresses", // nota 434 V21
+      'email_telefono_obbligatori': "L'e-mail et le téléphone sont obligatoires", // nota 434 V21
+      'prezzo_azienda_privato': 'Le prix peut varier entre entreprise et particulier', // nota 434 V22
+      'corriere_non_deciso': "Le transporteur de ce service est choisi à la création de l'envoi : vous verrez les points de dépôt ensuite.", // nota 434 V22
+      'attenzione': "Attention", // nota 434 V26
+      'ritiro_ups_a_pagamento': "Attention : avec UPS, l'enlèvement est payant. Voulez-vous vraiment continuer ?", // nota 434 V26
+      'es_ritiro_ko': "Enlèvement non réservé auprès du transporteur", // nota 434 V26
+      'spedisci_ora': "Expédier maintenant", // nota 434 V28
+      'spedisci_ora_sotto': "Même sans compte, payez par carte", // nota 434 V28
+      'ospite_titolo': "Expédier sans compte", // nota 434 V28
+      'facoltativo': "facultatif", // nota 434 V28
+      'contenuto_cosa': "Ce qu'il y a dedans", // nota 434 V28
+      'ritiro_domicilio': "Voulez-vous un enlèvement à domicile ?", // nota 434 V28
+      'colli': "Colis", // nota 434 V28
+      'i_tuoi_dati': "Vos coordonnées", // nota 434 V28
+      'i_tuoi_dati_testo': "Pour le reçu ou la facture. email et téléphone sont ceux de l'expéditeur.", // nota 434 V28
+      'codice_sdi': "Code SDI", // nota 434 V28
+      'accetto_privacy': "J'ai lu et j'accepte la politique de confidentialité", // nota 434 V28
+      'accetto_condizioni': "J'ai lu et j'accepte les conditions générales de transport", // nota 434 V28
+      'dichiaro_contenuto': "Je déclare que le contenu est celui indiqué et que je n'expédie pas de marchandises interdites", // nota 434 V28
+      'leggi': "Lire", // nota 434 V28
+      'paga_con_carta': "Payer par carte", // nota 434 V28
+      'ospite_solo_carta': "Sans compte, on paie uniquement par carte. L'expédition part après le paiement.", // nota 434 V28
+      'ospite_pagata': "Paiement réussi. L'expédition {n} est en cours de traitement : nous vous enverrons l'étiquette par email dès qu'elle sera prête.", // nota 434 V28
+      'ospite_non_pagata': "Paiement non finalisé : l'expédition ne part pas. Vous pouvez réessayer.", // nota 434 V28
+      'proponi_account': "Voulez-vous enregistrer vos données pour la prochaine fois ? Créez un compte : ce n'est pas obligatoire.", // nota 434 V28
+      'crea_account': "Créer un compte", // nota 434 V28
+      'no_grazie': "Non, merci", // nota 434 V28
+      'scegli_come_creare_account': "Choisissez ci-dessous comment créer le compte : Google, Apple ou email", // nota 434 V28
+      'ospite_fuori_ue': "Sans compte, hors de l'Union européenne on n'expédie que des documents : la marchandise demande des données douanières, inscrivez-vous ou connectez-vous.", // nota 434 V28
+      'completa_dati_titolo': "Complétez vos données", // nota 434 V28
+      'completa_dati_testo': "C'est votre premier accès : il manque quelques données. Après l'envoi, le compte attend l'approbation ; en attendant vous pouvez expédier sans compte.", // nota 434 V28
+      'errore_in_attesa_approvazione': "Votre compte est en attente d'approbation. En attendant vous pouvez expédier sans compte", // nota 434 V28
+      'inquadra_codice': "Scannez le code", // nota 434 V28
+      'inquadra_codice_testo': "Cadrez le QR de Doc's & Parcels ou le code-barres de l'étiquette du transporteur", // nota 434 V28
+      'fotocamera_negata': "Pour lire le code, autorisez l'appareil photo dans les réglages du téléphone", // nota 434 V28
       'errore_generico': "Une erreur s'est produite, réessayez",
     },
     'de': {
@@ -1909,6 +2125,60 @@ class Testi {
       'iva': 'MwSt.', // nota 434 V20
       'tocca_tariffa': 'Tippen Sie auf einen Dienst, um ihn zu wählen', // nota 434 V20
       'nuovo_preventivo': 'Neues Angebot', // nota 434 V20
+      'dati_password': 'Daten und Passwort', // nota 434 V21
+      'aspetto_lingua': 'Darstellung und Sprache', // nota 434 V21
+      'tema': 'Design', // nota 434 V21
+      'scegli_notifiche': 'Benachrichtigungen auf dem Telefon', // nota 434 V21
+      'notifiche_telefono': 'Benachrichtigungen erhalten', // nota 434 V21
+      'notifiche_telefono_testo': 'Sendungen, Abholungen, Guthaben und Rechnungen auf diesem Telefon', // nota 434 V21
+      'privacy': 'Datenschutz', // nota 434 V21
+      'condizioni_trasporto': 'Allgemeine Beförderungsbedingungen', // nota 434 V21
+      'scegli_documenti_merce': 'Wählen Sie «Dokumente» oder «Ware»', // nota 434 V21
+      'envelope_unico': 'Sie können nicht zwei Envelope oder ein Envelope mit anderer Verpackung versenden. Für mehrere Pakete wählen Sie Beutel.', // nota 434 V21
+      'punti_ordinati': 'Nach Entfernung vom gewählten Ort sortiert', // nota 434 V21
+      'info_home_point': 'Der Kurier holt das Paket an Ihrer Adresse ab und liefert es an einen von Ihnen gewählten Abholpunkt (Shop oder Locker): Der Empfänger holt es dort ab.', // nota 434 V21
+      'info_point_home': 'Sie bringen das Paket zu einem von Ihnen gewählten Kurierpunkt; der Kurier stellt es an der Adresse des Empfängers zu.', // nota 434 V21
+      'info_point_point': 'Sie bringen das Paket zu einem Kurierpunkt und der Empfänger holt es an einem anderen Punkt ab: Sie wählen beide.', // nota 434 V21
+      'vedi_punti_vicini': 'Wo kann ich das Paket abgeben?', // nota 434 V21
+      'punti_vicini': 'Kurierpunkte in Ihrer Nähe', // nota 434 V21
+      'punti_vicini_nota': 'Nur eine Hilfe: Sie können es an jedem Punkt des Kuriers abgeben.', // nota 434 V21
+      'aggiorna_contatto': 'Kontakt aktualisieren', // nota 434 V21
+      'contatto_aggiornato': 'Kontakt im Adressbuch aktualisiert', // nota 434 V21
+      'email_telefono_obbligatori': 'E-Mail und Telefon sind Pflichtfelder', // nota 434 V21
+      'prezzo_azienda_privato': 'Der Preis kann sich zwischen Firma und Privat unterscheiden', // nota 434 V22
+      'corriere_non_deciso': 'Der Kurier dieses Dienstes wird beim Erstellen der Sendung gewählt: Die Abgabepunkte sehen Sie danach.', // nota 434 V22
+      'attenzione': "Achtung", // nota 434 V26
+      'ritiro_ups_a_pagamento': "Achtung: Bei UPS ist die Abholung kostenpflichtig. Möchten Sie wirklich fortfahren?", // nota 434 V26
+      'es_ritiro_ko': "Abholung beim Kurier nicht gebucht", // nota 434 V26
+      'spedisci_ora': "Jetzt versenden", // nota 434 V28
+      'spedisci_ora_sotto': "Auch ohne Konto, Zahlung mit Karte", // nota 434 V28
+      'ospite_titolo': "Ohne Konto versenden", // nota 434 V28
+      'facoltativo': "optional", // nota 434 V28
+      'contenuto_cosa': "Was ist drin", // nota 434 V28
+      'ritiro_domicilio': "Möchten Sie eine Abholung?", // nota 434 V28
+      'colli': "Packstücke", // nota 434 V28
+      'i_tuoi_dati': "Ihre Daten", // nota 434 V28
+      'i_tuoi_dati_testo': "Für Beleg oder Rechnung. email und Telefon sind die des Absenders.", // nota 434 V28
+      'codice_sdi': "SDI-Code", // nota 434 V28
+      'accetto_privacy': "Ich habe die Datenschutzerklärung gelesen und akzeptiere sie", // nota 434 V28
+      'accetto_condizioni': "Ich habe die allgemeinen Beförderungsbedingungen gelesen und akzeptiere sie", // nota 434 V28
+      'dichiaro_contenuto': "Ich erkläre, dass der Inhalt der Angabe entspricht und ich keine verbotenen Waren versende", // nota 434 V28
+      'leggi': "Lesen", // nota 434 V28
+      'paga_con_carta': "Mit Karte bezahlen", // nota 434 V28
+      'ospite_solo_carta': "Ohne Konto nur Kartenzahlung. Die Sendung geht nach der Zahlung los.", // nota 434 V28
+      'ospite_pagata': "Zahlung erfolgreich. Die Sendung {n} wird bearbeitet: Wir senden Ihnen das Etikett per email, sobald es fertig ist.", // nota 434 V28
+      'ospite_non_pagata': "Zahlung nicht abgeschlossen: Die Sendung wird nicht versendet. Sie können es erneut versuchen.", // nota 434 V28
+      'proponi_account': "Möchten Sie Ihre Daten für das nächste Mal speichern? Erstellen Sie ein Konto: Es ist freiwillig.", // nota 434 V28
+      'crea_account': "Konto erstellen", // nota 434 V28
+      'no_grazie': "Nein, danke", // nota 434 V28
+      'scegli_come_creare_account': "Wählen Sie unten, wie Sie das Konto erstellen: Google, Apple oder email", // nota 434 V28
+      'ospite_fuori_ue': "Ohne Konto werden außerhalb der Europäischen Union nur Dokumente versendet: Waren brauchen Zolldaten, bitte registrieren oder anmelden.", // nota 434 V28
+      'completa_dati_titolo': "Daten vervollständigen", // nota 434 V28
+      'completa_dati_testo': "Dies ist Ihre erste Anmeldung: Es fehlen nur wenige Daten. Danach wartet das Konto auf Freigabe; bis dahin können Sie ohne Konto versenden.", // nota 434 V28
+      'errore_in_attesa_approvazione': "Ihr Konto wartet auf Freigabe. Bis dahin können Sie ohne Konto versenden", // nota 434 V28
+      'inquadra_codice': "Code scannen", // nota 434 V28
+      'inquadra_codice_testo': "Richten Sie die Kamera auf den Doc's & Parcels QR-Code oder den Barcode des Kurieretiketts", // nota 434 V28
+      'fotocamera_negata': "Erlauben Sie zum Scannen den Kamerazugriff in den Telefoneinstellungen", // nota 434 V28
       'errore_generico': 'Etwas ist schiefgelaufen, bitte erneut versuchen',
     },
   };

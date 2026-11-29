@@ -1,0 +1,3 @@
+/* Nota 434 V28 */
+"NSCameraUsageDescription" = "Um den QR-Code oder Barcode der Sendung zu lesen und Ihr Profilfoto aufzunehmen.";
+"NSPhotoLibraryUsageDescription" = "Um Ihr Profilfoto auszuwählen.";

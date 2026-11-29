@@ -19,7 +19,6 @@ import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/elimina_spedizione.dart';
 import '../widget/menu_ospite.dart';
-import '../widget/scelta_tema.dart';
 
 /// Pagina principale (nota 373 V3): saluto e codice cliente, quattro card (Nuova spedizione,
 /// Preventivo veloce, Le mie spedizioni, Fatture e pagamenti), credito solo per i prepagati,
@@ -146,6 +145,11 @@ class SchermataProfiloState extends State<SchermataProfilo> {
   Widget _sezionePagamenti({int scheda = 0}) => SchermataPagamentiFatture(
       scheda: scheda, conFatture: _haFatture, conCredito: _credito?['attivo'] == true);
 
+  String get _iniziali {
+    final parole = '${_io?['nome_completo'] ?? ''}'.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    return parole.take(2).map((p) => p[0].toUpperCase()).join();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
@@ -166,8 +170,17 @@ class SchermataProfiloState extends State<SchermataProfilo> {
             ),
           ),
         ),
+        // Nota 434 V22: in alto solo campanella e avatar (chiaro/scuro e' nel profilo)
         const SizedBox(width: 4),
-        const InterruttoreTema(),
+        InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _io == null ? null : () => _apri(const SchermataMioProfilo()),
+          child: CircleAvatar(
+            radius: 18,
+            backgroundColor: Stile.verdePulsanti,
+            child: Text(_iniziali, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+          ),
+        ),
       ]),
       body: SafeArea(
         child: _attesa && _io == null
@@ -189,6 +202,7 @@ class SchermataProfiloState extends State<SchermataProfilo> {
         attiva: 0,
         apri: (schermata) => _apri(schermata),
         fatture: _sezionePagamenti,
+        codiceCliente: '${_io?['codice'] ?? ''}',
       ),
     );
   }
@@ -489,10 +503,14 @@ class CardApp extends StatelessWidget {
   }
 }
 
-/// Barra in basso (nota 434 V20, proposta V10-V19): Home, Spedizioni, Nuova, Fatture, Profilo.
-/// Ritiri e rubrica si aprono dal profilo.
+/// Barra in basso (nota 434 V21): Home, Spedizioni, Nuova, Fatture, Contatti (la rubrica).
+/// Il profilo si apre dall'avatar in alto, i ritiri da «Prenota ritiro».
 class BarraInBasso extends StatelessWidget {
-  const BarraInBasso({super.key, required this.attiva, required this.apri, required this.fatture});
+  const BarraInBasso(
+      {super.key, required this.attiva, required this.apri, required this.fatture, this.codiceCliente = ''});
+
+  /// Per togliere dalla rubrica la propria scheda
+  final String codiceCliente;
 
   final int attiva;
   final void Function(Widget schermata) apri;
@@ -516,7 +534,7 @@ class BarraInBasso extends StatelessWidget {
             case 3:
               apri(fatture());
             case 4:
-              apri(const SchermataMioProfilo());
+              apri(SchermataRubrica(codiceCliente: codiceCliente));
           }
         },
         destinations: [
@@ -525,7 +543,7 @@ class BarraInBasso extends StatelessWidget {
           NavigationDestination(icon: const Icon(Symbols.list), label: t.t('spedizioni')),
           NavigationDestination(icon: const Icon(Symbols.add_circle), label: t.t('nav_nuova')),
           NavigationDestination(icon: const Icon(Symbols.credit_card), label: t.t('fatture')),
-          NavigationDestination(icon: const Icon(Symbols.person), label: t.t('profilo')),
+          NavigationDestination(icon: const Icon(Icons.people), label: t.t('contatti')),
         ],
       ),
     );

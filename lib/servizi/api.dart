@@ -202,6 +202,25 @@ class Api {
     return servizi;
   }
 
+  /// Nota 434 V28: spedizione senza account. La stessa «Richiedi spedizione» del sito
+  /// (POST /api/richiesta-spedizione) col blocco 'ospite_app'. Ritorna {riferimento, pagamento: {url}}.
+  static Future<Map<String, dynamic>> richiestaOspite(Map<String, dynamic> dati, String lingua) async =>
+      _risposta(await _manda(
+          () async => http.post(
+                _url('/api/richiesta-spedizione').replace(queryParameters: {'lang': lingua}),
+                headers: await _intestazioni(conChiave: false),
+                body: jsonEncode(dati),
+              ),
+          tempo: const Duration(seconds: 60)));
+
+  /// Nota 434 V28: primo accesso con Google o Apple, dati mancanti. Ritorna il testo per il cliente.
+  static Future<String> completaRegistrazione(Map<String, dynamic> dati) async =>
+      '${(_risposta(await _manda(() async => http.post(
+                _url('/app/api/completa-registrazione'),
+                headers: await _intestazioni(conChiave: false),
+                body: jsonEncode(dati),
+              ))))['messaggio'] ?? ''}';
+
   /// Nota 434 V7: GET /api/traccia-pubblica, senza accesso: stato e passaggi da AWB o MOS,
   /// senza dati personali (solo CAP, citta' e nazione). Il server limita le ricerche.
   static Future<Map<String, dynamic>> tracciaPubblica(String numero, String lingua) async => _risposta(
@@ -273,11 +292,44 @@ class Api {
   static Future<Map<String, dynamic>> prenotaRitiro(Map<String, dynamic> dati) async =>
       _postCorpo('/cliente/api/ritiri', dati, tempo: const Duration(seconds: 60));
 
+  /// Nota 434 V26: Si' all'avviso UPS dopo l'invio. Stessa rotta del sito (prenota_ritiro con
+  /// conferma_ups): il server prenota coi dati del ritiro gia' salvati sulla spedizione.
+  static Future<Map<String, dynamic>> confermaRitiroUps(int spedizioneId) async =>
+      _postCorpo('/cliente/api/spedizioni/$spedizioneId/prenota_ritiro', {'conferma_ups': true},
+          tempo: const Duration(seconds: 60));
+
   static Future<void> salvaInRubrica(Map<String, dynamic> contatto) async {
     await _postCorpo('/cliente/api/contatti/aggiungi-da-spedizione', contatto);
   }
 
   /// Punti dei servizi Point vicino al mittente o al destinatario, con la differenza di prezzo.
+  /// Nota 434 V21: POST /cliente/api/punti_vicini, punti del corriere del servizio vicino al mittente.
+  /// Nota 434 V22: {punti, corriere_non_deciso} (servizio con piu' corrieri: nessun punto)
+  static Future<Map<String, dynamic>> puntiVicini(Map<String, dynamic> dati) =>
+      _postCorpo('/cliente/api/punti_vicini', dati, tempo: const Duration(seconds: 40));
+
+  /// Nota 434 V22: GET /cliente/api/indirizzi/suggerimenti, suggerimenti di Google nella nazione scelta
+  static Future<List<Map<String, dynamic>>> suggerimentiIndirizzo(
+      String testo, String nazione, String lingua, String sessione) async {
+    final corpo = await _getCorpo(Uri(path: '/cliente/api/indirizzi/suggerimenti', queryParameters: {
+      'q': testo,
+      'nazione': nazione,
+      'lingua': lingua,
+      'sessione': sessione,
+    }).toString());
+    return ((corpo['suggerimenti'] as List?) ?? []).cast<Map<String, dynamic>>();
+  }
+
+  /// Nota 434 V22: GET /cliente/api/indirizzi/dettaglio, via e civico, CAP, citta', provincia e nazione
+  static Future<Map<String, dynamic>?> dettaglioIndirizzo(String id, String lingua, String sessione) async {
+    final corpo = await _getCorpo(Uri(path: '/cliente/api/indirizzi/dettaglio', queryParameters: {
+      'id': id,
+      'lingua': lingua,
+      'sessione': sessione,
+    }).toString());
+    return (corpo['data'] as Map?)?.cast<String, dynamic>();
+  }
+
   static Future<List<Map<String, dynamic>>> puntiServizio(Map<String, dynamic> dati) async {
     final corpo = await _postCorpo('/cliente/api/punti_servizio', dati, tempo: const Duration(seconds: 40));
     return ((corpo['punti'] as List?) ?? []).cast<Map<String, dynamic>>();
