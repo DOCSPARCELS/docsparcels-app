@@ -38,8 +38,10 @@ class _SceltaNazioneState extends State<SceltaNazione> {
 
   @override
   Widget build(BuildContext context) {
+    // Nota 434 V20: l'Italia sempre prima, poi le altre in ordine alfabetico
+    bool italia(Map<String, dynamic> n) => '${n['codice']}'.toUpperCase() == 'IT';
     final elenco = widget.nazioni.where(_corrisponde).toList()
-      ..sort((a, b) => '${a['nome']}'.compareTo('${b['nome']}'));
+      ..sort((a, b) => italia(a) != italia(b) ? (italia(a) ? -1 : 1) : '${a['nome']}'.compareTo('${b['nome']}'));
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SizedBox(

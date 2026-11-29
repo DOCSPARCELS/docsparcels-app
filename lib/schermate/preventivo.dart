@@ -4,6 +4,7 @@ import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
+import '../widget/menu_ospite.dart';
 import '../widget/scelta_nazione.dart';
 import 'entrata.dart';
 import 'nuova_spedizione.dart';
@@ -504,7 +505,12 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: context.colori.card, borderRadius: Stile.angoli),
+        // Nota 434 V20: la tariffa toccata ha il bordo verde
+        decoration: BoxDecoration(
+          color: context.colori.card,
+          borderRadius: Stile.angoli,
+          border: Border.all(color: scelta ? Stile.verdeTesto : context.colori.bordo, width: scelta ? 2 : 1),
+        ),
         child: IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // nota 373 V17: striscia tre volte piu' larga, sfumata verso destra
@@ -529,19 +535,18 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                       ),
                     ],
                   ),
-                  // Nota 373 V11: toccando la tariffa compare «Spedisci», rosso (V17: col globo)
+                  // Nota 373 V11: toccando la tariffa compare «Spedisci» dentro il box.
+                  // Nota 434 V20: blu come la barra in alto, scritta bianca, senza mappamondo
                   if (scelta) ...[
                     const SizedBox(height: 10),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: ElevatedButton.icon(
+                      child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                            backgroundColor: Stile.rosso,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(130, 40)),
-                        icon: const Icon(Icons.public, size: 18),
-                        label: Text(testi.t(widget.pubblico ? 'registrati_per_spedire' : 'spedisci')),
+                            backgroundColor: Stile.blu, foregroundColor: Colors.white, minimumSize: const Size(140, 42)),
                         onPressed: () => widget.pubblico ? apriRegistrazione(context) : _spedisci(t),
+                        child: Text(testi.t(widget.pubblico ? 'registrati_per_spedire' : 'spedisci'),
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ],
@@ -559,6 +564,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     final testi = Testi.di(context);
     return Scaffold(
       appBar: barraApp(context, titolo: testi.t('preventivo_veloce')),
+      // Nota 434 V20: menu di chi non ha l'account
+      bottomNavigationBar: widget.pubblico ? const MenuOspite(attiva: 0) : null,
       // Un tocco fuori dai campi chiude la tastiera
       body: GestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -656,22 +663,21 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             if (_tariffe != null && _tariffe!.isNotEmpty) ...[
               KeyedSubtree(key: _chiaveTariffe, child: _titolo(testi.t('tariffe'))),
               for (final t in _tariffe!) _tariffa(testi, t),
-              // Nota 434 V7: senza accesso, per spedire serve un account
+              // Nota 434 V7: senza accesso valgono i prezzi pubblici. Nota 434 V20: niente pulsante unico
+              // sotto (si spedisce dal box toccato); «Accedi» e' nel menu in basso
               if (widget.pubblico) ...[
                 const SizedBox(height: 12),
                 Text(testi.t('prezzi_pubblici'), textAlign: TextAlign.center,
                     style: TextStyle(color: Stile.grigio, fontSize: 12)),
-                const SizedBox(height: 12),
-                ElevatedButton(onPressed: () => apriRegistrazione(context), child: Text(testi.t('registrati_per_spedire'))),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: Stile.verdeTesto, side: BorderSide(color: Stile.bordoVerde),
-                      minimumSize: const Size.fromHeight(44)),
-                  onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-                  child: Text(testi.t('accedi')),
-                ),
               ],
+              // Nota 434 V20: «Nuovo preventivo» riapre il preventivo da capo
+              const SizedBox(height: 12),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => SchermataPreventivo(pubblico: widget.pubblico))),
+                child: Text(testi.t('nuovo_preventivo'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
             ],
           ]),
         ),

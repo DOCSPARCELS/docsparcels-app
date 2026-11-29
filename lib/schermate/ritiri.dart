@@ -181,7 +181,8 @@ class _SchermataRitiriState extends State<SchermataRitiri> {
     // Nota 373 V29: la freccina come nelle ultime spedizioni della home
     return Material(
       color: c.card,
-      borderRadius: Stile.angoli,
+      // Nota 434 V20: bordo sottile, nel tema scuro la scheda ha lo stesso grigio del fondo
+      shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: c.bordo)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _apri(r),

@@ -4,12 +4,16 @@ import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
+import '../widget/menu_ospite.dart';
 
 /// Nota 434 V7: traccia una spedizione senza accesso, dalla schermata di entrata.
 /// Con l'AWB o il MOS si vedono stato e passaggi; il server non manda indirizzi, prezzi
 /// ne' documenti (solo CAP, citta' e nazione) e limita le ricerche.
 class SchermataTracciaPubblica extends StatefulWidget {
-  const SchermataTracciaPubblica({super.key});
+  const SchermataTracciaPubblica({super.key, this.numero = ''});
+
+  /// Nota 434 V20: numero scritto nella casella dell'ingresso, cercato subito
+  final String numero;
 
   @override
   State<SchermataTracciaPubblica> createState() => _SchermataTracciaPubblicaState();
@@ -20,6 +24,17 @@ class _SchermataTracciaPubblicaState extends State<SchermataTracciaPubblica> {
   Map<String, dynamic>? _esito;
   String? _errore;
   bool _attesa = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.numero.isNotEmpty) {
+      _numero.text = widget.numero;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _cerca();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -61,6 +76,8 @@ class _SchermataTracciaPubblicaState extends State<SchermataTracciaPubblica> {
     final t = Testi.di(context);
     return Scaffold(
       appBar: barraApp(context, titolo: t.t('traccia_spedizione')),
+      // Nota 434 V20: menu di chi non ha l'account
+      bottomNavigationBar: const MenuOspite(attiva: 1),
       body: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusScope.of(context).unfocus(),

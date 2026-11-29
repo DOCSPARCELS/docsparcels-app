@@ -11,6 +11,7 @@ import 'schermate/entrata.dart';
 import 'schermate/profilo.dart';
 import 'schermate/sblocco.dart';
 import 'stile.dart';
+import 'widget/cornice.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,7 +57,8 @@ class AppDocsParcels extends StatelessWidget {
           // Nota 373 V14: Stile.grigio segue il tema davvero attivo (anche con «Automatico»)
           builder: (contesto, figlio) {
             Stile.temaScuro = Theme.of(contesto).brightness == Brightness.dark;
-            return figlio ?? const SizedBox.shrink();
+            // Nota 434 V20: barra blu in cima e riga «Doc's & Parcels ®» in fondo su tutte le schermate
+            return CorniceApp(child: figlio ?? const SizedBox.shrink());
           },
           locale: lingua,
           supportedLocales: const [Locale('it'), Locale('en', 'GB'), Locale('es'), Locale('fr'), Locale('de')],

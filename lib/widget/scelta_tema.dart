@@ -71,3 +71,33 @@ class SceltaTema extends StatelessWidget {
     );
   }
 }
+
+/// Nota 434 V20: interruttore piccolo sole | luna nelle barre della home e dell'ingresso
+/// (proposta V10-V19). Sole arancione, luna scura col tema chiaro e chiara col tema scuro;
+/// il riquadro della scelta attiva ha il fondo della pagina.
+class InterruttoreTema extends StatelessWidget {
+  const InterruttoreTema({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colori;
+    final scuro = context.temaScuro;
+    Widget lato(bool perScuro, Widget icona) => InkWell(
+          onTap: () => TemaApp.imposta(perScuro ? ThemeMode.dark : ThemeMode.light),
+          child: Container(
+            width: 34,
+            height: 32,
+            color: perScuro == scuro ? c.fondo : Colors.transparent,
+            alignment: Alignment.center,
+            child: icona,
+          ),
+        );
+    return Container(
+      decoration: BoxDecoration(border: Border.all(color: c.bordo), borderRadius: Stile.angoli),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        lato(false, const Icon(Icons.light_mode, size: 18, color: SceltaTema._arancione)),
+        lato(true, Icon(Icons.dark_mode, size: 18, color: scuro ? SceltaTema._lunaChiara : SceltaTema._lunaScura)),
+      ]),
+    );
+  }
+}

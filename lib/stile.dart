@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
 /// Colori del gestionale: pulsanti verde scuro, il resto verde chiaro, angoli a 2 px.
-/// Carattere Raleway, dentro l'app (nota 373 V2): il sito resta con Montserrat.
-/// Raleway di suo scrive i numeri «all'antica» (altezze diverse): per prezzi, MOS e date
-/// si usano le cifre allineate (lnum) e di larghezza uguale (tnum).
+/// Nota 434 V20: carattere Montserrat, come il sito (prima Raleway). Per prezzi, MOS e date
+/// restano le cifre allineate (lnum) e di larghezza uguale (tnum).
 /// Due temi, chiaro e scuro (nota 373 V3): i colori che cambiano col tema si leggono
 /// con context.colori, mai fissi nelle schermate.
 class Stile {
   static const Color verdePulsanti = Color(0xFF1A6B3C);
+
+  /// Nota 434 V20: blu della barra in alto (telefono ed email), della riga in fondo,
+  /// del riquadro del credito e del pulsante «Spedisci» dentro le tariffe
+  static const Color blu = Color(0xFF16163F);
+
+  /// Nota 434 V20: rosso del pulsante Elimina, come «Elimina spedizione» del gestionale
+  static const Color rossoElimina = Color(0xFFC72231);
   static const Color verde = Color(0xFF4CAF50);
 
   /// Nota 434 V6: verde delle scritte (importi, titoli, link). Nel tema chiaro piu' scuro, perche'
@@ -17,7 +23,8 @@ class Stile {
   /// nel tema scuro com'era. [temaScuro] lo aggiorna l'app a ogni cambio di tema (main.dart).
   static bool temaScuro = false;
   static const Color grigioChiaro = Color(0xFF5C5C5C);
-  static const Color grigioScuro = Color(0xFF878787);
+  /// Nota 434 V20: nel tema scuro (un solo grigio #3d3d3d) le scritte grigie sono piu' chiare
+  static const Color grigioScuro = Color(0xFFE0E0E0);
   static Color get grigio => temaScuro ? grigioScuro : grigioChiaro;
   static const Color rosso = Color(0xFFD10001);
 
@@ -25,8 +32,8 @@ class Stile {
   static const Color rossoLeggero = Color(0xFFE57373);
   static const BorderRadius angoli = BorderRadius.all(Radius.circular(2));
 
-  /// Nota 390: bordo dei pulsanti con contorno (Indietro e simili), piu' tenue del verde pieno
-  static Color get bordoVerde => verde.withValues(alpha: 0.5);
+  /// Bordo dei pulsanti con contorno (Indietro e simili). Nota 434 V20: pieno, del verde delle scritte
+  static Color get bordoVerde => verdeTesto;
 
   /// Nota 390: sfondo della home nel tema chiaro, un po' piu' scuro del bianco
   static const Color sfondoHomeChiaro = Colors.white; // 24.11.26: home chiara tutta bianca
@@ -34,12 +41,12 @@ class Stile {
   /// 24.11.26: fondo grigio leggerissimo dei quadrati e del credito nella home chiara
   static const Color voceHomeChiaro = Color(0xFFF4F5F6);
 
-  /// Fondo del tema scuro (lo usano ancora le pagine sempre scure, come il pagamento myPOS)
-  static const Color sfondo = Color(0xFF1E1E1E);
+  /// Fondo del tema scuro (lo usano anche le pagine come il pagamento myPOS). Nota 434 V20: niente nero
+  static const Color sfondo = Color(0xFF3D3D3D);
 
   static ThemeData tema({required bool scuro}) {
     final c = scuro ? Colori.scuro : Colori.chiaro;
-    final base = ThemeData(brightness: scuro ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Raleway');
+    final base = ThemeData(brightness: scuro ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Montserrat');
     const cifre = [FontFeature.liningFigures(), FontFeature.tabularFigures()];
     TextStyle? conCifre(TextStyle? s) => s?.copyWith(fontFeatures: cifre);
     TextTheme temaTesti(TextTheme t) => t.copyWith(
@@ -68,6 +75,8 @@ class Stile {
         backgroundColor: c.barra,
         foregroundColor: c.testo,
         surfaceTintColor: Colors.transparent,
+        // Nota 434 V20: riga sottile sotto la barra col logo
+        shape: Border(bottom: BorderSide(color: c.bordo)),
         centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -81,25 +90,25 @@ class Stile {
         iconTheme: WidgetStateProperty.resolveWith(
             (s) => IconThemeData(color: s.contains(WidgetState.selected) ? verde : (scuro ? grigioScuro : grigioChiaro))),
         labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-            fontFamily: 'Raleway',
+            fontFamily: 'Montserrat',
             fontSize: 12,
             fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
             color: s.contains(WidgetState.selected) ? verde : (scuro ? grigioScuro : grigioChiaro))),
       ),
       dividerColor: c.bordo,
-      // Nota 373 V13: campi senza riquadro, con un fondo (scuro ? grigioScuro : grigioChiaro) leggerissimo; il verde solo mentre si scrive.
+      // Nota 434 V20: campi col bordo sottile (stesso fondo delle schede); il verde solo mentre si scrive.
       // I campi mancanti restano col bordo rosso (lo mettono le schermate).
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.fondoCampi,
-        border: const OutlineInputBorder(borderRadius: angoli, borderSide: BorderSide.none),
-        enabledBorder: const OutlineInputBorder(borderRadius: angoli, borderSide: BorderSide.none),
+        border: OutlineInputBorder(borderRadius: angoli, borderSide: BorderSide(color: c.bordoCampi)),
+        enabledBorder: OutlineInputBorder(borderRadius: angoli, borderSide: BorderSide(color: c.bordoCampi)),
         focusedBorder: const OutlineInputBorder(borderRadius: angoli, borderSide: BorderSide(color: verde)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: verde,
-          side: BorderSide(color: bordoVerde), // nota 390: bordo piu' tenue
+          foregroundColor: scuro ? verde : const Color(0xFF2E7D32),
+          side: BorderSide(color: scuro ? verde : const Color(0xFF2E7D32)),
           shape: const RoundedRectangleBorder(borderRadius: angoli),
         ),
       ),
@@ -149,27 +158,30 @@ class Colori {
   /// Scritte che lasciano risaltare quello che hanno accanto, es. «MOS» (nota 373 V23)
   final Color grigioLeggero;
 
+  /// Nota 434 V20 (proposta V14): un solo grigio per fondo, schede, barre, menu e campi;
+  /// le parti si staccano solo coi bordi sottili #6e6e6e. Niente nero.
   static const scuro = Colori(
-    fondo: Color(0xFF1E1E1E),
-    card: Color(0xFF2A2A2A),
-    bordo: Color(0xFF444444),
-    bordoCampi: Color(0xFF666666),
-    barra: Color(0xFF141418),
+    fondo: Color(0xFF3D3D3D),
+    card: Color(0xFF3D3D3D),
+    bordo: Color(0xFF6E6E6E),
+    bordoCampi: Color(0xFF6E6E6E),
+    barra: Color(0xFF3D3D3D),
     testo: Colors.white,
     cerchioIcona: Color(0xFF23462D),
-    fondoCampi: Color(0xFF272727), // nota 373 V23: piu' vicino al nero
-    grigioLeggero: Color(0xFF777777),
+    fondoCampi: Color(0xFF3D3D3D),
+    grigioLeggero: Color(0xFFC8C8C8),
   );
 
+  /// Nota 434 V20 (proposta V10/V17): fondo grigio chiarissimo, schede e campi bianchi, testo blu notte
   static const chiaro = Colori(
-    fondo: Color(0xFFF4F5F6),
+    fondo: Color(0xFFF6F7F6),
     card: Colors.white,
-    bordo: Color(0xFFDDDDDD),
-    bordoCampi: Color(0xFFBBBBBB),
+    bordo: Color(0xFFE2E2E2),
+    bordoCampi: Color(0xFFD5D5D5),
     barra: Colors.white,
-    testo: Color(0xFF1E1E1E),
+    testo: Color(0xFF16163F),
     cerchioIcona: Color(0xFFDCEFE0),
-    fondoCampi: Color(0xFFE9EBEE),
+    fondoCampi: Colors.white,
     grigioLeggero: Color(0xFF7A7A7A), // nota 434 V6: piu' leggibile sul bianco
   );
 }

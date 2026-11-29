@@ -57,16 +57,16 @@ flutter:
   # Logo di Doc's & Parcels (schermata di avvio, accesso, testata)
   assets:
     - assets/immagini/
-  # Carattere dell'app: Raleway (nota 373 V2), dentro l'app, si vede anche senza rete.
-  # Il sito resta con Montserrat. Licenza libera: assets/font/OFL-Raleway.txt
+  # Carattere dell'app: Montserrat come il sito (nota 434 V20, prima Raleway), dentro l'app, si vede anche senza rete.
+  # Licenza libera: assets/font/OFL-Montserrat.txt
   fonts:
-    - family: Raleway
+    - family: Montserrat
       fonts:
-        - asset: assets/font/Raleway-Regular.ttf
+        - asset: assets/font/Montserrat-Regular.ttf
           weight: 400
-        - asset: assets/font/Raleway-Medium.ttf
+        - asset: assets/font/Montserrat-Medium.ttf
           weight: 500
-        - asset: assets/font/Raleway-SemiBold.ttf
+        - asset: assets/font/Montserrat-SemiBold.ttf
           weight: 600
-        - asset: assets/font/Raleway-Bold.ttf
+        - asset: assets/font/Montserrat-Bold.ttf
           weight: 700

@@ -8,6 +8,8 @@ import '../servizi/chiave.dart';
 import '../servizi/google.dart';
 import '../servizi/lingua.dart';
 import '../stile.dart';
+import '../widget/icona_ritiro.dart';
+import 'ritiri.dart';
 import '../widget/barra.dart';
 import '../testi.dart';
 import '../widget/scelta_nazione.dart';
@@ -504,6 +506,14 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         label: Text(t.t('apri_rubrica')),
         onPressed: () => Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => SchermataRubrica(codiceCliente: _testo(a['codice'])))),
+      ),
+      // Nota 434 V20: i ritiri non sono piu' nel menu in basso, si aprono da qui
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+        icon: const IconaRitiro(size: 22),
+        label: Text(t.t('ritiri')),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataRitiri())),
       ),
       const SizedBox(height: 28),
 

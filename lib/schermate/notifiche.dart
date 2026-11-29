@@ -135,7 +135,8 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: context.colori.card,
-        borderRadius: Stile.angoli,
+        // Nota 434 V20: bordo sottile, nel tema scuro la scheda ha lo stesso grigio del fondo
+        shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: context.colori.bordo)),
         child: InkWell(
           borderRadius: Stile.angoli,
           onTap: () => _apri(n),

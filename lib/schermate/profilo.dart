@@ -15,10 +15,11 @@ import 'notifiche.dart';
 import 'nuova_spedizione.dart';
 import 'pagamenti_fatture.dart';
 import 'prenota_ritiro.dart';
-import 'ritiri.dart';
 import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/elimina_spedizione.dart';
+import '../widget/menu_ospite.dart';
+import '../widget/scelta_tema.dart';
 
 /// Pagina principale (nota 373 V3): saluto e codice cliente, quattro card (Nuova spedizione,
 /// Preventivo veloce, Le mie spedizioni, Fatture e pagamenti), credito solo per i prepagati,
@@ -145,68 +146,28 @@ class SchermataProfiloState extends State<SchermataProfilo> {
   Widget _sezionePagamenti({int scheda = 0}) => SchermataPagamentiFatture(
       scheda: scheda, conFatture: _haFatture, conCredito: _credito?['attivo'] == true);
 
-  String get _iniziali {
-    final parole = '${_io?['nome_completo'] ?? ''}'.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-    return parole.take(2).map((p) => p[0].toUpperCase()).join();
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
     return Scaffold(
-      // Nota 390: nel tema chiaro lo sfondo della home e' un po' piu' scuro del bianco
-      backgroundColor: context.temaScuro ? null : Stile.sfondoHomeChiaro,
-      appBar: barraApp(context,
-          fondo: context.temaScuro ? context.colori.fondo : Stile.sfondoHomeChiaro,
-          // Nota 392 V2: campanella con le non lette, di fronte all'avatar e alla stessa distanza dal bordo
-          larghezzaInizio: 62,
-          inizio: Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: ValueListenableBuilder<int>(
-              valueListenable: Notifiche.nonLette,
-              builder: (context, numero, _) => InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _io == null ? null : () => _apri(const SchermataNotifiche()),
-                child: SizedBox(
-                  width: 50,
-                  height: 50,
-                  child: Center(
-                    child: Badge(
-                      isLabelVisible: numero > 0,
-                      backgroundColor: Stile.rosso,
-                      textColor: Colors.white,
-                      label: Text(numero > 99 ? '99+' : '$numero'),
-                      child: const Icon(Symbols.notifications, color: Stile.verde, size: 32, fill: 1),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          azioni: [
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: _io == null ? null : () => _apri(const SchermataMioProfilo()),
-            // 23.11.26: cerchio dell'avatar col bordo sfumato, come i cerchi delle voci
-            child: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    for (final a in const [1.0, 1.0, 0.7, 0.3, 0.0]) Stile.verdePulsanti.withValues(alpha: a),
-                  ],
-                  stops: const [0.0, 0.72, 0.84, 0.93, 1.0],
-                ),
-              ),
-              alignment: Alignment.center,
-              child: Text(_iniziali, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+      // Nota 434 V20: logo a sinistra, a destra campanella e sole/luna (proposta V10-V19);
+      // il profilo e' nel menu in basso
+      appBar: barraApp(context, azioni: [
+        ValueListenableBuilder<int>(
+          valueListenable: Notifiche.nonLette,
+          builder: (context, numero, _) => IconButton(
+            onPressed: _io == null ? null : () => _apri(const SchermataNotifiche()),
+            icon: Badge(
+              isLabelVisible: numero > 0,
+              backgroundColor: Stile.rosso,
+              textColor: Colors.white,
+              label: Text(numero > 99 ? '99+' : '$numero'),
+              child: Icon(Symbols.notifications, color: context.colori.testo, size: 26),
             ),
           ),
         ),
+        const SizedBox(width: 4),
+        const InterruttoreTema(),
       ]),
       body: SafeArea(
         child: _attesa && _io == null
@@ -226,194 +187,132 @@ class SchermataProfiloState extends State<SchermataProfilo> {
       ),
       bottomNavigationBar: BarraInBasso(
         attiva: 0,
-        codiceCliente: '${_io?['codice'] ?? ''}',
         apri: (schermata) => _apri(schermata),
+        fatture: _sezionePagamenti,
       ),
     );
   }
 
-  /// Nota 390 (V4): le quattro voci non hanno riquadro ne' angoli, in tutti e due i temi:
-  /// una zona chiara che sfuma fino a sparire prima dei bordi e si fonde con lo sfondo.
-  /// Margine ai lati dei quattro quadrati e del riquadro del credito (24.11.26)
-  /// 24.11.26 (2): rientro oltre i 16 della pagina, cosi' il margine esterno (16+8) e' uguale
-  /// allo spazio fra i quadrati e sotto di loro (_spazioVoci)
-  static const double _margineVoci = 8;
-  static const double _spazioVoci = 24;
+  /// Nota 434 V20: altezza del riquadro blu (credito o fatture) e dei quattro pulsanti verdi,
+  /// che sono alti esattamente quanto il riquadro (proposta V17)
+  static const double _altezzaRiquadro = 96;
+  static const double _spazio = 8;
 
-  Color get _fondoVoce => context.temaScuro ? context.colori.card : Stile.voceHomeChiaro;
-
-  /// 24.11.26: le quattro voci tornano quadrati, pieni, senza bordo ne' sfumatura
-  Widget _voceHome({required VoidCallback onTap, required Widget child}) => Material(
-        color: _fondoVoce,
+  /// Riquadro blu in cima: credito prepagato, oppure (senza credito) fatture da pagare
+  Widget _riquadroBlu({required String titolo, required String importo, required String sotto,
+      required VoidCallback onTap}) {
+    const bianco = TextStyle(color: Colors.white);
+    final tenue = Colors.white.withValues(alpha: 0.85);
+    return Material(
+      color: Stile.blu,
+      borderRadius: Stile.angoli,
+      child: InkWell(
         borderRadius: Stile.angoli,
-        child: InkWell(borderRadius: Stile.angoli, onTap: onTap, child: child),
-      );
-
-  /// 23.11.26: le icone della home con la stessa sfumatura del globo del logo
-  /// (verde acqua chiaro in alto a sinistra, verde smeraldo scuro in basso a destra)
-  /// Piene e con il bordo d'ombra scuro in basso a destra, come i continenti del globo:
-  /// sembrano immagini, non disegni a linee.
-  static Widget _comeIlGlobo(Widget icona) => Stack(clipBehavior: Clip.none, children: [
-        Transform.translate(
-          offset: const Offset(1.6, 1.6),
-          child: ColorFiltered(
-            colorFilter: const ColorFilter.mode(Color(0xFF002E25), BlendMode.srcIn),
-            child: icona,
+        onTap: onTap,
+        child: SizedBox(
+          height: _altezzaRiquadro,
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(titolo, style: bianco.copyWith(fontSize: 13, color: tenue)),
+                  Text(importo, style: bianco.copyWith(fontSize: 26, fontWeight: FontWeight.w700, height: 1.1)),
+                  Text(sotto, maxLines: 1, overflow: TextOverflow.ellipsis, style: bianco.copyWith(fontSize: 12, color: tenue)),
+                ]),
           ),
         ),
-        ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (area) => const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1BE3BA), Color(0xFF0FC9A4), Color(0xFF008369), Color(0xFF00624F)],
-            stops: [0.0, 0.35, 0.75, 1.0],
-          ).createShader(area),
-          child: icona,
-        ),
-      ]);
-
-  /// Sfuma solo gli ultimi [larghezza] pixel di ogni lato: il riquadro resta rettangolare
-  static Widget _bordiSfumati(Widget figlio, {double larghezza = 10}) {
-    Shader bordo(Rect area, bool orizzontale) {
-      final lato = orizzontale ? area.width : area.height;
-      final f = lato <= 0 ? 0.0 : (larghezza / lato).clamp(0.0, 0.5);
-      return LinearGradient(
-        begin: orizzontale ? Alignment.centerLeft : Alignment.topCenter,
-        end: orizzontale ? Alignment.centerRight : Alignment.bottomCenter,
-        colors: const [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-        stops: [0.0, f, 1 - f, 1.0],
-      ).createShader(area);
-    }
-
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (area) => bordo(area, true),
-      child: ShaderMask(blendMode: BlendMode.dstIn, shaderCallback: (area) => bordo(area, false), child: figlio),
+      ),
     );
   }
+
+  /// Uno dei quattro pulsanti verdi: icona bianca in alto, scritta in basso
+  Widget _pulsanteVerde(Widget icona, String testo, VoidCallback onTap) => Material(
+        color: Stile.verdePulsanti,
+        borderRadius: Stile.angoli,
+        child: InkWell(
+          borderRadius: Stile.angoli,
+          onTap: onTap,
+          child: SizedBox(
+            height: _altezzaRiquadro,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconTheme.merge(data: const IconThemeData(color: Colors.white, size: 26), child: icona),
+                    Text(testo,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.2)),
+                  ]),
+            ),
+          ),
+        ),
+      );
 
   Widget _contenuto(Testi t) {
     final c = context.colori;
     final nome = '${_io?['nome_completo'] ?? ''}'.trim().split(RegExp(r'\s+')).first;
-    // Nota 373 V18: in basso a sinistra «Prenota ritiro», a destra «Le mie spedizioni»
     final voci = [
-      // 23.11.26: Nuova spedizione col globo del logo (nei suoi colori); le altre Material Symbols
-      // col tratto sottile (le icone Material ingrandite sembravano in grassetto)
-      (Image.asset('assets/immagini/globo_avvio_android12.png', width: 80, height: 80) as Widget,
-          t.t('home_spedizione'), const SchermataNuovaSpedizione() as Widget),
-      (_comeIlGlobo(const Icon(Symbols.calculate, fill: 1, weight: 500)), t.t('home_preventivo'), const SchermataPreventivo() as Widget),
-      (_comeIlGlobo(const IconaRitiro(size: 48)), t.t('prenota_ritiro'), const SchermataPrenotaRitiro() as Widget),
-      (_comeIlGlobo(const Icon(Symbols.list_alt, fill: 1, weight: 500)), t.t('le_mie_spedizioni'), const SchermataLeMieSpedizioni() as Widget),
+      (const Icon(Symbols.package_2) as Widget, t.t('home_spedizione'), const SchermataNuovaSpedizione() as Widget),
+      (const Icon(Symbols.calculate), t.t('home_preventivo'), const SchermataPreventivo() as Widget),
+      (const IconaRitiro(size: 26), t.t('prenota_ritiro'), const SchermataPrenotaRitiro() as Widget),
+      (const Icon(Symbols.list_alt), t.t('le_mie_spedizioni'), const SchermataLeMieSpedizioni() as Widget),
     ];
     final prepagato = _credito?['attivo'] == true;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 24), children: [
-      // 23.11.26: saluto e codice cliente centrati
-      Text('${t.t('ciao')} $nome',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: c.testo)),
-      const SizedBox(height: 4),
-      Text.rich(TextSpan(children: [
-        TextSpan(text: '${t.t('codice_cliente')} ', style: TextStyle(color: Stile.grigio)),
-        TextSpan(text: '${_io?['codice'] ?? '-'}', style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
-      ]), textAlign: TextAlign.center),
-      const SizedBox(height: 20),
-      // 24.11.26: quadrati piu' piccoli di una volta, con un po' di margine ai lati
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: _margineVoci),
-        child: GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: _spazioVoci,
-        crossAxisSpacing: _spazioVoci,
-        childAspectRatio: 1.15,
-        children: [
-          for (final (icona, testo, schermata) in voci)
-            _voceHome(
-              onTap: () => _apri(schermata),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                // 24.11.26: niente sfere dietro le icone, solo l'icona
-                SizedBox(
-                  height: 64,
-                  child: Center(
-                    child: IconTheme.merge(
-                  data: IconThemeData(
-                      size: 44, weight: 250, color: context.temaScuro ? Stile.verde : Stile.verdePulsanti),
-                  child: icona,
-                ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // sempre lo spazio di due righe: le quattro icone restano allineate
-                SizedBox(
-                  height: 44,
-                  child: Text(testo,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.testo, height: 1.3)),
-                ),
-              ]),
-            ),
-        ],
-      ),
-      ),
+    final codice = '${_io?['codice'] ?? ''}'.trim();
+    // iPad: i quattro pulsanti su una riga
+    final larga = MediaQuery.of(context).size.width >= 700;
+    final pulsanti = [
+      for (final (icona, testo, schermata) in voci) _pulsanteVerde(icona, testo, () => _apri(schermata)),
+    ];
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+      Text('${t.t('ciao')} $nome', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.testo)),
+      const SizedBox(height: 2),
+      Text('${t.t('codice_cliente')} ${codice.isEmpty ? '-' : codice}', style: TextStyle(color: Stile.grigio, fontSize: 14)),
+      const SizedBox(height: 14),
       if (prepagato) ...[
-        const SizedBox(height: _spazioVoci),
-        // 23.11.26: riquadro del credito coi bordi leggermente sfumati (solo il fondo, le scritte no),
-        // largo quanto i quattro quadrati (stesso margine ai lati)
-        LayoutBuilder(builder: (context, spazio) {
-          const rientro = _margineVoci;
-          return Padding(
-            padding: EdgeInsets.symmetric(horizontal: rientro),
-            // 24.11.26: fondo pieno come i quattro quadrati, senza sfumatura
-            child: Stack(children: [
-          Material(
-            color: _fondoVoce,
-            borderRadius: Stile.angoli,
-            child: InkWell(
-              borderRadius: Stile.angoli,
-              // nota 373 V8: apre direttamente la scheda Credito
-              onTap: () => _apri(_sezionePagamenti(scheda: 1)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(children: [
-                  // 23.11.26: stessa grandezza delle scritte delle quattro voci (16), colori di prima
-                  Expanded(child: Text(t.t('saldo'), style: TextStyle(color: Stile.grigio, fontSize: 16))),
-                  Text(euro((_credito?['saldo'] as num?) ?? 0, t.lingua),
-                      style: TextStyle(color: Stile.verdeTesto, fontSize: 16, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-          ),
-        ]),
-          );
-        }),
+        _riquadroBlu(
+            titolo: t.t('saldo'),
+            importo: euro((_credito?['saldo'] as num?) ?? 0, t.lingua),
+            sotto: '${t.t('ricarica_credito')} · ${t.t('movimenti')}',
+            onTap: () => _apri(_sezionePagamenti(scheda: 1))),
+        const SizedBox(height: _spazio),
+      ] else if (_haFatture) ...[
+        _riquadroBlu(
+            titolo: t.t('fatture_da_pagare_titolo'),
+            importo: euro(_totaleDaPagare, t.lingua),
+            sotto: _fattureDaPagare > 0
+                ? '$_fattureDaPagare ${t.t('da_pagare').toLowerCase()} · ${t.t('paga')}'
+                : t.t('fatture'),
+            onTap: () => _apri(_sezionePagamenti())),
+        const SizedBox(height: _spazio),
       ],
-      // Nota 373 V22: sempre, se il cliente ha fatture; con quante e quanto se ce ne sono da pagare
-      if (_haFatture) ...[
-        const SizedBox(height: 12),
-        CardApp(
-          onTap: () => _apri(_sezionePagamenti()),
-          child: Row(children: [
-            Expanded(
-              child: Text(
-                  _fattureDaPagare > 0
-                      ? '${t.t('fatture')} · $_fattureDaPagare ${t.t('da_pagare').toLowerCase()}'
-                      : t.t('fatture'),
-                  style: TextStyle(color: Stile.grigio)),
-            ),
-            if (_fattureDaPagare > 0)
-              Text(euro(_totaleDaPagare, t.lingua),
-                  style: const TextStyle(color: Stile.rosso, fontSize: 22, fontWeight: FontWeight.w700))
-            else
-              Icon(Icons.chevron_right, color: Stile.grigio),
+      if (larga)
+        Row(children: [
+          for (var i = 0; i < pulsanti.length; i++) ...[
+            if (i > 0) const SizedBox(width: _spazio),
+            Expanded(child: pulsanti[i]),
+          ],
+        ])
+      else
+        for (var r = 0; r < 2; r++) ...[
+          if (r > 0) const SizedBox(height: _spazio),
+          Row(children: [
+            Expanded(child: pulsanti[r * 2]),
+            const SizedBox(width: _spazio),
+            Expanded(child: pulsanti[r * 2 + 1]),
           ]),
-        ),
-      ],
+        ],
       if (_ultime.isNotEmpty) ...[
         const SizedBox(height: 20),
-        Text(t.t('ultime_spedizioni'), style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
+        Text(t.t('ultime_spedizioni'),
+            style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 8),
         for (final riga in _ultime)
           Padding(
@@ -590,41 +489,45 @@ class CardApp extends StatelessWidget {
   }
 }
 
-/// Barra in basso: Home, Spedizioni, Ritiri, Contatti (24.11.26: al posto di Profilo, che resta nell'avatar).
+/// Barra in basso (nota 434 V20, proposta V10-V19): Home, Spedizioni, Nuova, Fatture, Profilo.
+/// Ritiri e rubrica si aprono dal profilo.
 class BarraInBasso extends StatelessWidget {
-  const BarraInBasso({super.key, required this.attiva, required this.apri, this.codiceCliente = ''});
-
-  /// Per togliere dalla rubrica la propria scheda
-  final String codiceCliente;
+  const BarraInBasso({super.key, required this.attiva, required this.apri, required this.fatture});
 
   final int attiva;
   final void Function(Widget schermata) apri;
 
+  /// La sezione fatture e credito, con le sole schede che il cliente ha
+  final Widget Function() fatture;
+
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
-    return NavigationBar(
-      selectedIndex: attiva,
-      onDestinationSelected: (i) {
-        if (i == attiva) return;
-        switch (i) {
-          case 1:
-            apri(const SchermataLeMieSpedizioni());
-          case 2:
-            apri(const SchermataRitiri());
-          case 3:
-            apri(SchermataRubrica(codiceCliente: codiceCliente));
-        }
-      },
-      destinations: [
-        NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.t('home')),
-        NavigationDestination(icon: const Icon(Icons.public), label: t.t('spedizioni')),
-        // nella barra il nome completo andrebbe su due righe: qui la sola prima parola
-        // nota 373 V23: «Ritiri», apre l'elenco
-        NavigationDestination(icon: const IconaRitiro(size: 28), label: t.t('ritiri')),
-        NavigationDestination(
-            icon: const Icon(Icons.contacts_outlined), selectedIcon: const Icon(Icons.contacts), label: t.t('contatti')),
-      ],
+    return BordoMenu(
+      child: NavigationBar(
+        selectedIndex: attiva,
+        onDestinationSelected: (i) {
+          if (i == attiva) return;
+          switch (i) {
+            case 1:
+              apri(const SchermataLeMieSpedizioni());
+            case 2:
+              apri(const SchermataNuovaSpedizione());
+            case 3:
+              apri(fatture());
+            case 4:
+              apri(const SchermataMioProfilo());
+          }
+        },
+        destinations: [
+          NavigationDestination(
+              icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.t('home')),
+          NavigationDestination(icon: const Icon(Symbols.list), label: t.t('spedizioni')),
+          NavigationDestination(icon: const Icon(Symbols.add_circle), label: t.t('nav_nuova')),
+          NavigationDestination(icon: const Icon(Symbols.credit_card), label: t.t('fatture')),
+          NavigationDestination(icon: const Icon(Symbols.person), label: t.t('profilo')),
+        ],
+      ),
     );
   }
 }

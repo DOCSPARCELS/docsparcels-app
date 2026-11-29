@@ -18,6 +18,7 @@ import 'preventivo.dart';
 import 'recupero_password.dart';
 import 'traccia_pubblica.dart';
 import '../widget/scelta_tema.dart';
+import '../widget/menu_ospite.dart';
 import '../widget/scelta_lingua.dart';
 import '../servizi/chiave.dart';
 
@@ -38,6 +39,10 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   bool _nascosta = true;
   String? _errore;
 
+  /// Nota 434 V20: i campi email e password si aprono con «Accedi con email e password»
+  bool _conEmail = false;
+  final _traccia = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +56,7 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   void dispose() {
     _login.dispose();
     _password.dispose();
+    _traccia.dispose();
     super.dispose();
   }
 
@@ -158,9 +164,10 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
     final scuro = context.temaScuro;
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        backgroundColor: scuro ? const Color(0xFF131314) : Colors.white,
-        foregroundColor: scuro ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F),
-        side: BorderSide(color: scuro ? const Color(0xFF8E918F) : const Color(0xFF747775)),
+        // Nota 434 V20: nel tema scuro niente nero, il grigio unico col bordo sottile
+        backgroundColor: scuro ? context.colori.card : Colors.white,
+        foregroundColor: scuro ? Colors.white : const Color(0xFF1F1F1F),
+        side: BorderSide(color: scuro ? context.colori.bordo : const Color(0xFF747775)),
         shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
         minimumSize: const Size.fromHeight(48),
       ),
@@ -170,7 +177,10 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
           : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Image.asset('assets/immagini/google_g.png', width: 20, height: 20),
               const SizedBox(width: 12),
-              Text(testi.t('accedi_google'), style: const TextStyle(fontWeight: FontWeight.w500)),
+              Flexible(
+                child: Text(testi.t('accedi_google'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500)),
+              ),
             ]),
     );
   }
@@ -216,167 +226,171 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
     }
   }
 
-  static const _email = 'info@docsparcels.com';
-  static const _telefono = '+39 06 7720 3074';
-
-  Future<void> _apri(Uri indirizzo) async {
-    try {
-      if (await launchUrl(indirizzo)) return;
-    } catch (_) {}
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(Testi.di(context).t('non_apribile'), textAlign: TextAlign.center)));
-    }
-  }
-
   Future<void> _registrati(Testi testi) => apriRegistrazione(context);
 
-  /// Nota 434 V7: voce usabile senza accesso (preventivo, tracciamento)
-  Widget _senzaAccesso(IconData icona, String testo, Widget Function() schermata) => OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: Stile.verdeTesto,
-          side: BorderSide(color: Stile.bordoVerde),
-          minimumSize: const Size.fromHeight(48),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+  /// Nota 434 V20: la casella «Traccia una spedizione» apre il tracciamento col numero scritto
+  void _cercaTraccia() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => SchermataTracciaPubblica(numero: _traccia.text.replaceAll(' ', '').trim())));
+  }
+
+  /// Pulsante verde grande (proposta V9): icona, titolo e una riga sotto
+  Widget _pulsanteGrande(IconData icona, String titolo, String sotto, VoidCallback onTap) => Material(
+        color: Stile.verdePulsanti,
+        borderRadius: Stile.angoli,
+        child: InkWell(
+          borderRadius: Stile.angoli,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(children: [
+              Icon(icona, color: Colors.white, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(titolo, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(sotto, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13)),
+                ]),
+              ),
+            ]),
+          ),
         ),
-        icon: Icon(icona, size: 20),
-        label: Text(testo, textAlign: TextAlign.center, maxLines: 2),
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => schermata())),
       );
 
-  /// Piè di pagina (nota 373 V4): marchio, email e telefono che si toccano
-  Widget _piede(Testi testi) {
-    final colore = context.temaScuro ? const Color(0xFFBDBDBD) : const Color(0xFF555555);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          // ® un po' staccato da «Parcels» (nota 373 V9)
-          Text("Doc's & Parcels\u2009®", style: TextStyle(fontWeight: FontWeight.w600, color: colore)),
-          const SizedBox(height: 2),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: colore, padding: const EdgeInsets.symmetric(horizontal: 6)),
-              onPressed: () => _apri(Uri(scheme: 'mailto', path: _email)),
-              child: const Text(_email, style: TextStyle(fontSize: 13)),
+  Widget _riquadroTraccia(Testi testi) => CardApp(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(testi.t('traccia_spedizione'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: context.colori.testo)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _traccia,
+                textInputAction: TextInputAction.search,
+                autocorrect: false,
+                onSubmitted: (_) => _cercaTraccia(),
+                decoration: InputDecoration(hintText: testi.t('awb_o_mos'), isDense: true),
+              ),
             ),
-            Text('·', style: TextStyle(color: colore.withValues(alpha: 0.35))),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: colore, padding: const EdgeInsets.symmetric(horizontal: 6)),
-              onPressed: () => _apri(Uri(scheme: 'tel', path: _telefono.replaceAll(' ', ''))),
-              child: const Text(_telefono, style: TextStyle(fontSize: 13)),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 48)),
+                onPressed: _cercaTraccia,
+                child: const Icon(Icons.search, size: 24),
+              ),
             ),
           ]),
         ]),
-      ),
-    );
-  }
+      );
+
+  Widget _riquadroAccesso(Testi testi) => CardApp(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(testi.t('accedi_o_crea'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: context.colori.testo)),
+          const SizedBox(height: 12),
+          _pulsanteGoogle(testi),
+          // Nota 373 V43: Apple solo su iPhone
+          if (AccessoApple.previsto) ...[const SizedBox(height: 10), _pulsanteApple(testi)],
+          const SizedBox(height: 10),
+          if (!_conEmail)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => setState(() => _conEmail = true),
+              child: Text(testi.t('accedi_email'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            )
+          else ...[
+            const SizedBox(height: 4),
+            TextField(
+              controller: _login,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username, AutofillHints.email],
+              decoration: InputDecoration(labelText: testi.t('email')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _password,
+              obscureText: _nascosta,
+              autofillHints: const [AutofillHints.password],
+              onSubmitted: (_) => _attesa ? null : _entra(),
+              decoration: InputDecoration(
+                labelText: testi.t('password'),
+                suffixIcon: IconButton(
+                  icon: Icon(_nascosta ? Icons.visibility : Icons.visibility_off),
+                  onPressed: () => setState(() => _nascosta = !_nascosta),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton(
+              onPressed: _attesa || _esterno != null ? null : _entra,
+              child: _attesa
+                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(testi.t('entra')),
+            ),
+            // Nota 373 V37: stessa procedura della pagina del sito
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => SchermataRecuperoPassword(email: _login.text))),
+              child: Text(testi.t('password_dimenticata')),
+            ),
+          ],
+          if (_errore != null) ...[
+            const SizedBox(height: 12),
+            Text(_errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
+          ],
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
     final testi = Testi.di(context);
+    final larga = MediaQuery.of(context).size.width >= 700;
+    final sinistra = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _riquadroTraccia(testi),
+      const SizedBox(height: 10),
+      // «Spedisci ora» arriva con la spedizione senza account (nota successiva)
+      _pulsanteGrande(Icons.calculate_outlined, testi.t('calcola_preventivo'), testi.t('preventivo_sotto'),
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataPreventivo(pubblico: true)))),
+      const SizedBox(height: 10),
+      _pulsanteGrande(Icons.person_add_alt, testi.t('registrati'), testi.t('registrati_sotto'), () => _registrati(testi)),
+    ]);
     return Scaffold(
-      bottomNavigationBar: _piede(testi),
-      body: SafeArea(
+      appBar: barraApp(context, azioni: [
+        const PillolaLingua(scegli: LinguaApp.imposta),
+        const SizedBox(width: 8),
+        const InterruttoreTema(),
+      ]),
+      bottomNavigationBar: const MenuOspite(attiva: 2),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              // Su tablet e telefoni grandi il modulo non si allarga troppo
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Nota 373 V3: logo centrato in alto, poi il saluto
-                  const Center(child: LogoApp(altezza: 72)),
-                  const SizedBox(height: 36),
-                  Text(testi.t('ciao_accesso'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: context.colori.testo)),
-                  const SizedBox(height: 28),
-                  TextField(
-                    controller: _login,
-                    keyboardType: TextInputType.emailAddress,
-                    autocorrect: false,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.username, AutofillHints.email],
-                    decoration: InputDecoration(labelText: testi.t('email')),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _password,
-                    obscureText: _nascosta,
-                    autofillHints: const [AutofillHints.password],
-                    onSubmitted: (_) => _attesa ? null : _entra(),
-                    decoration: InputDecoration(
-                      labelText: testi.t('password'),
-                      suffixIcon: IconButton(
-                        icon: Icon(_nascosta ? Icons.visibility : Icons.visibility_off),
-                        onPressed: () => setState(() => _nascosta = !_nascosta),
-                      ),
-                    ),
-                  ),
-                  if (_errore != null) ...[
-                    const SizedBox(height: 16),
-                    Text(_errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
-                  ],
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _attesa || _esterno != null ? null : _entra,
-                    child: _attesa
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(testi.t('entra')),
-                  ),
-                  // Nota 373 V37: stessa procedura della pagina del sito
-                  const SizedBox(height: 8),
-                  TextButton(
-                    style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => SchermataRecuperoPassword(email: _login.text))),
-                    child: Text(testi.t('password_dimenticata')),
-                  ),
-                  // Nota 434 V6: chi non ha un account lo chiede con la pagina del sito (approvazione dell'agenzia)
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Flexible(child: Text(testi.t('non_hai_account'), style: TextStyle(color: Stile.grigio))),
-                    TextButton(
-                      style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
-                      onPressed: () => _registrati(testi),
-                      child: Text(testi.t('registrati')),
-                    ),
-                  ]),
-                  // Nota 373 V41: oppure, accedi con Google
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: Divider(color: Stile.grigio.withValues(alpha: 0.4))),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(testi.t('oppure'), style: TextStyle(color: Stile.grigio)),
-                    ),
-                    Expanded(child: Divider(color: Stile.grigio.withValues(alpha: 0.4))),
-                  ]),
-                  const SizedBox(height: 16),
-                  _pulsanteGoogle(testi),
-                  // Nota 373 V43: Apple solo su iPhone
-                  if (AccessoApple.previsto) ...[const SizedBox(height: 12), _pulsanteApple(testi)],
-                  // Nota 434 V7: preventivo e tracciamento anche senza account
-                  const SizedBox(height: 20),
-                  Row(children: [
-                    Expanded(child: _senzaAccesso(Icons.calculate_outlined, testi.t('calcola_preventivo'),
-                        () => const SchermataPreventivo(pubblico: true))),
-                    const SizedBox(width: 10),
-                    Expanded(child: _senzaAccesso(Icons.local_shipping_outlined, testi.t('traccia_spedizione'),
-                        () => const SchermataTracciaPubblica())),
-                  ]),
-                  const SizedBox(height: 24),
-                  // Tema (nota 373 V4): la stessa scelta di «Il mio profilo» → «Aspetto»
-                  const SceltaTema(),
-                  const SizedBox(height: 20),
-                  // Lingua dell'app, anche prima di entrare (uguale al profilo)
-                  const SceltaLingua(scegli: LinguaApp.imposta),
-                ],
-              ),
-            ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: larga ? 980 : 520),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(testi.t('ingresso_titolo'),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: context.colori.testo, height: 1.25)),
+              const SizedBox(height: 6),
+              Text(testi.t('ingresso_sotto'), style: TextStyle(color: Stile.grigio, fontSize: 14, height: 1.4)),
+              const SizedBox(height: 16),
+              // Su iPad le due parti una accanto all'altra
+              if (larga)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: sinistra),
+                  const SizedBox(width: 16),
+                  Expanded(child: _riquadroAccesso(testi)),
+                ])
+              else ...[
+                sinistra,
+                const SizedBox(height: 12),
+                _riquadroAccesso(testi),
+              ],
+            ]),
           ),
         ),
       ),

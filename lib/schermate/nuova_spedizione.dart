@@ -1145,46 +1145,83 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     ]);
   }
 
+  /// Nota 434 V20: «Consegna in N giorni lavorativi», solo se il servizio li ha
+  String? _giorni(Map<String, dynamic> s) {
+    final n = (s['giorni'] as num?)?.toInt() ?? 0;
+    if (n <= 0) return null;
+    return n == 1 ? _t.t('consegna_giorno') : _t.t('consegna_giorni').replaceAll('{n}', '$n');
+  }
+
   Widget _passoServizio() {
     final t = _t;
     final servizi = _servizi ?? [];
     final id = _servizio?['id'] as int?;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(t.t('tocca_tariffa'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+      ),
       for (final s in servizi)
         Container(
           margin: const EdgeInsets.only(bottom: 8),
           clipBehavior: Clip.antiAlias,
+          // Nota 434 V20 (proposta V18-V19): il servizio toccato ha il bordo verde e dentro «Spedisci»
           decoration: BoxDecoration(
-            color: s['id'] == id ? Stile.verde.withValues(alpha: 0.12) : context.colori.card,
+            color: context.colori.card,
             borderRadius: Stile.angoli,
+            border: Border.all(color: s['id'] == id ? Stile.verdeTesto : context.colori.bordo, width: s['id'] == id ? 2 : 1),
           ),
           // Nota 389: la striscia sfumata col colore del servizio, la stessa del preventivo
-          child: IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              StrisciaServizio(colore: StrisciaServizio.daTesto(s['colore'])),
-              Expanded(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.only(left: 4, right: 16),
-                  title: Text('${s['nome'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  // Nota 390: «IVA incl.» sotto l'importo, non sotto il nome
-                  trailing: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(_euro(s['totale'] as num?),
-                          style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
-                      if (s['iva_inclusa'] == true) Text(t.t('iva_inclusa'), style: const TextStyle(fontSize: 11)),
-                    ],
+          child: InkWell(
+            onTap: () => setState(() {
+              _servizio = s;
+              _puntoMittente = null;
+              _puntoDestinazione = null;
+              _errore = null;
+            }),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                StrisciaServizio(colore: StrisciaServizio.daTesto(s['colore'])),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 12, 14, 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${s['nome'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (_giorni(s) != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(_giorni(s)!, style: TextStyle(color: Stile.grigio, fontSize: 12.5)),
+                              ),
+                          ]),
+                        ),
+                        // Nota 390: «IVA incl.» sotto l'importo, non sotto il nome
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text(_euro(s['totale'] as num?),
+                              style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w700, fontSize: 16)),
+                          if (s['iva_inclusa'] == true)
+                            Text(t.t('iva_inclusa'), style: TextStyle(color: Stile.grigio, fontSize: 11)),
+                        ]),
+                      ]),
+                      if (s['id'] == id) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: Stile.blu, foregroundColor: Colors.white, minimumSize: const Size(140, 42)),
+                            onPressed: _attesa ? null : _avanti,
+                            child: Text(t.t('spedisci'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ],
+                    ]),
                   ),
-                  onTap: () => setState(() {
-                    _servizio = s;
-                    _puntoMittente = null;
-                    _puntoDestinazione = null;
-                    _errore = null;
-                  }),
                 ),
-              ),
-            ]),
+              ]),
+            ),
           ),
         ),
       if (id != null && _serviziPoint.contains(id)) ...[
@@ -1411,6 +1448,15 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                   ' × ${_numeroLingua(_numero(_colli[i].altezza), decimali: 0)} cm' : ''}',
       ].join('\n');
 
+  /// Nota 434 V20: valore dichiarato per l'assicurazione (solo merce)
+  double get _valoreAssicurato => _documenti ? 0 : (double.tryParse(_assicurazionePerServer) ?? 0);
+
+  double get _costoAssicurazione => ((_prezzo?['costo_assicurazione'] as num?) ?? 0).toDouble();
+
+  /// Imponibile senza l'assicurazione: tariffa, carburante e supplementi
+  double get _costoSpedizione =>
+      ((_prezzo?['sub_totale'] as num?) ?? 0).toDouble() - _costoAssicurazione;
+
   Widget _passoRiepilogo() {
     final t = _t;
     final p = _pagamento ?? {};
@@ -1424,6 +1470,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       // Nota 434 V6: misure di ogni collo e contenuto
       _riga(t.t('misure'), _misureColli()),
       if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
+      // Nota 434 V20: valore assicurato subito sotto il contenuto
+      if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
       _riga(t.t('servizio'), '${_servizio?['nome'] ?? ''}'),
       if (_puntoMittente != null) _riga(t.t('punto_partenza'), '${_puntoMittente!['name'] ?? ''}'),
       if (_puntoDestinazione != null) _riga(t.t('punto_arrivo'), '${_puntoDestinazione!['name'] ?? ''}'),
@@ -1436,6 +1484,13 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             '${_orari['ritiro_ora_mattino_dalle']}-${_orari['ritiro_ora_mattino_alle']} · '
             '${_orari['ritiro_ora_pomeriggio_dalle']}-${_orari['ritiro_ora_pomeriggio_alle']}\n'
             '${t.t('pronti_dalle')} ${_orari['ritiro_ora_pronti_dalle']}'),
+      // Nota 434 V20: costo della spedizione e dell'assicurazione (imponibili), poi IVA e totale
+      if (_prezzo != null) ...[
+        const Divider(height: 24),
+        _riga(t.t('costo_spedizione'), _euro(_costoSpedizione)),
+        if (_costoAssicurazione > 0) _riga(t.t('assicurazione'), _euro(_costoAssicurazione)),
+        if (((_prezzo?['importo_iva'] as num?) ?? 0) > 0) _riga(t.t('iva'), _euro(_prezzo?['importo_iva'] as num?)),
+      ],
       const Divider(height: 24),
       _riga(t.t('totale'), _euro(totale), forte: true),
       if (_servePagamento) ...[
@@ -1478,7 +1533,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       t.t('mittente'),
       t.t('destinatario'),
       t.t('colli_titolo'),
-      t.t('servizio'),
+      t.t('servizi_disponibili'), // nota 434 V20
       t.t('ritiro'),
       t.t('riepilogo'),
     ][passo];
@@ -1570,6 +1625,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                           ),
                           const SizedBox(width: 12),
                         ],
+                        if (_passo != 3)
                         Expanded(
                           child: ElevatedButton(
                             onPressed: _attesa ? null : (ultimo ? _invia : _avanti),

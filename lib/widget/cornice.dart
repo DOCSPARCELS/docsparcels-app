@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../stile.dart';
+
+/// Nota 434 V20: cornice di tutte le schermate, con e senza account.
+/// In cima la barra blu con telefono ed email (scritte centrate in altezza, si toccano),
+/// in fondo la riga «Doc's & Parcels ®», sotto il menu quando c'e'. Si mette una volta sola
+/// attorno all'app (main.dart): le schermate non la ripetono.
+/// Con la tastiera aperta la riga in fondo si nasconde, cosi' i campi restano visibili.
+class CorniceApp extends StatelessWidget {
+  const CorniceApp({super.key, required this.child});
+
+  final Widget child;
+
+  static const email = 'info@docsparcels.com';
+  static const telefono = '+39 06 7720 3074';
+  static const _scritta = TextStyle(
+      fontFamily: 'Montserrat', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500, height: 1.2);
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final tastiera = mq.viewInsets.bottom > 0;
+    final sotto = tastiera ? 0.0 : mq.padding.bottom;
+    // le schermate dentro la cornice non hanno piu' i margini di sistema in alto (e in basso, se c'e' la riga)
+    final dentro = mq.copyWith(
+      padding: mq.padding.copyWith(top: 0, bottom: tastiera ? mq.padding.bottom : 0),
+      viewPadding: mq.viewPadding.copyWith(top: 0, bottom: tastiera ? mq.viewPadding.bottom : 0),
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Stile.blu,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Stile.blu,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      // Material: sopra il navigatore non ce n'e' uno, e servono InkWell e lo stile del testo
+      child: Material(
+        color: Stile.blu,
+        child: Column(children: [
+          Padding(
+            padding: EdgeInsets.only(top: mq.padding.top, left: mq.padding.left, right: mq.padding.right),
+            child: SizedBox(
+              height: 34,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                // sui telefoni piccoli le due scritte si rimpiccioliscono invece di uscire dalla barra
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: _Contatto(
+                          icona: Icons.phone,
+                          testo: telefono,
+                          indirizzo: Uri(scheme: 'tel', path: telefono.replaceAll(' ', ''))),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: _Contatto(testo: email, indirizzo: Uri(scheme: 'mailto', path: email)),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          Expanded(
+            child: MediaQuery(data: dentro, child: ClipRect(child: child)),
+          ),
+          if (!tastiera)
+            Padding(
+              padding: EdgeInsets.only(bottom: sotto),
+              child: const SizedBox(
+                height: 30,
+                width: double.infinity,
+                // ® un po' staccato da «Parcels» (nota 373 V9)
+                child: Center(child: Text("Doc's & Parcels ®", style: _scritta)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Contatto extends StatelessWidget {
+  const _Contatto({required this.testo, required this.indirizzo, this.icona});
+
+  final String testo;
+  final Uri indirizzo;
+  final IconData? icona;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: () async {
+          try {
+            await launchUrl(indirizzo);
+          } catch (_) {}
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icona != null) ...[Icon(icona, size: 13, color: Colors.white), const SizedBox(width: 5)],
+            Text(testo, style: CorniceApp._scritta),
+          ]),
+        ),
+      );
+}

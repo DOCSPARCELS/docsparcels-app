@@ -383,6 +383,24 @@ class Testi {
       'errore_chiave_non_valida': 'Accesso scaduto: entra di nuovo',
       'errore_servizio_non_disponibile': 'Servizio non disponibile, riprova',
       'errore_rete': 'Nessuna connessione: controlla internet e riprova',
+      'nav_nuova': 'Nuova', // nota 434 V20
+      'profilo': 'Profilo', // nota 434 V20
+      'fatture_da_pagare_titolo': 'Fatture da pagare', // nota 434 V20
+      'ingresso_titolo': 'Spedizioni in Italia e nel mondo', // nota 434 V20
+      'ingresso_sotto': 'Preventivo in pochi secondi e tracciamento delle tue spedizioni.', // nota 434 V20
+      'awb_o_mos': 'AWB o MOS', // nota 434 V20
+      'preventivo_sotto': 'Il prezzo in pochi secondi', // nota 434 V20
+      'registrati_sotto': 'Prezzi riservati, rubrica, fatture e storico', // nota 434 V20
+      'accedi_o_crea': 'Accedi o crea il tuo account', // nota 434 V20
+      'accedi_email': 'Accedi con email e password', // nota 434 V20
+      'menu_preventivo': 'Preventivo', // nota 434 V20
+      'servizi_disponibili': 'Servizi disponibili', // nota 434 V20
+      'consegna_giorni': 'Consegna in {n} giorni lavorativi', // nota 434 V20
+      'consegna_giorno': 'Consegna in 1 giorno lavorativo', // nota 434 V20
+      'valore_assicurato': 'Valore assicurato', // nota 434 V20
+      'iva': 'IVA', // nota 434 V20
+      'tocca_tariffa': 'Tocca un servizio per sceglierlo', // nota 434 V20
+      'nuovo_preventivo': 'Nuovo preventivo', // nota 434 V20
       'errore_generico': 'Qualcosa non è andato, riprova',
     },
     'en': {
@@ -742,6 +760,24 @@ class Testi {
       'errore_chiave_non_valida': 'Session expired: sign in again',
       'errore_servizio_non_disponibile': 'Service unavailable, try again',
       'errore_rete': 'No connection: check the internet and try again',
+      'nav_nuova': 'New', // nota 434 V20
+      'profilo': 'Profile', // nota 434 V20
+      'fatture_da_pagare_titolo': 'Invoices to pay', // nota 434 V20
+      'ingresso_titolo': 'Shipping in Italy and worldwide', // nota 434 V20
+      'ingresso_sotto': 'A quote in seconds and tracking for your shipments.', // nota 434 V20
+      'awb_o_mos': 'AWB or MOS', // nota 434 V20
+      'preventivo_sotto': 'The price in seconds', // nota 434 V20
+      'registrati_sotto': 'Reserved prices, address book, invoices and history', // nota 434 V20
+      'accedi_o_crea': 'Sign in or create your account', // nota 434 V20
+      'accedi_email': 'Sign in with email and password', // nota 434 V20
+      'menu_preventivo': 'Quote', // nota 434 V20
+      'servizi_disponibili': 'Available services', // nota 434 V20
+      'consegna_giorni': 'Delivery in {n} working days', // nota 434 V20
+      'consegna_giorno': 'Delivery in 1 working day', // nota 434 V20
+      'valore_assicurato': 'Insured value', // nota 434 V20
+      'iva': 'VAT', // nota 434 V20
+      'tocca_tariffa': 'Tap a service to choose it', // nota 434 V20
+      'nuovo_preventivo': 'New quote', // nota 434 V20
       'errore_generico': 'Something went wrong, try again',
     },
     'es': {
@@ -1101,6 +1137,24 @@ class Testi {
       'errore_chiave_non_valida': 'Acceso caducado: entra de nuevo',
       'errore_servizio_non_disponibile': 'Servicio no disponible, inténtalo de nuevo',
       'errore_rete': 'Sin conexión: comprueba internet e inténtalo de nuevo',
+      'nav_nuova': 'Nuevo', // nota 434 V20
+      'profilo': 'Perfil', // nota 434 V20
+      'fatture_da_pagare_titolo': 'Facturas por pagar', // nota 434 V20
+      'ingresso_titolo': 'Envíos en Italia y en todo el mundo', // nota 434 V20
+      'ingresso_sotto': 'Presupuesto en pocos segundos y seguimiento de tus envíos.', // nota 434 V20
+      'awb_o_mos': 'AWB o MOS', // nota 434 V20
+      'preventivo_sotto': 'El precio en pocos segundos', // nota 434 V20
+      'registrati_sotto': 'Precios reservados, agenda, facturas e historial', // nota 434 V20
+      'accedi_o_crea': 'Inicia sesión o crea tu cuenta', // nota 434 V20
+      'accedi_email': 'Inicia sesión con email y contraseña', // nota 434 V20
+      'menu_preventivo': 'Presupuesto', // nota 434 V20
+      'servizi_disponibili': 'Servicios disponibles', // nota 434 V20
+      'consegna_giorni': 'Entrega en {n} días laborables', // nota 434 V20
+      'consegna_giorno': 'Entrega en 1 día laborable', // nota 434 V20
+      'valore_assicurato': 'Valor asegurado', // nota 434 V20
+      'iva': 'IVA', // nota 434 V20
+      'tocca_tariffa': 'Toca un servicio para elegirlo', // nota 434 V20
+      'nuovo_preventivo': 'Nuevo presupuesto', // nota 434 V20
       'errore_generico': 'Algo ha fallado, inténtalo de nuevo',
     },
     'fr': {
@@ -1460,6 +1514,24 @@ class Testi {
       'errore_chiave_non_valida': 'Accès expiré : reconnectez-vous',
       'errore_servizio_non_disponibile': 'Service indisponible, réessayez',
       'errore_rete': 'Pas de connexion : vérifiez internet et réessayez',
+      'nav_nuova': 'Nouveau', // nota 434 V20
+      'profilo': 'Profil', // nota 434 V20
+      'fatture_da_pagare_titolo': 'Factures à payer', // nota 434 V20
+      'ingresso_titolo': 'Expéditions en Italie et dans le monde', // nota 434 V20
+      'ingresso_sotto': 'Un devis en quelques secondes et le suivi de vos envois.', // nota 434 V20
+      'awb_o_mos': 'AWB ou MOS', // nota 434 V20
+      'preventivo_sotto': 'Le prix en quelques secondes', // nota 434 V20
+      'registrati_sotto': "Prix réservés, carnet d'adresses, factures et historique", // nota 434 V20
+      'accedi_o_crea': 'Connectez-vous ou créez votre compte', // nota 434 V20
+      'accedi_email': 'Connexion avec e-mail et mot de passe', // nota 434 V20
+      'menu_preventivo': 'Devis', // nota 434 V20
+      'servizi_disponibili': 'Services disponibles', // nota 434 V20
+      'consegna_giorni': 'Livraison en {n} jours ouvrés', // nota 434 V20
+      'consegna_giorno': 'Livraison en 1 jour ouvré', // nota 434 V20
+      'valore_assicurato': 'Valeur assurée', // nota 434 V20
+      'iva': 'TVA', // nota 434 V20
+      'tocca_tariffa': 'Touchez un service pour le choisir', // nota 434 V20
+      'nuovo_preventivo': 'Nouveau devis', // nota 434 V20
       'errore_generico': "Une erreur s'est produite, réessayez",
     },
     'de': {
@@ -1819,6 +1891,24 @@ class Testi {
       'errore_chiave_non_valida': 'Zugang abgelaufen: bitte erneut anmelden',
       'errore_servizio_non_disponibile': 'Dienst nicht verfügbar, bitte erneut versuchen',
       'errore_rete': 'Keine Verbindung: prüfen Sie das Internet und versuchen Sie es erneut',
+      'nav_nuova': 'Neu', // nota 434 V20
+      'profilo': 'Profil', // nota 434 V20
+      'fatture_da_pagare_titolo': 'Offene Rechnungen', // nota 434 V20
+      'ingresso_titolo': 'Versand in Italien und weltweit', // nota 434 V20
+      'ingresso_sotto': 'Ein Angebot in Sekunden und die Verfolgung Ihrer Sendungen.', // nota 434 V20
+      'awb_o_mos': 'AWB oder MOS', // nota 434 V20
+      'preventivo_sotto': 'Der Preis in Sekunden', // nota 434 V20
+      'registrati_sotto': 'Reservierte Preise, Adressbuch, Rechnungen und Verlauf', // nota 434 V20
+      'accedi_o_crea': 'Anmelden oder Konto erstellen', // nota 434 V20
+      'accedi_email': 'Mit E-Mail und Passwort anmelden', // nota 434 V20
+      'menu_preventivo': 'Angebot', // nota 434 V20
+      'servizi_disponibili': 'Verfügbare Dienste', // nota 434 V20
+      'consegna_giorni': 'Zustellung in {n} Werktagen', // nota 434 V20
+      'consegna_giorno': 'Zustellung in 1 Werktag', // nota 434 V20
+      'valore_assicurato': 'Versicherter Wert', // nota 434 V20
+      'iva': 'MwSt.', // nota 434 V20
+      'tocca_tariffa': 'Tippen Sie auf einen Dienst, um ihn zu wählen', // nota 434 V20
+      'nuovo_preventivo': 'Neues Angebot', // nota 434 V20
       'errore_generico': 'Etwas ist schiefgelaufen, bitte erneut versuchen',
     },
   };

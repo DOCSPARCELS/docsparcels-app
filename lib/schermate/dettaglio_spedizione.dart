@@ -503,14 +503,16 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           // stesse regole dello scorrimento nella lista
           if (elimina) ...[
             const SizedBox(height: 8),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Stile.rosso,
-                side: const BorderSide(color: Stile.rosso),
-                minimumSize: const Size.fromHeight(44),
+            // Nota 434 V20: rosso pieno col cestino bianco, come «Elimina spedizione» del gestionale.
+            // Compare solo se il server lo permette: bozze e spedizioni non ancora partite
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Stile.rossoElimina,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(46),
               ),
-              icon: const Icon(Icons.delete_outline, size: 20),
-              label: Text(t.t('elimina')),
+              icon: const Icon(Icons.delete, size: 20, color: Colors.white),
+              label: Text(t.t('elimina'), style: const TextStyle(fontWeight: FontWeight.w700)),
               onPressed: _scaricando == null ? _eliminaDaScheda : null,
             ),
             const SizedBox(height: 4),
