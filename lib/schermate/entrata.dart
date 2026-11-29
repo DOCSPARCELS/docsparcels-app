@@ -2,10 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../config.dart';
 import '../servizi/api.dart';
 import '../servizi/apple.dart';
 import '../servizi/biometria.dart';
@@ -46,6 +43,7 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
 
   /// Nota 434 V20: i campi email e password si aprono con «Accedi con email e password»
   bool _conEmail = false;
+  final _focusPassword = FocusNode();
   final _traccia = TextEditingController();
 
   /// Nota 434 V29: una delle immagini dello slider della home del sito, a caso a ogni apertura.
@@ -80,6 +78,7 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   @override
   void dispose() {
     richiestaCreaAccount.removeListener(_proponiAccount);
+    _focusPassword.dispose();
     _login.dispose();
     _password.dispose();
     _traccia.dispose();
@@ -175,22 +174,38 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
     }
   }
 
-  /// Pulsante Apple (nota 373 V43): quello ufficiale, nero nel tema chiaro e bianco nel tema scuro
+  /// Pulsante Apple (nota 373 V43): nero nel tema chiaro e bianco nel tema scuro, col logo.
+  /// Nota 434 V30: fatto come quello di Google, cosi' i due stanno affiancati anche su un
+  /// telefono piccolo (la scritta si rimpicciolisce invece di tagliarsi).
   Widget _pulsanteApple(Testi testi) {
     final occupato = _attesa || _esterno != null;
-    if (_esterno == 'apple') {
-      return const SizedBox(
-          height: 48, child: Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))));
-    }
-    return IgnorePointer(
-      ignoring: occupato,
-      child: SignInWithAppleButton(
-        text: testi.t('accedi_apple'),
-        height: 48,
-        borderRadius: Stile.angoli,
-        style: context.temaScuro ? SignInWithAppleButtonStyle.white : SignInWithAppleButtonStyle.black,
-        onPressed: () => _entraConEsterno('apple'),
+    final scuro = context.temaScuro;
+    final fondo = scuro ? Colors.white : Colors.black;
+    final testo = scuro ? Colors.black : Colors.white;
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: fondo,
+        foregroundColor: testo,
+        disabledBackgroundColor: fondo,
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        side: BorderSide.none,
+        minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
       ),
+      onPressed: occupato ? null : () => _entraConEsterno('apple'),
+      child: _esterno == 'apple'
+          ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: testo))
+          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.apple, color: testo, size: 22),
+              const SizedBox(width: 8),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(testi.t('accedi_apple'),
+                      maxLines: 1, style: TextStyle(color: testo, fontWeight: FontWeight.w500)),
+                ),
+              ),
+            ]),
     );
   }
 
@@ -205,16 +220,19 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         side: BorderSide(color: scuro ? context.colori.bordo : const Color(0xFF747775)),
         shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
         minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
       ),
       onPressed: _attesa || _esterno != null ? null : () => _entraConEsterno('google'),
       child: _esterno == 'google'
           ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
           : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Image.asset('assets/immagini/google_g.png', width: 20, height: 20),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Flexible(
-                child: Text(testi.t('accedi_google'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(testi.t('accedi_google'), maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w500)),
+                ),
               ),
             ]),
     );
@@ -343,65 +361,82 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         ]),
       );
 
-  // Nota 434 V29: senza riquadro e senza titolo, solo i pulsanti
-  Widget _riquadroAccesso(Testi testi) => Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _pulsanteGoogle(testi),
-          // Nota 373 V43: Apple solo su iPhone
-          if (AccessoApple.previsto) ...[const SizedBox(height: 10), _pulsanteApple(testi)],
-          const SizedBox(height: 10),
-          if (!_conEmail)
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => setState(() => _conEmail = true),
-              child: Text(testi.t('accedi_email'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            )
-          else ...[
-            const SizedBox(height: 4),
-            TextField(
-              controller: _login,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.username, AutofillHints.email],
-              decoration: InputDecoration(labelText: testi.t('email')),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _password,
-              obscureText: _nascosta,
-              autofillHints: const [AutofillHints.password],
-              onSubmitted: (_) => _attesa ? null : _entra(),
-              decoration: InputDecoration(
-                labelText: testi.t('password'),
-                suffixIcon: IconButton(
-                  icon: Icon(_nascosta ? Icons.visibility : Icons.visibility_off),
-                  onPressed: () => setState(() => _nascosta = !_nascosta),
-                ),
+  /// Nota 434 V30: email o nome utente, poi «Accedi» fa comparire la password (e allora entra);
+  /// sotto, Google e Apple uno accanto all'altro. Niente riquadro e niente titolo (V29).
+  Widget _riquadroAccesso(Testi testi) {
+    final occupato = _attesa || _esterno != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(
+          controller: _login,
+          keyboardType: TextInputType.emailAddress,
+          autocorrect: false,
+          textInputAction: _conEmail ? TextInputAction.next : TextInputAction.go,
+          autofillHints: const [AutofillHints.username, AutofillHints.email],
+          onSubmitted: (_) => _accedi(),
+          decoration: InputDecoration(labelText: testi.t('email')),
+        ),
+        if (_conEmail) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _password,
+            focusNode: _focusPassword,
+            obscureText: _nascosta,
+            autofillHints: const [AutofillHints.password],
+            onSubmitted: (_) => occupato ? null : _entra(),
+            decoration: InputDecoration(
+              labelText: testi.t('password'),
+              suffixIcon: IconButton(
+                icon: Icon(_nascosta ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => setState(() => _nascosta = !_nascosta),
               ),
             ),
-            const SizedBox(height: 14),
-            ElevatedButton(
-              onPressed: _attesa || _esterno != null ? null : _entra,
-              child: _attesa
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(testi.t('entra')),
-            ),
-            // Nota 373 V37: stessa procedura della pagina del sito
-            TextButton(
+          ),
+          // Nota 373 V37: stessa procedura della pagina del sito
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
               style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
               onPressed: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => SchermataRecuperoPassword(email: _login.text))),
               child: Text(testi.t('password_dimenticata')),
             ),
-          ],
-          if (_errore != null) ...[
-            const SizedBox(height: 12),
-            Text(_errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
-          ],
+          ),
+        ] else
+          const SizedBox(height: 12),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: occupato ? null : _accedi,
+          child: _attesa
+              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(testi.t('accedi'), style: const TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _pulsanteGoogle(testi)),
+          // Nota 373 V43: Apple solo su iPhone
+          if (AccessoApple.previsto) ...[const SizedBox(width: 10), Expanded(child: _pulsanteApple(testi))],
         ]),
-      );
+        if (_errore != null) ...[
+          const SizedBox(height: 12),
+          Text(_errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
+        ],
+      ]),
+    );
+  }
+
+  /// Primo tocco: compare la password; poi si entra
+  void _accedi() {
+    if (!_conEmail) {
+      setState(() => _conEmail = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusPassword.requestFocus();
+      });
+      return;
+    }
+    _entra();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -523,19 +558,8 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
       );
 }
 
-/// Nota 434 V6 e V7: «Richiedi l'accesso» del sito, nella lingua dell'app, dentro l'app.
+/// Nota 434 V30: dall'app la registrazione si fa tutta nell'app (prima apriva la pagina
+/// «Richiedi l'accesso» del sito, che resta per chi usa il sito). Sul server e' la stessa.
 /// La usano la schermata di accesso e il preventivo senza account.
-Future<void> apriRegistrazione(BuildContext context) async {
-  final testi = Testi.di(context);
-  final indirizzo = Uri.parse('${Config.indirizzo}/register').replace(queryParameters: {'lang': testi.lingua});
-  try {
-    if (await launchUrl(indirizzo, mode: LaunchMode.inAppBrowserView)) return;
-  } catch (_) {}
-  try {
-    if (await launchUrl(indirizzo)) return;
-  } catch (_) {}
-  if (context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(testi.t('non_apribile'), textAlign: TextAlign.center)));
-  }
-}
+Future<void> apriRegistrazione(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataCompletaRegistrazione()));

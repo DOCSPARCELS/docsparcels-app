@@ -8,14 +8,17 @@ import '../widget/barra.dart';
 import '../widget/scelta_nazione.dart';
 import '../widget/spunta_consenso.dart';
 import '../widget/gruppo_campi.dart';
+import '../widget/indirizzo_google.dart';
 
 /// Nota 434 V28: primo accesso con Google o Apple di chi non e' ancora cliente. L'account e'
 /// gia' stato creato dal server in attesa dell'approvazione di Luca (come la registrazione del
 /// sito); qui si chiedono solo i dati mancanti. Ritorna true se inviati.
+/// Nota 434 V30: senza [gettone] e' la registrazione fatta tutta nell'app (con l'email): sul
+/// server la stessa registrazione della pagina «Richiedi l'accesso» del sito.
 class SchermataCompletaRegistrazione extends StatefulWidget {
-  const SchermataCompletaRegistrazione({super.key, required this.gettone, this.nome = '', this.cognome = ''});
+  const SchermataCompletaRegistrazione({super.key, this.gettone, this.nome = '', this.cognome = ''});
 
-  final String gettone;
+  final String? gettone;
   final String nome;
   final String cognome;
 
@@ -26,6 +29,7 @@ class SchermataCompletaRegistrazione extends StatefulWidget {
 class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegistrazione> {
   late final _nome = TextEditingController(text: widget.nome);
   late final _cognome = TextEditingController(text: widget.cognome);
+  final _email = TextEditingController();
   final _telefono = TextEditingController();
   final _indirizzo = TextEditingController();
   final _cap = TextEditingController();
@@ -47,8 +51,10 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
 
   Testi get _t => Testi.di(context);
 
+  bool get _registrazione => widget.gettone == null;
+
   List<TextEditingController> get _campi => [
-        _nome, _cognome, _telefono, _indirizzo, _cap, _citta, _provincia, _societa, _codiceFiscale, _partitaIva, _sdi, _pec
+        _nome, _cognome, _email, _telefono, _indirizzo, _cap, _citta, _provincia, _societa, _codiceFiscale, _partitaIva, _sdi, _pec
       ];
 
   @override
@@ -81,6 +87,7 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
 
     vuoto('nome', _nome);
     vuoto('cognome', _cognome);
+    if (_registrazione && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim())) m.add('email');
     vuoto('telefono', _telefono);
     vuoto('indirizzo', _indirizzo);
     vuoto('cap', _cap);
@@ -112,8 +119,8 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
     setState(() => _attesa = true);
     String v(TextEditingController c) => c.text.trim();
     try {
-      final messaggio = await Api.completaRegistrazione({
-        'gettone': widget.gettone,
+      final Map<String, dynamic> dati = {
+        if (_registrazione) 'email': v(_email).toLowerCase() else 'gettone': widget.gettone,
         'nome': v(_nome),
         'cognome': v(_cognome),
         'telefono': v(_telefono),
@@ -131,7 +138,8 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
         'privacy': _privacy,
         'condizioni': _condizioni,
         'lingua': _t.lingua,
-      });
+      };
+      final messaggio = _registrazione ? await Api.registrati(dati) : await Api.completaRegistrazione(dati);
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -189,14 +197,15 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
   Widget build(BuildContext context) {
     final t = _t;
     return Scaffold(
-      appBar: barraApp(context, titolo: t.t('completa_dati_titolo')),
+      appBar: barraApp(context, titolo: t.t(_registrazione ? 'registrati' : 'completa_dati_titolo')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(t.t('completa_dati_testo'), textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio)),
+              Text(t.t(_registrazione ? 'registrazione_testo' : 'completa_dati_testo'),
+                  textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio)),
               const SizedBox(height: 14),
               GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -205,6 +214,7 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
                     const SizedBox(width: 8),
                     Expanded(child: _campo(_cognome, t.t('cognome'), 'cognome')),
                   ]),
+                  if (_registrazione) _campo(_email, t.t('email_campo'), 'email', tastiera: TextInputType.emailAddress),
                   // nota 434 V29: Nazione, Indirizzo, Citta', CAP e Provincia sulla stessa riga
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -219,7 +229,33 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
                       ),
                     ),
                   ),
-                  _campo(_indirizzo, t.t('indirizzo'), 'indirizzo'),
+                  // nota 434 V30: suggerimenti di Google anche senza account
+                  IndirizzoGoogle(
+                    controller: _indirizzo,
+                    codiceNazione: '${_nazione?['codice'] ?? ''}',
+                    pubblico: true,
+                    campo: (controller, focus) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: TextField(
+                        controller: controller,
+                        focusNode: focus,
+                        textCapitalization: TextCapitalization.words,
+                        onChanged: (_) {
+                          if (_mancanti.contains('indirizzo')) setState(() => _mancanti.remove('indirizzo'));
+                        },
+                        decoration: _decorazione(t.t('indirizzo'), 'indirizzo'),
+                      ),
+                    ),
+                    scelto: (d) => setState(() {
+                      String x(String k) => '${d[k] ?? ''}'.trim();
+                      if (x('indirizzo').isNotEmpty) _indirizzo.text = x('indirizzo');
+                      if (x('citta').isNotEmpty) _citta.text = x('citta');
+                      if (x('cap').isNotEmpty) _cap.text = x('cap');
+                      final prov = x('provincia');
+                      _provincia.text = prov.length > 3 ? '' : prov.toUpperCase();
+                      _mancanti.removeAll({'indirizzo', 'citta', 'cap', 'provincia'});
+                    }),
+                  ),
                   _campo(_citta, t.t('citta'), 'citta'),
                   Row(children: [
                     Expanded(child: _campo(_cap, t.t('cap'), 'cap')),

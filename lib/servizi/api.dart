@@ -224,6 +224,14 @@ class Api {
               ),
           tempo: const Duration(seconds: 60)));
 
+  /// Nota 434 V30: registrazione fatta nell'app (la stessa del sito sul server). Ritorna il testo per il cliente.
+  static Future<String> registrati(Map<String, dynamic> dati) async =>
+      '${(_risposta(await _manda(() async => http.post(
+                _url('/app/api/registrazione'),
+                headers: await _intestazioni(conChiave: false),
+                body: jsonEncode(dati),
+              ))))['messaggio'] ?? ''}';
+
   /// Nota 434 V28: primo accesso con Google o Apple, dati mancanti. Ritorna il testo per il cliente.
   static Future<String> completaRegistrazione(Map<String, dynamic> dati) async =>
       '${(_risposta(await _manda(() async => http.post(
@@ -320,8 +328,16 @@ class Api {
       _postCorpo('/cliente/api/punti_vicini', dati, tempo: const Duration(seconds: 40));
 
   /// Nota 434 V22: GET /cliente/api/indirizzi/suggerimenti, suggerimenti di Google nella nazione scelta
+  /// [pubblico]: senza account (registrazione nell'app, nota 434 V30), stessa funzione del server
   static Future<List<Map<String, dynamic>>> suggerimentiIndirizzo(
-      String testo, String nazione, String lingua, String sessione) async {
+      String testo, String nazione, String lingua, String sessione, {bool pubblico = false}) async {
+    if (pubblico) {
+      final r = _corpo(await _manda(() async => http.get(
+          _url('/app/api/indirizzi/suggerimenti')
+              .replace(queryParameters: {'q': testo, 'nazione': nazione, 'lingua': lingua, 'sessione': sessione}),
+          headers: await _intestazioni(conChiave: false))));
+      return ((r['suggerimenti'] as List?) ?? []).cast<Map<String, dynamic>>();
+    }
     final corpo = await _getCorpo(Uri(path: '/cliente/api/indirizzi/suggerimenti', queryParameters: {
       'q': testo,
       'nazione': nazione,
@@ -332,7 +348,14 @@ class Api {
   }
 
   /// Nota 434 V22: GET /cliente/api/indirizzi/dettaglio, via e civico, CAP, citta', provincia e nazione
-  static Future<Map<String, dynamic>?> dettaglioIndirizzo(String id, String lingua, String sessione) async {
+  static Future<Map<String, dynamic>?> dettaglioIndirizzo(String id, String lingua, String sessione,
+      {bool pubblico = false}) async {
+    if (pubblico) {
+      final r = _corpo(await _manda(() async => http.get(
+          _url('/app/api/indirizzi/dettaglio').replace(queryParameters: {'id': id, 'lingua': lingua, 'sessione': sessione}),
+          headers: await _intestazioni(conChiave: false))));
+      return (r['data'] as Map?)?.cast<String, dynamic>();
+    }
     final corpo = await _getCorpo(Uri(path: '/cliente/api/indirizzi/dettaglio', queryParameters: {
       'id': id,
       'lingua': lingua,

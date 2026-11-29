@@ -17,7 +17,11 @@ class IndirizzoGoogle extends StatefulWidget {
     required this.codiceNazione,
     required this.campo,
     required this.scelto,
+    this.pubblico = false,
   });
+
+  /// Nota 434 V30: senza account (registrazione nell'app)
+  final bool pubblico;
 
   final TextEditingController controller;
 
@@ -56,7 +60,8 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
     final esito = Completer<Iterable<Map<String, dynamic>>>();
     _attesa = Timer(const Duration(milliseconds: 400), () async {
       try {
-        esito.complete(await Api.suggerimentiIndirizzo(testo, nazione, Testi.di(context).lingua, _sessione));
+        esito.complete(await Api.suggerimentiIndirizzo(testo, nazione, Testi.di(context).lingua, _sessione,
+            pubblico: widget.pubblico));
       } catch (_) {
         esito.complete(const []);
       }
@@ -66,7 +71,8 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
 
   Future<void> _scegli(Map<String, dynamic> s) async {
     try {
-      final dati = await Api.dettaglioIndirizzo('${s['id']}', Testi.di(context).lingua, _sessione);
+      final dati =
+          await Api.dettaglioIndirizzo('${s['id']}', Testi.di(context).lingua, _sessione, pubblico: widget.pubblico);
       _sessione = _nuovaSessione();
       if (dati == null || !mounted) return;
       _ultimoScelto = '${dati['indirizzo'] ?? ''}';

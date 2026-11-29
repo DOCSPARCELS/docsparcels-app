@@ -471,6 +471,7 @@ class Testi {
       'dogana_origine': "Paese d'origine", // nota 434 V29
       'dogana_aggiungi_articolo': "Aggiungi articolo", // nota 434 V29
       'dogana_totale': "Valore totale", // nota 434 V29
+      'registrazione_testo': "Compila i tuoi dati: esaminiamo la richiesta e ti scriviamo appena l'account è attivo. Intanto puoi spedire con «Spedisci ora».", // nota 434 V30
       'errore_generico': 'Qualcosa non è andato, riprova',
     },
     'en': {
@@ -918,6 +919,7 @@ class Testi {
       'dogana_origine': "Country of origin", // nota 434 V29
       'dogana_aggiungi_articolo': "Add item", // nota 434 V29
       'dogana_totale': "Total value", // nota 434 V29
+      'registrazione_testo': "Fill in your details: we review the request and email you as soon as your account is active. Meanwhile you can ship with «Ship now».", // nota 434 V30
       'errore_generico': 'Something went wrong, try again',
     },
     'es': {
@@ -1365,6 +1367,7 @@ class Testi {
       'dogana_origine': "País de origen", // nota 434 V29
       'dogana_aggiungi_articolo': "Añadir artículo", // nota 434 V29
       'dogana_totale': "Valor total", // nota 434 V29
+      'registrazione_testo': "Completa tus datos: revisamos la solicitud y te escribimos en cuanto la cuenta esté activa. Mientras tanto puedes enviar con «Enviar ahora».", // nota 434 V30
       'errore_generico': 'Algo ha fallado, inténtalo de nuevo',
     },
     'fr': {
@@ -1812,6 +1815,7 @@ class Testi {
       'dogana_origine': "Pays d'origine", // nota 434 V29
       'dogana_aggiungi_articolo': "Ajouter un article", // nota 434 V29
       'dogana_totale': "Valeur totale", // nota 434 V29
+      'registrazione_testo': "Remplissez vos données : nous examinons la demande et vous écrivons dès que le compte est actif. En attendant vous pouvez expédier avec «Expédier maintenant».", // nota 434 V30
       'errore_generico': "Une erreur s'est produite, réessayez",
     },
     'de': {
@@ -2259,6 +2263,7 @@ class Testi {
       'dogana_origine': "Ursprungsland", // nota 434 V29
       'dogana_aggiungi_articolo': "Artikel hinzufügen", // nota 434 V29
       'dogana_totale': "Gesamtwert", // nota 434 V29
+      'registrazione_testo': "Füllen Sie Ihre Daten aus: Wir prüfen die Anfrage und schreiben Ihnen, sobald das Konto aktiv ist. Bis dahin können Sie mit «Jetzt versenden» versenden.", // nota 434 V30
       'errore_generico': 'Etwas ist schiefgelaufen, bitte erneut versuchen',
     },
   };
