@@ -75,6 +75,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   List<Map<String, dynamic>> _nazioni = [];
   List<Map<String, dynamic>>? _tariffe;
 
+  /// Nota 434 V31: la scelta Documenti/Merce, dove porta l'avviso dell'imballaggio
+  final _chiaveTipo = GlobalKey();
+
   /// Nota 434 V29: motivi di esportazione (dogana della Spedisci senza account)
   List<Map<String, dynamic>> _motivi = [];
 
@@ -580,7 +583,12 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               children: [
                 // Nota 434 V21: imballaggio solo sul primo collo
                 if (i == 0 && _imballaggi.isNotEmpty) ...[
-                  DropdownButtonFormField<int>(
+                  // Nota 434 V31: prima Documenti o Merce, poi l'imballaggio
+                  CampoBloccato(
+                    bloccato: _tipologia == null,
+                    avviso: testi.t('prima_documenti_o_merce'),
+                    vai: _chiaveTipo,
+                    child: DropdownButtonFormField<int>(
                     key: ValueKey('imballaggio_$_imballaggio$_tipologia'),
                     initialValue: _imballaggi.any((im) => im['id'] == _imballaggio) ? _imballaggio : null,
                     isDense: true,
@@ -607,6 +615,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                       });
                       _cambiato();
                     },
+                  ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -743,6 +752,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             Text(testi.t('prezzo_azienda_privato'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
             const SizedBox(height: 8),
             SegmentedButton<int>(
+              key: _chiaveTipo,
               style: SegmentedButton.styleFrom(
                 selectedBackgroundColor: Stile.verdePulsanti,
                 selectedForegroundColor: Colors.white,

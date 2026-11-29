@@ -22,6 +22,10 @@ class Stile {
   /// Testi secondari. Nota 373 V14: nel tema chiaro un grigio scuro ben leggibile sul bianco,
   /// nel tema scuro com'era. [temaScuro] lo aggiorna l'app a ogni cambio di tema (main.dart).
   static bool temaScuro = false;
+
+  /// Nota 434 V31: azzurro del campo Assicurazione (form spedizione admin: #03A9F4); nel tema
+  /// scuro una versione piu' chiara, leggibile sul grigio #3D3D3D
+  static Color get azzurroAssicurazione => temaScuro ? const Color(0xFF4FC3F7) : const Color(0xFF03A9F4);
   static const Color grigioChiaro = Color(0xFF5C5C5C);
   /// Nota 434 V20: nel tema scuro (un solo grigio #3d3d3d) le scritte grigie sono piu' chiare
   static const Color grigioScuro = Color(0xFFE0E0E0);

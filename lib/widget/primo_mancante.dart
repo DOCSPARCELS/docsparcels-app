@@ -28,3 +28,34 @@ void mostraPrimoMancante(BuildContext context) {
     Scrollable.ensureVisible(campo, duration: const Duration(milliseconds: 400), curve: Curves.easeOut, alignment: 0.2);
   });
 }
+
+
+/// Nota 434 V31: campo bloccato finche' non si fa prima un'altra scelta (es. l'imballaggio prima di
+/// Documenti o Merce). Toccandolo compare [avviso] e la pagina va da sola alla scelta da fare ([vai]).
+class CampoBloccato extends StatelessWidget {
+  const CampoBloccato({super.key, required this.bloccato, required this.avviso, required this.vai, required this.child});
+
+  final bool bloccato;
+  final String avviso;
+  final GlobalKey vai;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!bloccato) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(avviso, textAlign: TextAlign.center)));
+        final destinazione = vai.currentContext;
+        if (destinazione != null) {
+          Scrollable.ensureVisible(destinazione,
+              duration: const Duration(milliseconds: 400), curve: Curves.easeOut, alignment: 0.2);
+        }
+      },
+      child: AbsorbPointer(child: Opacity(opacity: 0.5, child: child)),
+    );
+  }
+}

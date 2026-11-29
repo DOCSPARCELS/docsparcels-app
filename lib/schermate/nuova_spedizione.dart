@@ -170,6 +170,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   /// Nota 434 V21: all'apertura non e' scelto ne' «Documenti» ne' «Merce»
   bool _tipoScelto = false;
 
+  /// Nota 434 V31: la scelta Documenti/Merce, dove porta l'avviso dell'imballaggio
+  final _chiaveTipo = GlobalKey();
+
   /// Nota 434 V24: bozza inviata o aperta dall'ufficio: solo da guardare, con la scritta del sito
   String? _solaLettura;
   int? _residenziale; // 0 azienda, 1 privato
@@ -1218,6 +1221,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     final t = _t;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SegmentedButton<bool>(
+        key: _chiaveTipo,
         style: SegmentedButton.styleFrom(
           selectedBackgroundColor: Stile.verdePulsanti,
           selectedForegroundColor: Colors.white,
@@ -1272,7 +1276,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               padding: EdgeInsets.zero,
               child: Column(children: [
                 if (_imballaggi.isNotEmpty) ...[
-                  DropdownButtonFormField<int>(
+                  // Nota 434 V31: prima Documenti o Merce, poi l'imballaggio
+                  CampoBloccato(
+                    bloccato: !_tipoScelto,
+                    avviso: t.t('prima_documenti_o_merce'),
+                    vai: _chiaveTipo,
+                    child: DropdownButtonFormField<int>(
                     // la chiave cambia col valore: l'azzeramento da Documenti/Merce si vede subito
                     key: ValueKey('imballaggio_${i}_${_colli[i].imballaggio}'),
                     // un valore non in elenco (es. Envelope con Merce) farebbe cadere la tendina
@@ -1296,6 +1305,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                         _misureImballaggio(_colli[i], v);
                       });
                     },
+                  ),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -1340,20 +1350,33 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               style: TextStyle(color: Stile.grigio, fontSize: 12)),
           onChanged: (v) => setState(() => _coperturaDocumenti = v),
         )
-      else
+      else ...[
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: TextField(
             controller: _assicurazione,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            // Nota 434 V31: alto come gli altri campi; azzurro come il campo Assicurazione del form
+            // spedizione dell'admin (#03A9F4); nel tema scuro #4FC3F7, che si legge sul grigio #3D3D3D
             decoration: InputDecoration(
               labelText: t.t('assicurazione'),
+              isDense: true,
               prefixText: '€ ',
-              helperText: _testoAssicurazione(t),
-              helperMaxLines: 2,
+              labelStyle: TextStyle(color: Stile.azzurroAssicurazione),
+              floatingLabelStyle: TextStyle(color: Stile.azzurroAssicurazione),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: Stile.angoli, borderSide: BorderSide(color: Stile.azzurroAssicurazione, width: 1.5)),
+              focusedBorder: OutlineInputBorder(
+                  borderRadius: Stile.angoli, borderSide: BorderSide(color: Stile.azzurroAssicurazione, width: 2)),
             ),
           ),
         ),
+        if ((_testoAssicurazione(t) ?? '').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(_testoAssicurazione(t)!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
+          ),
+      ],
       Text(t.t('destinatario_e'),
           style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio)),
       Row(children: [
