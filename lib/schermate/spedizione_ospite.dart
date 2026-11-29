@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
+import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
 import '../widget/menu_ospite.dart';
+import '../widget/sezione_dogana.dart';
 import '../widget/spunta_consenso.dart';
 import 'pagamento_carta.dart';
-import 'profilo.dart' show CardApp;
+import '../widget/gruppo_campi.dart';
 
 /// Nota 434 V28: spedizione senza account. Arriva dal preventivo pubblico (cosa spedisci, colli,
 /// tratta e servizio scelto) e chiede mittente e destinatario, ritiro, i dati per ricevuta o
@@ -20,7 +22,13 @@ class SchermataSpedizioneOspite extends StatefulWidget {
     required this.tariffa,
     required this.nazioneMitt,
     required this.nazioneDest,
+    this.fuoriUe = false,
+    this.motivi = const [],
   });
+
+  /// Nota 434 V29: merce fuori UE, servono i dati della dogana
+  final bool fuoriUe;
+  final List<Map<String, dynamic>> motivi;
 
   /// Dati con cui il preventivo pubblico ha calcolato il prezzo (tratta, colli, tipologia)
   final Map<String, dynamic> calcolo;
@@ -64,6 +72,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
   final _sdi = TextEditingController();
   final _pec = TextEditingController();
   final _punto = TextEditingController();
+  final _dogana = DatiDogana();
   bool _azienda = false;
   bool _ritiro = false;
   String? _giorno;
@@ -98,6 +107,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
   void dispose() {
     _mitt.dispose();
     _dest.dispose();
+    _dogana.dispose();
     for (final c in [_contenuto, _nome, _societa, _codiceFiscale, _partitaIva, _sdi, _pec, _punto]) {
       c.dispose();
     }
@@ -143,6 +153,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
       if (_italia(codice)) vuoto('${p}_provincia', l.provincia);
     }
     vuoto('contenuto', _contenuto);
+    if (widget.fuoriUe) m.addAll(_dogana.mancanti());
     if (_azienda) {
       vuoto('societa', _societa);
       vuoto('partita_iva', _partitaIva);
@@ -191,6 +202,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
         'ritiro_punto': v(_punto),
       },
       'metodo_pagamento': 'carta',
+      if (widget.fuoriUe) ..._dogana.perServer(),
       'ospite_app': {
         'email': v(_mitt.email).toLowerCase(),
         'telefono': v(_mitt.telefono),
@@ -216,7 +228,10 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
       _mancanti = mancanti;
       _errore = mancanti.isEmpty ? null : _t.t('errore_campi_mancanti');
     });
-    if (mancanti.isNotEmpty) return;
+    if (mancanti.isNotEmpty) {
+      mostraPrimoMancante(context);
+      return;
+    }
     setState(() => _attesa = true);
     try {
       final r = await Api.richiestaOspite(_richiesta(), _t.lingua);
@@ -304,21 +319,12 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
 
   Widget _lato(String p, _Lato l, String titolo, String nazione, bool italia) {
     final t = _t;
-    return CardApp(
+    return GruppoCampi(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _titolo(titolo),
         _campo(l.contatto, '${t.t('nome')} ${t.t('cognome').toLowerCase()}', '${p}_contatto'),
         _campo(l.societa, '${t.t('societa')} (${t.t('facoltativo')})', '${p}_societa'),
-        _campo(l.indirizzo, t.t('indirizzo'), '${p}_indirizzo'),
-        Row(children: [
-          Expanded(flex: 3, child: _campo(l.cap, t.t('cap'), '${p}_cap')),
-          const SizedBox(width: 8),
-          Expanded(flex: 4, child: _campo(l.citta, t.t('citta'), '${p}_citta')),
-          if (italia) ...[
-            const SizedBox(width: 8),
-            Expanded(flex: 2, child: _campo(l.provincia, t.t('provincia'), '${p}_provincia', massimo: 2, maiuscole: true)),
-          ],
-        ]),
+        // nota 434 V29: Nazione, Indirizzo, Citta', CAP e Provincia sulla stessa riga, Telefono
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: InputDecorator(
@@ -326,6 +332,15 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
             child: Text(nazione),
           ),
         ),
+        _campo(l.indirizzo, t.t('indirizzo'), '${p}_indirizzo'),
+        _campo(l.citta, t.t('citta'), '${p}_citta'),
+        Row(children: [
+          Expanded(child: _campo(l.cap, t.t('cap'), '${p}_cap')),
+          if (italia) ...[
+            const SizedBox(width: 8),
+            Expanded(child: _campo(l.provincia, t.t('provincia'), '${p}_provincia', massimo: 2, maiuscole: true)),
+          ],
+        ]),
         _campo(l.telefono, t.t('telefono'), '${p}_telefono', tastiera: TextInputType.phone),
         _campo(l.email, t.t('email_campo'), '${p}_email', tastiera: TextInputType.emailAddress),
       ]),
@@ -400,14 +415,18 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
               const SizedBox(height: 12),
               _lato('dest', _dest, t.t('destinatario'), widget.nazioneDest, _italia('${c['dest_codice_nazione']}')),
               const SizedBox(height: 12),
-              CardApp(
+              GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _titolo(t.t('contenuto')),
                   _campo(_contenuto, t.t('contenuto_cosa'), 'contenuto'),
                 ]),
               ),
+              if (widget.fuoriUe) ...[
+                const SizedBox(height: 12),
+                SezioneDogana(dati: _dogana, motivi: widget.motivi, mancanti: _mancanti, cambiato: () => setState(() {})),
+              ],
               const SizedBox(height: 12),
-              CardApp(
+              GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _titolo(t.t('ritiro_domicilio')),
                   _sceltaSiNo(_ritiro, (v) => setState(() => _ritiro = v), t.t('si'), t.t('no')),
@@ -441,7 +460,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
                 ]),
               ),
               const SizedBox(height: 12),
-              CardApp(
+              GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _titolo(t.t('riepilogo')),
                   _riga(t.t('servizio'), '${widget.tariffa['nome'] ?? ''}'),
@@ -454,7 +473,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
                 ]),
               ),
               const SizedBox(height: 12),
-              CardApp(
+              GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _titolo(t.t('i_tuoi_dati')),
                   Text(t.t('i_tuoi_dati_testo'), style: TextStyle(color: Stile.grigio, fontSize: 13)),

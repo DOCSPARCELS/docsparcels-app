@@ -202,6 +202,17 @@ class Api {
     return servizi;
   }
 
+  /// Nota 434 V29: senza account, imballaggi di default dei clienti e motivi di esportazione della dogana.
+  static Future<Map<String, dynamic>> datiPubblici() async => _risposta(await _manda(
+      () async => http.get(_url('/app/api/imballaggi-pubblici'), headers: await _intestazioni(conChiave: false))));
+
+  /// Nota 434 V29: immagini dello slider della home del sito, lette dal server (senza accesso).
+  static Future<List<String>> immaginiIngresso() async {
+    final d = _risposta(await _manda(
+        () async => http.get(_url('/app/api/immagini-ingresso'), headers: await _intestazioni(conChiave: false))));
+    return ((d['immagini'] as List?) ?? []).map((u) => '$u').where((u) => u.startsWith('https://')).toList();
+  }
+
   /// Nota 434 V28: spedizione senza account. La stessa «Richiedi spedizione» del sito
   /// (POST /api/richiesta-spedizione) col blocco 'ospite_app'. Ritorna {riferimento, pagamento: {url}}.
   static Future<Map<String, dynamic>> richiestaOspite(Map<String, dynamic> dati, String lingua) async =>

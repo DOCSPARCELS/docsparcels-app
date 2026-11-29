@@ -14,7 +14,7 @@ import 'mio_profilo.dart';
 import 'notifiche.dart';
 import 'nuova_spedizione.dart';
 import 'pagamenti_fatture.dart';
-import 'prenota_ritiro.dart';
+import 'ritiri.dart';
 import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/elimina_spedizione.dart';
@@ -275,7 +275,8 @@ class SchermataProfiloState extends State<SchermataProfilo> {
     final voci = [
       (const Icon(Symbols.package_2) as Widget, t.t('home_spedizione'), const SchermataNuovaSpedizione() as Widget),
       (const Icon(Symbols.calculate), t.t('home_preventivo'), const SchermataPreventivo() as Widget),
-      (const IconaRitiro(size: 26), t.t('prenota_ritiro'), const SchermataPrenotaRitiro() as Widget),
+      // nota 434 V29: «Ritiri» apre l'elenco, con «Prenota un nuovo ritiro» in alto
+      (const IconaRitiro(size: 26), t.t('ritiri'), const SchermataRitiri() as Widget),
       (const Icon(Symbols.list_alt), t.t('le_mie_spedizioni'), const SchermataLeMieSpedizioni() as Widget),
     ];
     final prepagato = _credito?['attivo'] == true;

@@ -83,12 +83,26 @@ class _SchermataRitiriState extends State<SchermataRitiri> {
     return Scaffold(
       appBar: barraApp(context, titolo: t.t('ritiri')),
       body: SafeArea(
+        // nota 434 V29: in alto si prenota, sotto l'elenco dei ritiri non ancora partiti
         child: Column(children: [
-          Expanded(child: _elenco(t)),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: ElevatedButton(onPressed: _nuovo, child: Text(t.t('prenota_ritiro'))),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: _nuovo,
+              icon: const Icon(Icons.add_circle_outline),
+              label: Text(t.t('prenota_nuovo_ritiro'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(t.t('i_tuoi_ritiri'),
+                  style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 15)),
+            ),
+          ),
+          Expanded(child: _elenco(t)),
         ]),
       ),
     );

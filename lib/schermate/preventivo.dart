@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
+import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
@@ -74,6 +75,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   List<Map<String, dynamic>> _nazioni = [];
   List<Map<String, dynamic>>? _tariffe;
 
+  /// Nota 434 V29: motivi di esportazione (dogana della Spedisci senza account)
+  List<Map<String, dynamic>> _motivi = [];
+
   /// Nota 434 V28: dati dell'ultimo calcolo, per spedire senza account con lo stesso prezzo
   Map<String, dynamic>? _ultimoCalcolo;
 
@@ -118,8 +122,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
 
   Future<void> _caricaNazioni() async {
     try {
+      // Nota 434 V29: anche senza account l'imballaggio (gli imballaggi di default del sito)
       final r = widget.pubblico
-          ? [await Api.nazioni(pubblico: true), <String, dynamic>{}]
+          ? [await Api.nazioni(pubblico: true), await Api.datiPubblici().catchError((_) => <String, dynamic>{})]
           : await Future.wait([Api.nazioni(), Api.datiNuovaSpedizione()]);
       try {
         final ue = await Api.nazioniUe(pubblico: widget.pubblico);
@@ -130,6 +135,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       }
       final nazioni = r[0] as List<Map<String, dynamic>>;
       _tuttiImballaggi = (((r[1] as Map<String, dynamic>)['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>();
+      _motivi = (((r[1] as Map<String, dynamic>)['motivi_esportazione'] as List?) ?? []).cast<Map<String, dynamic>>();
       // Nota 373 V18: partenza gia' compilata con l'indirizzo del cliente
       final m = ((r[1] as Map<String, dynamic>)['mittente'] as Map?) ?? {};
       if (!mounted) return;
@@ -256,7 +262,10 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               ? testi.t('scegli_documenti_merce')
               : testi.t('errore_campi_mancanti');
     });
-    if (mancanti.isNotEmpty) return;
+    if (mancanti.isNotEmpty) {
+      mostraPrimoMancante(context);
+      return;
+    }
     setState(() => _attesa = true);
     try {
       final Map<String, dynamic> dati = {
@@ -377,11 +386,10 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             })));
   }
 
-  /// Nota 434 V28: senza account. Fuori dall'Unione Europea solo documenti (la dogana chiede
-  /// dati che l'app non raccoglie): la merce si spedisce con l'account. Lo controlla anche il server.
+  /// Nota 434 V28: senza account. Nota 434 V29: fuori UE anche la merce, con i dati della dogana
   Future<void> _spedisciOspite(Map<String, dynamic> tariffa) async {
     final testi = Testi.di(context);
-    if (_fuoriUe) {
+    if (_fuoriUe && _motivi.isEmpty) {
       await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
@@ -415,6 +423,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               tariffa: tariffa,
               nazioneMitt: '${_partenza.nazione?['nome'] ?? ''}',
               nazioneDest: '${_arrivo.nazione?['nome'] ?? ''}',
+              fuoriUe: _fuoriUe,
+              motivi: _motivi,
             )));
   }
 
@@ -541,8 +551,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     final c = _colli[i];
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
-      decoration: BoxDecoration(border: Border.all(color: Stile.grigio), borderRadius: Stile.angoli),
+      padding: EdgeInsets.zero, // nota 434 V29: niente riquadro intorno al collo
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -566,7 +575,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 // Nota 434 V21: imballaggio solo sul primo collo

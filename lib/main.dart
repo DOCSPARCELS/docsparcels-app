@@ -11,6 +11,7 @@ import 'schermate/entrata.dart';
 import 'schermate/profilo.dart';
 import 'schermate/sblocco.dart';
 import 'stile.dart';
+import 'widget/avvio.dart';
 import 'widget/cornice.dart';
 
 Future<void> main() async {
@@ -58,7 +59,8 @@ class AppDocsParcels extends StatelessWidget {
           builder: (contesto, figlio) {
             Stile.temaScuro = Theme.of(contesto).brightness == Brightness.dark;
             // Nota 434 V20: barra blu in cima e riga «Doc's & Parcels ®» in fondo su tutte le schermate
-            return CorniceApp(child: figlio ?? const SizedBox.shrink());
+            // Nota 434 V29: a ogni apertura 3 secondi di mappamondo, poi l'app
+            return VeloAvvio(child: CorniceApp(child: figlio ?? const SizedBox.shrink()));
           },
           locale: lingua,
           supportedLocales: const [Locale('it'), Locale('en', 'GB'), Locale('es'), Locale('fr'), Locale('de')],

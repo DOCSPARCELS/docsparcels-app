@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
+import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/avvisi_ritiro.dart';
@@ -245,6 +246,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
         _mancanti = mancanti;
         _errore = t.t('errore_campi_mancanti');
       });
+      mostraPrimoMancante(context);
       return;
     }
     // nota 434 V27: con UPS (oggi non si puo' scegliere) lo stesso avviso del ritiro a pagamento;
@@ -394,8 +396,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
         );
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
-      decoration: BoxDecoration(border: Border.all(color: context.colori.bordo), borderRadius: Stile.angoli),
+      padding: EdgeInsets.zero, // nota 434 V29: niente riquadro intorno al collo
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Text('${t.t('collo')} ${i + 1}', style: TextStyle(color: Stile.grigio))),
@@ -409,7 +410,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
             const SizedBox(height: 40),
         ]),
         Padding(
-          padding: const EdgeInsets.only(right: 8),
+          padding: EdgeInsets.zero,
           child: Column(children: [
             DropdownButtonFormField<int>(
               initialValue: c.tipologia,

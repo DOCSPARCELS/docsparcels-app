@@ -212,8 +212,8 @@ class Testi {
       'contenuto': 'Contenuto',
       'orari_ritiro': 'Orari del ritiro',
       'orario_dalle_alle': "L'orario «dalle» deve essere prima di quello «alle»",
-      'fuori_ue_avviso': "Destinazione fuori dall'Unione Europea: i documenti si spediscono da qui, la merce dal computer (servono i dati per la dogana)",
-      'copertura_documenti': 'Copertura documenti',
+      'fuori_ue_avviso': "Destinazione fuori dall'Unione Europea: per la merce ti chiediamo i dati per la dogana insieme ai colli", // nota 434 V29
+      'copertura_documenti': 'Assicura i documenti', // nota 434 V29
       'assicurazione_costo': "Costa il {percentuale} del valore, minimo {minimo}. Lascia vuoto se non vuoi l'assicurazione.",
       'elim_conferma_riserva': "Vuoi chiedere l'eliminazione di questa spedizione? La conferma l'agenzia.",
       'elim_richiesta_inviata_riserva': "Richiesta inviata: l'agenzia eliminerà la spedizione e ti avviserà.",
@@ -428,7 +428,7 @@ class Testi {
       'es_ritiro_ko': "Ritiro non prenotato presso il corriere", // nota 434 V26
       'spedisci_ora': "Spedisci ora", // nota 434 V28
       'spedisci_ora_sotto': "Anche senza account, paghi con la carta", // nota 434 V28
-      'ospite_titolo': "Spedisci senza account", // nota 434 V28
+      'ospite_titolo': "Spedisci", // nota 434 V28
       'facoltativo': "facoltativo", // nota 434 V28
       'contenuto_cosa': "Cosa c'è dentro", // nota 434 V28
       'ritiro_domicilio': "Vuoi il ritiro a domicilio?", // nota 434 V28
@@ -455,6 +455,22 @@ class Testi {
       'inquadra_codice': "Inquadra il codice", // nota 434 V28
       'inquadra_codice_testo': "Inquadra il QR di Doc's & Parcels o il codice a barre dell'etichetta del corriere", // nota 434 V28
       'fotocamera_negata': "Per leggere il codice consenti l'uso della fotocamera nelle impostazioni del telefono", // nota 434 V28
+      'prenota_nuovo_ritiro': "Prenota un nuovo ritiro", // nota 434 V29
+      'i_tuoi_ritiri': "I tuoi ritiri", // nota 434 V29
+      'copertura_solo_fuori_ue': "Solo per le spedizioni fuori dall'Unione Europea", // nota 434 V29
+      'peso_e_misure': "Peso e misure", // nota 434 V29
+      'dogana_titolo': "Dogana", // nota 434 V29
+      'dogana_spiegazione': "Fuori dall'Unione Europea la merce va dichiarata: con questi dati prepariamo la fattura proforma per la dogana.", // nota 434 V29
+      'dogana_motivo': "Motivo dell'esportazione", // nota 434 V29
+      'dogana_articolo': "Articolo", // nota 434 V29
+      'dogana_togli_articolo': "Togli articolo", // nota 434 V29
+      'dogana_descrizione': "Descrizione dell'articolo", // nota 434 V29
+      'dogana_quantita': "Quantità", // nota 434 V29
+      'dogana_valore_unitario': "Valore unitario €", // nota 434 V29
+      'dogana_hs': "Codice HS", // nota 434 V29
+      'dogana_origine': "Paese d'origine", // nota 434 V29
+      'dogana_aggiungi_articolo': "Aggiungi articolo", // nota 434 V29
+      'dogana_totale': "Valore totale", // nota 434 V29
       'errore_generico': 'Qualcosa non è andato, riprova',
     },
     'en': {
@@ -643,8 +659,8 @@ class Testi {
       'contenuto': 'Contents',
       'orari_ritiro': 'Pickup times',
       'orario_dalle_alle': 'The «from» time must be before the «to» time',
-      'fuori_ue_avviso': 'Destination outside the European Union: documents can be shipped from here, goods from a computer (customs data is needed)',
-      'copertura_documenti': 'Document cover',
+      'fuori_ue_avviso': "Destination outside the European Union: for goods we ask for the customs data together with the parcels", // nota 434 V29
+      'copertura_documenti': 'Insure the documents', // nota 434 V29
       'assicurazione_costo': 'It costs {percentuale} of the value, minimum {minimo}. Leave empty if you do not want insurance.',
       'elim_conferma_riserva': 'Do you want to ask for this shipment to be deleted? The agency will confirm.',
       'elim_richiesta_inviata_riserva': 'Request sent: the agency will delete the shipment and let you know.',
@@ -859,7 +875,7 @@ class Testi {
       'es_ritiro_ko': "Pickup not booked with the carrier", // nota 434 V26
       'spedisci_ora': "Ship now", // nota 434 V28
       'spedisci_ora_sotto': "No account needed, pay by card", // nota 434 V28
-      'ospite_titolo': "Ship without an account", // nota 434 V28
+      'ospite_titolo': "Ship", // nota 434 V28
       'facoltativo': "optional", // nota 434 V28
       'contenuto_cosa': "What is inside", // nota 434 V28
       'ritiro_domicilio': "Do you want a home pickup?", // nota 434 V28
@@ -886,6 +902,22 @@ class Testi {
       'inquadra_codice': "Scan the code", // nota 434 V28
       'inquadra_codice_testo': "Point the camera at the Doc's & Parcels QR code or the barcode on the carrier label", // nota 434 V28
       'fotocamera_negata': "To scan the code, allow camera access in your phone settings", // nota 434 V28
+      'prenota_nuovo_ritiro': "Book a new pickup", // nota 434 V29
+      'i_tuoi_ritiri': "Your pickups", // nota 434 V29
+      'copertura_solo_fuori_ue': "Only for shipments outside the European Union", // nota 434 V29
+      'peso_e_misure': "Weight and size", // nota 434 V29
+      'dogana_titolo': "Customs", // nota 434 V29
+      'dogana_spiegazione': "Goods leaving the European Union must be declared: we use these details to prepare the pro forma invoice for customs.", // nota 434 V29
+      'dogana_motivo': "Reason for export", // nota 434 V29
+      'dogana_articolo': "Item", // nota 434 V29
+      'dogana_togli_articolo': "Remove item", // nota 434 V29
+      'dogana_descrizione': "Item description", // nota 434 V29
+      'dogana_quantita': "Quantity", // nota 434 V29
+      'dogana_valore_unitario': "Unit value €", // nota 434 V29
+      'dogana_hs': "HS code", // nota 434 V29
+      'dogana_origine': "Country of origin", // nota 434 V29
+      'dogana_aggiungi_articolo': "Add item", // nota 434 V29
+      'dogana_totale': "Total value", // nota 434 V29
       'errore_generico': 'Something went wrong, try again',
     },
     'es': {
@@ -1074,8 +1106,8 @@ class Testi {
       'contenuto': 'Contenido',
       'orari_ritiro': 'Horarios de recogida',
       'orario_dalle_alle': 'La hora «desde» debe ser anterior a la hora «hasta»',
-      'fuori_ue_avviso': 'Destino fuera de la Unión Europea: los documentos se envían desde aquí, la mercancía desde el ordenador (se necesitan los datos para la aduana)',
-      'copertura_documenti': 'Cobertura de documentos',
+      'fuori_ue_avviso': "Destino fuera de la Unión Europea: para la mercancía te pedimos los datos de aduana junto con los bultos", // nota 434 V29
+      'copertura_documenti': 'Asegura los documentos', // nota 434 V29
       'assicurazione_costo': 'Cuesta el {percentuale} del valor, mínimo {minimo}. Déjalo vacío si no quieres el seguro.',
       'elim_conferma_riserva': '¿Quieres pedir la eliminación de este envío? La agencia la confirmará.',
       'elim_richiesta_inviata_riserva': 'Solicitud enviada: la agencia eliminará el envío y te avisará.',
@@ -1290,7 +1322,7 @@ class Testi {
       'es_ritiro_ko': "Recogida no reservada con el transportista", // nota 434 V26
       'spedisci_ora': "Enviar ahora", // nota 434 V28
       'spedisci_ora_sotto': "También sin cuenta, pagas con tarjeta", // nota 434 V28
-      'ospite_titolo': "Enviar sin cuenta", // nota 434 V28
+      'ospite_titolo': "Enviar", // nota 434 V28
       'facoltativo': "opcional", // nota 434 V28
       'contenuto_cosa': "Qué hay dentro", // nota 434 V28
       'ritiro_domicilio': "¿Quieres la recogida a domicilio?", // nota 434 V28
@@ -1317,6 +1349,22 @@ class Testi {
       'inquadra_codice': "Escanea el código", // nota 434 V28
       'inquadra_codice_testo': "Encuadra el QR de Doc's & Parcels o el código de barras de la etiqueta del transportista", // nota 434 V28
       'fotocamera_negata': "Para leer el código permite el uso de la cámara en los ajustes del teléfono", // nota 434 V28
+      'prenota_nuovo_ritiro': "Reservar una nueva recogida", // nota 434 V29
+      'i_tuoi_ritiri': "Tus recogidas", // nota 434 V29
+      'copertura_solo_fuori_ue': "Solo para envíos fuera de la Unión Europea", // nota 434 V29
+      'peso_e_misure': "Peso y medidas", // nota 434 V29
+      'dogana_titolo': "Aduana", // nota 434 V29
+      'dogana_spiegazione': "Fuera de la Unión Europea la mercancía se declara: con estos datos preparamos la factura proforma para la aduana.", // nota 434 V29
+      'dogana_motivo': "Motivo de la exportación", // nota 434 V29
+      'dogana_articolo': "Artículo", // nota 434 V29
+      'dogana_togli_articolo': "Quitar artículo", // nota 434 V29
+      'dogana_descrizione': "Descripción del artículo", // nota 434 V29
+      'dogana_quantita': "Cantidad", // nota 434 V29
+      'dogana_valore_unitario': "Valor unitario €", // nota 434 V29
+      'dogana_hs': "Código HS", // nota 434 V29
+      'dogana_origine': "País de origen", // nota 434 V29
+      'dogana_aggiungi_articolo': "Añadir artículo", // nota 434 V29
+      'dogana_totale': "Valor total", // nota 434 V29
       'errore_generico': 'Algo ha fallado, inténtalo de nuevo',
     },
     'fr': {
@@ -1505,8 +1553,8 @@ class Testi {
       'contenuto': 'Contenu',
       'orari_ritiro': "Horaires d'enlèvement",
       'orario_dalle_alle': "L'heure « de » doit être avant l'heure « à »",
-      'fuori_ue_avviso': "Destination hors de l'Union européenne : les documents s'expédient d'ici, la marchandise depuis un ordinateur (les données douanières sont nécessaires)",
-      'copertura_documenti': 'Couverture des documents',
+      'fuori_ue_avviso': "Destination hors de l'Union européenne : pour la marchandise nous demandons les données douanières avec les colis", // nota 434 V29
+      'copertura_documenti': 'Assurer les documents', // nota 434 V29
       'assicurazione_costo': "Elle coûte {percentuale} de la valeur, minimum {minimo}. Laissez vide si vous ne souhaitez pas d'assurance.",
       'elim_conferma_riserva': "Voulez-vous demander la suppression de cet envoi ? L'agence la confirmera.",
       'elim_richiesta_inviata_riserva': "Demande envoyée : l'agence supprimera l'envoi et vous préviendra.",
@@ -1721,7 +1769,7 @@ class Testi {
       'es_ritiro_ko': "Enlèvement non réservé auprès du transporteur", // nota 434 V26
       'spedisci_ora': "Expédier maintenant", // nota 434 V28
       'spedisci_ora_sotto': "Même sans compte, payez par carte", // nota 434 V28
-      'ospite_titolo': "Expédier sans compte", // nota 434 V28
+      'ospite_titolo': "Expédier", // nota 434 V28
       'facoltativo': "facultatif", // nota 434 V28
       'contenuto_cosa': "Ce qu'il y a dedans", // nota 434 V28
       'ritiro_domicilio': "Voulez-vous un enlèvement à domicile ?", // nota 434 V28
@@ -1748,6 +1796,22 @@ class Testi {
       'inquadra_codice': "Scannez le code", // nota 434 V28
       'inquadra_codice_testo': "Cadrez le QR de Doc's & Parcels ou le code-barres de l'étiquette du transporteur", // nota 434 V28
       'fotocamera_negata': "Pour lire le code, autorisez l'appareil photo dans les réglages du téléphone", // nota 434 V28
+      'prenota_nuovo_ritiro': "Réserver un nouvel enlèvement", // nota 434 V29
+      'i_tuoi_ritiri': "Vos enlèvements", // nota 434 V29
+      'copertura_solo_fuori_ue': "Uniquement pour les envois hors de l'Union européenne", // nota 434 V29
+      'peso_e_misure': "Poids et dimensions", // nota 434 V29
+      'dogana_titolo': "Douane", // nota 434 V29
+      'dogana_spiegazione': "Hors de l'Union européenne la marchandise doit être déclarée : avec ces données nous préparons la facture pro forma pour la douane.", // nota 434 V29
+      'dogana_motivo': "Motif de l'exportation", // nota 434 V29
+      'dogana_articolo': "Article", // nota 434 V29
+      'dogana_togli_articolo': "Retirer l'article", // nota 434 V29
+      'dogana_descrizione': "Description de l'article", // nota 434 V29
+      'dogana_quantita': "Quantité", // nota 434 V29
+      'dogana_valore_unitario': "Valeur unitaire €", // nota 434 V29
+      'dogana_hs': "Code SH", // nota 434 V29
+      'dogana_origine': "Pays d'origine", // nota 434 V29
+      'dogana_aggiungi_articolo': "Ajouter un article", // nota 434 V29
+      'dogana_totale': "Valeur totale", // nota 434 V29
       'errore_generico': "Une erreur s'est produite, réessayez",
     },
     'de': {
@@ -1936,8 +2000,8 @@ class Testi {
       'contenuto': 'Inhalt',
       'orari_ritiro': 'Abholzeiten',
       'orario_dalle_alle': 'Die Uhrzeit «von» muss vor der Uhrzeit «bis» liegen',
-      'fuori_ue_avviso': 'Ziel außerhalb der Europäischen Union: Dokumente versenden Sie von hier, Waren vom Computer aus (die Zolldaten werden benötigt)',
-      'copertura_documenti': 'Dokumentenschutz',
+      'fuori_ue_avviso': "Ziel außerhalb der Europäischen Union: Für Waren fragen wir die Zolldaten zusammen mit den Packstücken ab", // nota 434 V29
+      'copertura_documenti': 'Dokumente versichern', // nota 434 V29
       'assicurazione_costo': 'Sie kostet {percentuale} des Werts, mindestens {minimo}. Lassen Sie das Feld leer, wenn Sie keine Versicherung möchten.',
       'elim_conferma_riserva': 'Möchten Sie die Löschung dieser Sendung beantragen? Die Agentur bestätigt sie.',
       'elim_richiesta_inviata_riserva': 'Anfrage gesendet: die Agentur löscht die Sendung und benachrichtigt Sie.',
@@ -2152,7 +2216,7 @@ class Testi {
       'es_ritiro_ko': "Abholung beim Kurier nicht gebucht", // nota 434 V26
       'spedisci_ora': "Jetzt versenden", // nota 434 V28
       'spedisci_ora_sotto': "Auch ohne Konto, Zahlung mit Karte", // nota 434 V28
-      'ospite_titolo': "Ohne Konto versenden", // nota 434 V28
+      'ospite_titolo': "Versenden", // nota 434 V28
       'facoltativo': "optional", // nota 434 V28
       'contenuto_cosa': "Was ist drin", // nota 434 V28
       'ritiro_domicilio': "Möchten Sie eine Abholung?", // nota 434 V28
@@ -2179,6 +2243,22 @@ class Testi {
       'inquadra_codice': "Code scannen", // nota 434 V28
       'inquadra_codice_testo': "Richten Sie die Kamera auf den Doc's & Parcels QR-Code oder den Barcode des Kurieretiketts", // nota 434 V28
       'fotocamera_negata': "Erlauben Sie zum Scannen den Kamerazugriff in den Telefoneinstellungen", // nota 434 V28
+      'prenota_nuovo_ritiro': "Neue Abholung buchen", // nota 434 V29
+      'i_tuoi_ritiri': "Ihre Abholungen", // nota 434 V29
+      'copertura_solo_fuori_ue': "Nur für Sendungen außerhalb der Europäischen Union", // nota 434 V29
+      'peso_e_misure': "Gewicht und Maße", // nota 434 V29
+      'dogana_titolo': "Zoll", // nota 434 V29
+      'dogana_spiegazione': "Außerhalb der Europäischen Union müssen Waren angemeldet werden: Mit diesen Daten erstellen wir die Proforma-Rechnung für den Zoll.", // nota 434 V29
+      'dogana_motivo': "Grund der Ausfuhr", // nota 434 V29
+      'dogana_articolo': "Artikel", // nota 434 V29
+      'dogana_togli_articolo': "Artikel entfernen", // nota 434 V29
+      'dogana_descrizione': "Artikelbeschreibung", // nota 434 V29
+      'dogana_quantita': "Menge", // nota 434 V29
+      'dogana_valore_unitario': "Stückwert €", // nota 434 V29
+      'dogana_hs': "HS-Code", // nota 434 V29
+      'dogana_origine': "Ursprungsland", // nota 434 V29
+      'dogana_aggiungi_articolo': "Artikel hinzufügen", // nota 434 V29
+      'dogana_totale': "Gesamtwert", // nota 434 V29
       'errore_generico': 'Etwas ist schiefgelaufen, bitte erneut versuchen',
     },
   };

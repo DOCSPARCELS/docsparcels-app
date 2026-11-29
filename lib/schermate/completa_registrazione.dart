@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
+import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
 import '../widget/scelta_nazione.dart';
 import '../widget/spunta_consenso.dart';
-import 'profilo.dart' show CardApp;
+import '../widget/gruppo_campi.dart';
 
 /// Nota 434 V28: primo accesso con Google o Apple di chi non e' ancora cliente. L'account e'
 /// gia' stato creato dal server in attesa dell'approvazione di Luca (come la registrazione del
@@ -104,7 +105,10 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
       _mancanti = mancanti;
       _errore = mancanti.isEmpty ? null : _t.t('errore_campi_mancanti');
     });
-    if (mancanti.isNotEmpty) return;
+    if (mancanti.isNotEmpty) {
+      mostraPrimoMancante(context);
+      return;
+    }
     setState(() => _attesa = true);
     String v(TextEditingController c) => c.text.trim();
     try {
@@ -194,24 +198,14 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(t.t('completa_dati_testo'), textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio)),
               const SizedBox(height: 14),
-              CardApp(
+              GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
                     Expanded(child: _campo(_nome, t.t('nome'), 'nome')),
                     const SizedBox(width: 8),
                     Expanded(child: _campo(_cognome, t.t('cognome'), 'cognome')),
                   ]),
-                  _campo(_telefono, t.t('telefono'), 'telefono', tastiera: TextInputType.phone),
-                  _campo(_indirizzo, t.t('indirizzo'), 'indirizzo'),
-                  Row(children: [
-                    Expanded(flex: 3, child: _campo(_cap, t.t('cap'), 'cap')),
-                    const SizedBox(width: 8),
-                    Expanded(flex: 4, child: _campo(_citta, t.t('citta'), 'citta')),
-                    if (_italia) ...[
-                      const SizedBox(width: 8),
-                      Expanded(flex: 2, child: _campo(_provincia, t.t('provincia'), 'provincia', massimo: 2, maiuscole: true)),
-                    ],
-                  ]),
+                  // nota 434 V29: Nazione, Indirizzo, Citta', CAP e Provincia sulla stessa riga
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: InkWell(
@@ -225,6 +219,16 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
                       ),
                     ),
                   ),
+                  _campo(_indirizzo, t.t('indirizzo'), 'indirizzo'),
+                  _campo(_citta, t.t('citta'), 'citta'),
+                  Row(children: [
+                    Expanded(child: _campo(_cap, t.t('cap'), 'cap')),
+                    if (_italia) ...[
+                      const SizedBox(width: 8),
+                      Expanded(child: _campo(_provincia, t.t('provincia'), 'provincia', massimo: 2, maiuscole: true)),
+                    ],
+                  ]),
+                  _campo(_telefono, t.t('telefono'), 'telefono', tastiera: TextInputType.phone),
                   _sceltaTipo(),
                   const SizedBox(height: 12),
                   if (_azienda) ...[

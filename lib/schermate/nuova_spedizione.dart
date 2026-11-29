@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 
 import '../servizi/api.dart';
+import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
@@ -17,6 +18,7 @@ import 'profilo.dart';
 import '../widget/campo_cap.dart';
 import '../widget/indirizzo_google.dart';
 import '../widget/pulisci_campi.dart';
+import '../widget/sezione_dogana.dart';
 import '../widget/avvisi_ritiro.dart';
 
 /// Nuova spedizione del cliente (nota 367 V2): la stessa richiesta dell'area cliente web.
@@ -153,6 +155,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   final List<_Collo> _colli = [_Collo()];
   final _descrizione = TextEditingController();
 
+  /// Nota 434 V29: dogana della merce fuori UE (prima si mandava al computer)
+  final _dogana = DatiDogana();
+
   /// Nota 434 V6: assicurazione come sul sito: valore in euro sulla merce, «E» (copertura) sui documenti
   final _assicurazione = TextEditingController();
   bool _coperturaDocumenti = false;
@@ -203,6 +208,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   void dispose() {
     _mitt.dispose();
     _dest.dispose();
+    _dogana.dispose();
     for (final c in _colli) {
       c.dispose();
     }
@@ -263,6 +269,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     _dest.compila(sezione('dest'), _nazione(v('dest_codice_nazione')) ?? _nazione('IT'));
     _dest.codiceRubrica = v('dest_codice_rubrica').isEmpty ? null : v('dest_codice_rubrica');
     _descrizione.text = v('descrizione_contenuto');
+    _dogana.compila(((dati['articoli_doganali'] as List?) ?? []).cast<Map<String, dynamic>>(), v('motivo_esportazione'));
     // Nota 434 V6: assicurazione della bozza
     _coperturaDocumenti = v('copertura_documenti') == '1';
     final assicurato = double.tryParse(v('valore_assicurato')) ?? 0;
@@ -475,6 +482,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ..._sezionePerServer('mitt', _mitt),
         ..._sezionePerServer('dest', _dest),
         'colli': _colliPerServer,
+        if (_fuoriUe) ..._dogana.perServer(),
         'descrizione_contenuto': _descrizione.text.trim(),
         'residenziale': _residenziale,
         'assicurazione': _assicurazionePerServer, // nota 434 V6
@@ -563,7 +571,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         };
         if (_mancanti.contains('tipologia')) return t.t('scegli_documenti_merce');
         if (_mancanti.isNotEmpty) return t.t('errore_campi_mancanti');
-        if (_fuoriUe) return t.t('fuori_ue_dal_sito');
+        // Nota 434 V29: fuori UE la merce si spedisce anche dall'app, con i dati della dogana
+        if (_fuoriUe) {
+          _mancanti = _dogana.mancanti();
+          if (_mancanti.isNotEmpty) return t.t('errore_campi_mancanti');
+        }
         return null;
       case 3:
         if (_servizio == null) return t.t('scegli_servizio');
@@ -622,7 +634,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     FocusScope.of(context).unfocus();
     final errore = _controllaPasso();
     setState(() => _errore = errore);
-    if (errore != null) return;
+    if (errore != null) {
+      mostraPrimoMancante(context);
+      return;
+    }
     // Nota 373 V19: misure sospette (solo un avviso, si puo' confermare)
     if (_passo == 2 && !await _misureConfermate()) return;
     if (!mounted) return;
@@ -1240,9 +1255,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       for (var i = 0; i < _colli.length; i++)
         Container(
           margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
-          // nota 373 V18: bordo piu' leggero
-          decoration: BoxDecoration(border: Border.all(color: context.colori.bordo), borderRadius: Stile.angoli),
+          padding: EdgeInsets.zero, // nota 434 V29: niente riquadro intorno al collo
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text('${t.t('collo')} ${i + 1}', style: TextStyle(color: Stile.grigio))),
@@ -1256,7 +1269,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                 const SizedBox(height: 40),
             ]),
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: EdgeInsets.zero,
               child: Column(children: [
                 if (_imballaggi.isNotEmpty) ...[
                   DropdownButtonFormField<int>(
@@ -1317,6 +1330,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           activeColor: Stile.verde,
           value: _coperturaDocumenti,
           title: Text(t.t('copertura_documenti')),
+          // Nota 434 V29: costo fisso del gestionale (Servizi accessori), solo fuori dall'Unione Europea
+          subtitle: Text(
+              _destFuoriUe
+                  ? (((_dati['copertura_documenti'] as Map?)?['costo'] as num?) != null
+                      ? SchermataProfiloState.euro((_dati['copertura_documenti'] as Map)['costo'] as num, t.lingua)
+                      : '')
+                  : t.t('copertura_solo_fuori_ue'),
+              style: TextStyle(color: Stile.grigio, fontSize: 12)),
           onChanged: (v) => setState(() => _coperturaDocumenti = v),
         )
       else
@@ -1359,11 +1380,15 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       ]),
       // Nota 434 V22 (proposta V16)
       Text(t.t('prezzo_azienda_privato'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
-      if (_fuoriUe && _errore != t.t('fuori_ue_dal_sito'))
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(t.t('fuori_ue_dal_sito'), textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
+      if (_fuoriUe) ...[
+        const SizedBox(height: 16),
+        SezioneDogana(
+          dati: _dogana,
+          motivi: ((_dati['motivi_esportazione'] as List?) ?? []).cast<Map<String, dynamic>>(),
+          mancanti: _mancanti,
+          cambiato: () => setState(() {}),
         ),
+      ],
     ]);
   }
 
@@ -1695,9 +1720,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   }
 
   /// Nota 434 V6: misure di ogni collo nel riepilogo (peso e L x P x H)
+  // Nota 434 V29: il numero del collo solo se i colli sono piu' di uno
   String _misureColli() => [
         for (var i = 0; i < _colli.length; i++)
-          '${i + 1}) ${_numeroLingua(_numero(_colli[i].peso))} kg'
+          '${_colli.length > 1 ? '${i + 1}) ' : ''}${_numeroLingua(_numero(_colli[i].peso))} kg'
               '${_numero(_colli[i].lunghezza) > 0 ? ' · ${_numeroLingua(_numero(_colli[i].lunghezza), decimali: 0)}'
                   ' × ${_numeroLingua(_numero(_colli[i].larghezza), decimali: 0)}'
                   ' × ${_numeroLingua(_numero(_colli[i].altezza), decimali: 0)} cm' : ''}',
@@ -1737,11 +1763,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       if (_mos != null) _riga('MOS', _mos!),
       _riga(t.t('mittente'), _indirizzoBreve(_mitt)),
       _riga(t.t('destinatario'), _indirizzoBreve(_dest)),
-      _riga(t.t('colli_titolo'),
-          '${_colli.length} · ${_numeroLingua(_colli.fold<double>(0, (a, c) => a + _numero(c.peso)))} kg'),
-      // Nota 434 V6: misure di ogni collo e contenuto
-      _riga(t.t('misure'), _misureColli()),
+      // Nota 434 V29: il peso una volta sola: «Colli: 1» e subito sotto peso e misure
+      _riga(t.t('colli_titolo'), '${_colli.length}'),
+      _riga(t.t('peso_e_misure'), _misureColli()),
       if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
+      // Nota 434 V29: valore dichiarato per la dogana
+      if (_fuoriUe) _riga(t.t('dogana_titolo'), _euro(_dogana.totale)),
       // Nota 434 V20: valore assicurato subito sotto il contenuto
       if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
       _riga(t.t('servizio'), '${_servizio?['nome'] ?? ''}'),
