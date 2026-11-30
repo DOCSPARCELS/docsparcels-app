@@ -52,6 +52,12 @@ android {
         }
     }
 
+    // Nota 434 V36: un errore interno del controllo lint (non dell'app) fermava la versione per lo store
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (chiaveFile.exists()) signingConfigs.getByName("release")

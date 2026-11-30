@@ -72,7 +72,7 @@ workflows:
     max_build_duration: 60
     environment:
       flutter: stable
-      java: 17
+      java: 21   # nota 434 V36: il controllo lint di Android usa List.removeLast(), che c'e' solo da Java 21
       android_signing:
         - docsparcels_android
       groups:
