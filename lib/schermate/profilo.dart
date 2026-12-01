@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../servizi/api.dart';
 import '../servizi/notifiche.dart';
 import '../stile.dart';
 import '../testi.dart';
-import '../widget/barra.dart';
+import '../widget/cornice.dart';
+import '../widget/lettore_codice.dart';
 import '../widget/icona_ritiro.dart';
 import 'dettaglio_spedizione.dart';
 import 'entrata.dart';
@@ -15,14 +17,15 @@ import 'notifiche.dart';
 import 'nuova_spedizione.dart';
 import 'pagamenti_fatture.dart';
 import 'ritiri.dart';
+import 'traccia_pubblica.dart';
 import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/elimina_spedizione.dart';
 import '../widget/menu_ospite.dart';
 
-/// Pagina principale (nota 373 V3): saluto e codice cliente, quattro card (Nuova spedizione,
-/// Preventivo veloce, Le mie spedizioni, Fatture e pagamenti), credito solo per i prepagati,
-/// ultima spedizione, barra in basso. Il cerchio con le iniziali apre «Il mio profilo».
+/// Pagina principale (nota 434 V50 V33, home della V50 V32): testata sfumata con logo, telefono ed email,
+/// saluto e codice cliente, campanella e tre lineette («Il mio profilo»); campo Traccia; quattro pulsanti
+/// verdi; un solo box (credito per i prepagati, altrimenti le fatture da pagare); ultime spedizioni.
 class SchermataProfilo extends StatefulWidget {
   const SchermataProfilo({super.key});
 
@@ -30,9 +33,12 @@ class SchermataProfilo extends StatefulWidget {
   State<SchermataProfilo> createState() => SchermataProfiloState();
 }
 
-class SchermataProfiloState extends State<SchermataProfilo> {
+class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   Map<String, dynamic>? _io;
   Map<String, dynamic>? _credito;
+
+  /// Nota 434 V50 V33: campo «Traccia una spedizione» della testata
+  final _traccia = TextEditingController();
   /// Nota 373 V18: le ultime 5 spedizioni, quante fatture ci sono e quante sono da pagare
   List<Map<String, dynamic>> _ultime = [];
 
@@ -145,196 +151,377 @@ class SchermataProfiloState extends State<SchermataProfilo> {
   Widget _sezionePagamenti({int scheda = 0}) => SchermataPagamentiFatture(
       scheda: scheda, conFatture: _haFatture, conCredito: _credito?['attivo'] == true);
 
-  String get _iniziali {
-    final parole = '${_io?['nome_completo'] ?? ''}'.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-    return parole.take(2).map((p) => p[0].toUpperCase()).join();
+  // ------------------------------------------------ nota 434 V50 V33: home della V50 V32 (A3-C / A3-F)
+
+  /// Mentre la home e' in vista telefono ed email stanno nella sua testata, non nella barra in cima
+  void _inVista(bool si) => WidgetsBinding.instance.addPostFrameCallback((_) => CorniceApp.contattiNascosti.value = si);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rotta = ModalRoute.of(context);
+    if (rotta is PageRoute) CorniceApp.osservatore.subscribe(this, rotta);
+  }
+
+  @override
+  void didPush() => _inVista(true);
+
+  @override
+  void didPopNext() => _inVista(true);
+
+  @override
+  void didPushNext() => _inVista(false);
+
+  @override
+  void didPop() => _inVista(false);
+
+  @override
+  void dispose() {
+    CorniceApp.osservatore.unsubscribe(this);
+    _inVista(false);
+    _traccia.dispose();
+    super.dispose();
+  }
+
+  /// Il campo «Traccia una spedizione» apre il tracciamento col numero scritto (come l'entrata)
+  void _cercaTraccia() {
+    final numero = _traccia.text.replaceAll(' ', '').trim();
+    if (numero.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    _apri(SchermataTracciaPubblica(numero: numero));
+  }
+
+  /// Numero letto con la fotocamera (QR col MOS o codice a barre del corriere), poi il tracciamento
+  Future<void> _leggiCodice() async {
+    final numero = await LettoreCodice.apri(context);
+    if (numero == null || !mounted) return;
+    _traccia.text = numero;
+    _cercaTraccia();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
-    return Scaffold(
-      // Nota 434 V20: logo a sinistra, a destra campanella e sole/luna (proposta V10-V19);
-      // il profilo e' nel menu in basso
-      appBar: barraApp(context, azioni: [
-        ValueListenableBuilder<int>(
-          valueListenable: Notifiche.nonLette,
-          builder: (context, numero, _) => IconButton(
-            onPressed: _io == null ? null : () => _apri(const SchermataNotifiche()),
-            icon: Badge(
-              isLabelVisible: numero > 0,
-              backgroundColor: Stile.rosso,
-              textColor: Colors.white,
-              label: Text(numero > 99 ? '99+' : '$numero'),
-              child: Icon(Symbols.notifications, color: context.colori.testo, size: 26),
-            ),
-          ),
-        ),
-        // Nota 434 V22: in alto solo campanella e avatar (chiaro/scuro e' nel profilo)
-        const SizedBox(width: 4),
-        InkWell(
-          customBorder: const CircleBorder(),
-          onTap: _io == null ? null : () => _apri(const SchermataMioProfilo()),
-          child: CircleAvatar(
-            radius: 18,
-            backgroundColor: Stile.verdePulsanti,
-            child: Text(_iniziali, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
-          ),
-        ),
-      ]),
-      body: SafeArea(
-        child: _attesa && _io == null
-            ? const Center(child: CircularProgressIndicator())
-            : _errore != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_errore!, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        OutlinedButton(onPressed: _carica, child: Text(t.t('riprova'))),
-                      ]),
+    final tema = Theme.of(context);
+    final fondo = ColoriHome.fondo(context);
+    // fondo bianco (chiaro) o grigio nuovo (scuro), anche sotto il menu in basso
+    return Theme(
+      data: tema.copyWith(
+        scaffoldBackgroundColor: fondo,
+        navigationBarTheme: tema.navigationBarTheme.copyWith(backgroundColor: fondo),
+      ),
+      child: Scaffold(
+        backgroundColor: fondo,
+        body: SafeArea(
+          child: _attesa && _io == null
+              ? const Center(child: CircularProgressIndicator())
+              : _errore != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(_errore!, textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          OutlinedButton(onPressed: _carica, child: Text(t.t('riprova'))),
+                        ]),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _carica,
+                      // cifre proporzionali, come nelle immagini della V32
+                      child: DefaultTextStyle.merge(
+                          style: const TextStyle(fontFeatures: [FontFeature.proportionalFigures()]),
+                          child: _contenuto(t)),
                     ),
-                  )
-                : RefreshIndicator(onRefresh: _carica, child: _contenuto(t)),
-      ),
-      bottomNavigationBar: BarraInBasso(
-        attiva: 0,
-        apri: (schermata) => _apri(schermata),
-        fatture: _sezionePagamenti,
-        codiceCliente: '${_io?['codice'] ?? ''}',
-      ),
-    );
-  }
-
-  /// Nota 434 V20: altezza del riquadro blu (credito o fatture) e dei quattro pulsanti verdi,
-  /// che sono alti esattamente quanto il riquadro (proposta V17)
-  static const double _altezzaRiquadro = 96;
-  static const double _spazio = 8;
-
-  /// Riquadro blu in cima: credito prepagato, oppure (senza credito) fatture da pagare
-  Widget _riquadroBlu({required String titolo, required String importo, required String sotto,
-      required VoidCallback onTap}) {
-    const bianco = TextStyle(color: Colors.white);
-    final tenue = Colors.white.withValues(alpha: 0.85);
-    return Material(
-      color: Stile.blu,
-      borderRadius: Stile.angoli,
-      child: InkWell(
-        borderRadius: Stile.angoli,
-        onTap: onTap,
-        child: SizedBox(
-          height: _altezzaRiquadro,
-          width: double.infinity,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(titolo, style: bianco.copyWith(fontSize: 13, color: tenue)),
-                  Text(importo, style: bianco.copyWith(fontSize: 26, fontWeight: FontWeight.w700, height: 1.1)),
-                  Text(sotto, maxLines: 1, overflow: TextOverflow.ellipsis, style: bianco.copyWith(fontSize: 12, color: tenue)),
-                ]),
-          ),
+        ),
+        bottomNavigationBar: BarraInBasso(
+          attiva: 0,
+          apri: (schermata) => _apri(schermata),
+          fatture: _sezionePagamenti,
+          codiceCliente: '${_io?['codice'] ?? ''}',
         ),
       ),
     );
   }
 
-  /// Uno dei quattro pulsanti verdi: icona bianca in alto, scritta in basso
-  Widget _pulsanteVerde(Widget icona, String testo, VoidCallback onTap) => Material(
-        color: Stile.verdePulsanti,
+  static const _scrittaContatti = TextStyle(
+      fontFamily: 'Montserrat', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500, height: 1.2);
+
+  /// Telefono o email in testata: solo testo, si toccano
+  Widget _contatto(String testo, Uri indirizzo) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () async {
+          try {
+            await launchUrl(indirizzo);
+          } catch (_) {}
+        },
+        child: Text(testo, style: _scrittaContatti),
+      );
+
+  /// Verde con luce in alto e ombra morbida sotto: i quattro pulsanti e il box
+  static BoxDecoration _rilievo() => BoxDecoration(
         borderRadius: Stile.angoli,
-        child: InkWell(
-          borderRadius: Stile.angoli,
-          onTap: onTap,
-          child: SizedBox(
-            height: _altezzaRiquadro,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconTheme.merge(data: const IconThemeData(color: Colors.white, size: 26), child: icona),
-                    Text(testo,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.2)),
-                  ]),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(Stile.verdePulsanti, Colors.white, 0.14)!, Stile.verdePulsanti, Stile.verdePulsanti],
+          stops: const [0, 0.45, 1],
+        ),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 6, offset: const Offset(0, 3))],
+      );
+
+  Widget _verdeInRilievo({required double altezza, required double lato, required VoidCallback onTap, required Widget child}) =>
+      Container(
+        height: altezza,
+        decoration: _rilievo(),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: Stile.angoli,
+            onTap: onTap,
+            // cifre proporzionali come nel resto della home (Material rimetterebbe quelle del tema)
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(fontFeatures: [FontFeature.proportionalFigures()]),
+              child: Padding(padding: EdgeInsets.symmetric(horizontal: lato), child: child),
             ),
           ),
         ),
       );
 
-  Widget _contenuto(Testi t) {
-    final c = context.colori;
+  /// Uno dei quattro pulsanti verdi: icona e scritta bianche su una riga
+  Widget _pulsanteVerde(Widget icona, String testo, VoidCallback onTap) => _verdeInRilievo(
+        altezza: 52,
+        lato: 10,
+        onTap: onTap,
+        child: Row(children: [
+          IconTheme.merge(data: const IconThemeData(color: Colors.white, size: 20), child: icona),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(testo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+          ),
+        ]),
+      );
+
+  /// Il box sotto i pulsanti: credito per i prepagati, altrimenti le fatture da pagare. Mai tutti e due,
+  /// nessun collegamento dentro: toccandolo si apre la scheda Credito o Fatture
+  Widget? _box(Testi t) {
+    const bianco = TextStyle(color: Colors.white);
+    final tenue = bianco.copyWith(fontSize: 12, color: Colors.white.withValues(alpha: 0.85));
+    Widget box(IconData icona, String titolo, Widget dato, VoidCallback onTap) => _verdeInRilievo(
+          altezza: 64,
+          lato: 14,
+          onTap: onTap,
+          child: Row(children: [
+            Icon(icona, color: Colors.white, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [Text(titolo, style: tenue), dato]),
+            ),
+          ]),
+        );
+    if (_credito?['attivo'] == true) {
+      return box(
+          Symbols.account_balance_wallet,
+          t.t('il_tuo_credito'),
+          Text(euro((_credito?['saldo'] as num?) ?? 0, t.lingua),
+              style: bianco.copyWith(fontSize: 20, fontWeight: FontWeight.w700, height: 1.15)),
+          () => _apri(_sezionePagamenti(scheda: 1)));
+    }
+    if (_haFatture) {
+      return box(
+          Symbols.receipt_long,
+          t.t('le_tue_fatture'),
+          Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: '$_fattureDaPagare ${t.t('da_pagare').toLowerCase()}  ',
+                    style: bianco.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
+                TextSpan(
+                    text: euro(_totaleDaPagare, t.lingua), style: bianco.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+              ]),
+              style: const TextStyle(height: 1.15)),
+          () => _apri(_sezionePagamenti()));
+    }
+    return null;
+  }
+
+  /// Campo Traccia: trasparente, solo il bordo verde sotto; lente, scritta e QR bianchi
+  Widget _campoTraccia(Testi t) {
+    final chiaro = Colors.white.withValues(alpha: 0.85);
+    final scritta = Theme.of(context).textTheme.bodyMedium!.copyWith(
+        color: chiaro, fontSize: 13.5, fontFeatures: const [FontFeature.proportionalFigures()]);
+    const senzaBordo = InputBorder.none;
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.fromLTRB(15, 0, 12, 0),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: ColoriHome.verde(context), width: 3))),
+      child: Row(children: [
+        Icon(Symbols.search, color: chiaro, size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: _traccia,
+            textInputAction: TextInputAction.search,
+            autocorrect: false,
+            onSubmitted: (_) => _cercaTraccia(),
+            cursorColor: Colors.white,
+            // stessa scritta delle altre della home (il campo userebbe quella piu' spaziata del tema)
+            style: scritta.copyWith(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: t.t('traccia_spedizione'),
+              hintStyle: scritta,
+              filled: false,
+              isCollapsed: true,
+              border: senzaBordo,
+              enabledBorder: senzaBordo,
+              focusedBorder: senzaBordo,
+            ),
+          ),
+        ),
+        // fotocamera: legge il QR col MOS o il codice a barre del corriere
+        Tooltip(
+          message: t.t('inquadra_codice'),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _leggiCodice,
+            child: const Padding(padding: EdgeInsets.all(3), child: Icon(Symbols.qr_code_scanner, color: Colors.white, size: 22)),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// Testata: sfumatura unica dal blu allo sfondo, logo e contatti, saluto, Traccia e i quattro pulsanti
+  Widget _testata(Testi t, List<Widget> pulsanti, bool larga) {
+    final scuro = context.temaScuro;
+    final fondo = ColoriHome.fondo(context);
     final nome = '${_io?['nome_completo'] ?? ''}'.trim().split(RegExp(r'\s+')).first;
+    final codice = '${_io?['codice'] ?? ''}'.trim();
+    return Stack(children: [
+      Positioned.fill(
+        child: LayoutBuilder(
+          builder: (_, k) => DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Stile.blu, Stile.blu, fondo, fondo],
+                // blu pieno fino a 165 nel chiaro, 125,8 nello scuro, poi sfuma fino allo sfondo
+                stops: [0, ((scuro ? 125.8 : 165.0) / k.maxHeight).clamp(0.0, 1.0), 1, 1],
+              ),
+            ),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Column(children: [
+              Row(children: [
+                Image.asset('assets/immagini/logo_scuro.png', height: 48, semanticLabel: "Doc's & Parcels"),
+                const Spacer(),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  _contatto(CorniceApp.telefono, Uri(scheme: 'tel', path: CorniceApp.telefono.replaceAll(' ', ''))),
+                  const SizedBox(height: 6),
+                  _contatto(CorniceApp.email, Uri(scheme: 'mailto', path: CorniceApp.email)),
+                ]),
+              ]),
+              const SizedBox(height: 24),
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${t.t('ciao')} $nome',
+                        style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
+                    Text('${t.t('codice_cliente')} ${codice.isEmpty ? '-' : codice}',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+                  ]),
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: Notifiche.nonLette,
+                  builder: (context, numero, _) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _io == null ? null : () => _apri(const SchermataNotifiche()),
+                    child: Badge(
+                      isLabelVisible: numero > 0,
+                      backgroundColor: Stile.rosso,
+                      textColor: Colors.white,
+                      label: Text(numero > 99 ? '99+' : '$numero'),
+                      child: const Icon(Symbols.notifications, color: Colors.white, size: 26),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                // tre lineette: aprono quello che apriva l'avatar (Il mio profilo)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _io == null ? null : () => _apri(const SchermataMioProfilo()),
+                  child: const Icon(Symbols.menu, color: Stile.verde, size: 28), // nota 434 V50 V35: lineette verdi
+                ),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          _campoTraccia(t),
+          const SizedBox(height: 22),
+          if (larga)
+            Row(children: [
+              for (var i = 0; i < pulsanti.length; i++) ...[
+                if (i > 0) const SizedBox(width: 14),
+                Expanded(child: pulsanti[i]),
+              ],
+            ])
+          else
+            for (var r = 0; r < 2; r++) ...[
+              if (r > 0) const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: pulsanti[r * 2]),
+                const SizedBox(width: 14),
+                Expanded(child: pulsanti[r * 2 + 1]),
+              ]),
+            ],
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _contenuto(Testi t) {
     final voci = [
       (const Icon(Symbols.package_2) as Widget, t.t('home_spedizione'), const SchermataNuovaSpedizione() as Widget),
       (const Icon(Symbols.calculate), t.t('home_preventivo'), const SchermataPreventivo() as Widget),
       // nota 434 V29: «Ritiri» apre l'elenco, con «Prenota un nuovo ritiro» in alto
-      (const IconaRitiro(size: 26), t.t('ritiri'), const SchermataRitiri() as Widget),
+      (const IconaRitiro(size: 20), t.t('ritiri'), const SchermataRitiri() as Widget),
       (const Icon(Symbols.list_alt), t.t('le_mie_spedizioni'), const SchermataLeMieSpedizioni() as Widget),
     ];
-    final prepagato = _credito?['attivo'] == true;
-    final codice = '${_io?['codice'] ?? ''}'.trim();
     // iPad: i quattro pulsanti su una riga
     final larga = MediaQuery.of(context).size.width >= 700;
     final pulsanti = [
       for (final (icona, testo, schermata) in voci) _pulsanteVerde(icona, testo, () => _apri(schermata)),
     ];
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
-      Text('${t.t('ciao')} $nome', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.testo)),
-      const SizedBox(height: 2),
-      Text('${t.t('codice_cliente')} ${codice.isEmpty ? '-' : codice}', style: TextStyle(color: Stile.grigio, fontSize: 14)),
-      const SizedBox(height: 14),
-      if (prepagato) ...[
-        _riquadroBlu(
-            titolo: t.t('saldo'),
-            importo: euro((_credito?['saldo'] as num?) ?? 0, t.lingua),
-            sotto: '${t.t('ricarica_credito')} · ${t.t('movimenti')}',
-            onTap: () => _apri(_sezionePagamenti(scheda: 1))),
-        const SizedBox(height: _spazio),
-      ] else if (_haFatture) ...[
-        _riquadroBlu(
-            titolo: t.t('fatture_da_pagare_titolo'),
-            importo: euro(_totaleDaPagare, t.lingua),
-            sotto: _fattureDaPagare > 0
-                ? '$_fattureDaPagare ${t.t('da_pagare').toLowerCase()} · ${t.t('paga')}'
-                : t.t('fatture'),
-            onTap: () => _apri(_sezionePagamenti())),
-        const SizedBox(height: _spazio),
-      ],
-      if (larga)
-        Row(children: [
-          for (var i = 0; i < pulsanti.length; i++) ...[
-            if (i > 0) const SizedBox(width: _spazio),
-            Expanded(child: pulsanti[i]),
-          ],
-        ])
-      else
-        for (var r = 0; r < 2; r++) ...[
-          if (r > 0) const SizedBox(height: _spazio),
-          Row(children: [
-            Expanded(child: pulsanti[r * 2]),
-            const SizedBox(width: _spazio),
-            Expanded(child: pulsanti[r * 2 + 1]),
+    final box = _box(t);
+    return ListView(padding: EdgeInsets.zero, children: [
+      _testata(t, pulsanti, larga),
+      // il box sta sotto la testata (cosi' la sfumatura non cambia): 10 + 4 = 14 dai pulsanti
+      if (box != null) Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: box),
+      if (_ultime.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 8),
+              child: Text(t.t('ultime_spedizioni'),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ColoriHome.verde(context))),
+            ),
+            for (final riga in _ultime) Padding(padding: const EdgeInsets.only(bottom: 12), child: _scorrevole(riga)),
           ]),
-        ],
-      if (_ultime.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        Text(t.t('ultime_spedizioni'),
-            style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 15)),
-        const SizedBox(height: 8),
-        for (final riga in _ultime)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _scorrevole(riga),
-          ),
-      ],
+        ),
     ]);
   }
 
@@ -365,8 +552,24 @@ class SchermataProfiloState extends State<SchermataProfilo> {
   }
 }
 
-/// Nota 373 V18: una delle ultime spedizioni. MOS e data, mittente e destinatario, servizio
-/// con la sua striscia e lo stato; una freccina a destra, si apre toccando la card.
+/// Nota 434 V50 V33: colori della home della V50 V32. Nel tema scuro il grigio nuovo.
+class ColoriHome {
+  static const grigio = Color(0xFF4A4E55);
+  static const grigioCard = Color(0xFF555A62);
+  static const grigioRiga = Color(0xFF666B74);
+
+  static Color fondo(BuildContext c) => c.temaScuro ? grigio : Colors.white;
+  static Color superficie(BuildContext c) => c.temaScuro ? grigioCard : Colors.white;
+  static Color riga(BuildContext c) => c.temaScuro ? grigioRiga : const Color(0xFFE3E5E8);
+  static Color testo(BuildContext c) => c.temaScuro ? Colors.white : Stile.blu;
+  static Color tenue(BuildContext c) => c.temaScuro ? const Color(0xFFD0D3D8) : const Color(0xFF6B6F78);
+  static Color blu(BuildContext c) => c.temaScuro ? const Color(0xFF9FA8DA) : Stile.blu;
+  static Color verde(BuildContext c) => c.temaScuro ? Stile.verde : Stile.verdePulsanti;
+}
+
+/// Nota 434 V50 V33: una delle ultime spedizioni, come nella V50 V32. In alto data a sinistra,
+/// MOS a gruppi al centro (senza la parola «MOS»), stato a destra solo scritto; sotto Da, A e Servizio.
+/// Si apre toccando la card.
 class _UltimaSpedizione extends StatelessWidget {
   const _UltimaSpedizione({required this.riga, required this.apri, this.testoRichiesta = ''});
 
@@ -378,100 +581,118 @@ class _UltimaSpedizione extends StatelessWidget {
 
   static const _arancio = Color(0xFFFF9800);
 
-  static Color _colore(String? esadecimale) {
-    final testo = (esadecimale ?? '').replaceAll('#', '').trim();
-    final valore = int.tryParse(testo, radix: 16);
-    if (testo.length != 6 || valore == null) return Stile.grigio;
-    return Color(0xFF000000 | valore);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
-    final c = context.colori;
+    final scuro = context.temaScuro;
+    final testo = ColoriHome.testo(context);
+    final tenue = ColoriHome.tenue(context);
     final id = riga['id'] as int?;
     final tipo = '${riga['tipo']}';
     final lavorazione = riga['da_pagare'] == true || tipo == 'richiesta';
-    final colore = lavorazione ? _arancio : _colore(riga['colore'] as String?);
-    final scuro = context.temaScuro ? colore : (Color.lerp(colore, Colors.black, 0.35) ?? colore);
     final stato = lavorazione ? t.t('in_lavorazione') : '${riga['stato'] ?? ''}'.trim();
+    // Nota 434 V50 V35: lo stato ha il colore del codice di tracking del gestionale (lo manda il server);
+    // senza colore restano il verde (consegnata) e il blu di prima
+    final daServer = _coloreServer(riga['colore']);
+    final coloreStato = lavorazione
+        ? _arancio
+        : daServer ??
+            (riga['consegnata'] == true ? ColoriHome.verde(context) : ColoriHome.blu(context));
     final servizio = '${riga['servizio'] ?? ''}'.trim();
-    return CardApp(
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-      onTap: id == null ? null : () => apri(SchermataDettaglioSpedizione(id: id, vecchia: tipo == 'vecchia')),
-      child: Row(children: [
-        Expanded(
+    final vettore = '${riga['vettore'] ?? ''}'.trim();
+    final grezzo = vettore.isNotEmpty ? vettore : (servizio.isEmpty ? '' : servizio.split(' ').last);
+    // mai tutto maiuscolo: le sigle corte (DHL, UPS, SDA, BRT) restano, FEDEX -> FedEx, il resto con le maiuscole giuste
+    final corriere = grezzo.toLowerCase() == 'fedex'
+        ? 'FedEx'
+        : grezzo.length <= 3
+            ? grezzo.toUpperCase()
+            : Api.nomeProprio(grezzo);
+    String chiDove(dynamic nome, dynamic citta) {
+      String pulito(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
+      return [pulito(nome), pulito(citta)].where((v) => v.isNotEmpty).join(', ');
+    }
+
+    Widget colonna(String etichetta, String valore) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(etichetta, style: TextStyle(fontSize: 10.5, color: tenue)),
+          Text(valore, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: testo)),
+        ]);
+
+    return Container(
+      decoration: BoxDecoration(
+          color: ColoriHome.superficie(context),
+          borderRadius: Stile.angoli,
+          border: Border.all(color: ColoriHome.riga(context))),
+      child: Material(
+        type: MaterialType.transparency,
+        // cifre proporzionali come nel resto della home (Material rimetterebbe quelle del tema)
+        textStyle: DefaultTextStyle.of(context).style,
+        child: InkWell(
+          onTap: id == null ? null : () => apri(SchermataDettaglioSpedizione(id: id, vecchia: tipo == 'vecchia')),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
-                child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: 'MOS ', style: TextStyle(color: c.grigioLeggero, fontWeight: FontWeight.w500)),
-                      TextSpan(text: _mos(riga['mos'] ?? riga['id'])),
-                    ]),
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: c.testo)),
-              ),
-              if (riga['data'] != null) Text('${riga['data']}', style: TextStyle(color: Stile.grigio, fontSize: 13)),
-            ]),
-            const SizedBox(height: 6),
-            _lato(context, t.t('mittente'), riga['mittente'], riga['mitt_cap'], riga['mitt_citta'],
-                riga['mitt_nazione'] ?? riga['mitt_codice_nazione']),
-            _lato(context, t.t('destinatario'), riga['destinatario'], riga['dest_cap'], riga['dest_citta'],
-                riga['dest_nazione'] ?? riga['dest_codice_nazione']),
-            const SizedBox(height: 2),
-            Row(children: [
-              if (servizio.isNotEmpty) ...[
-                StrisciaServizio(colore: StrisciaServizio.daTesto(riga['colore_servizio']), larghezza: 24, altezza: 16),
-                const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+              decoration: BoxDecoration(
+                  color: ColoriHome.blu(context).withValues(alpha: scuro ? 0.16 : 0.06),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(2))),
+              child: Row(children: [
                 Expanded(
-                  child: Text(servizio,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.testo)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('${riga['data'] ?? ''}',
+                        style: TextStyle(fontSize: 13.5, color: tenue, fontWeight: FontWeight.w500)),
+                  ),
                 ),
-              ] else
-                const Spacer(),
-              // lo stato sempre a destra (fino a mezza riga, poi va a capo)
-              if (stato.isNotEmpty)
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.42),
-                  child: Text(stato,
-                      maxLines: 2,
-                      textAlign: TextAlign.right,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: scuro, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(_mos(riga['mos'] ?? riga['id']),
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: testo)),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(stato,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: coloreStato)),
+                  ),
                 ),
-            ]),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: colonna(t.t('home_da'), chiDove(riga['mittente'], riga['mitt_citta']))),
+                Expanded(child: colonna(t.t('home_a'), chiDove(riga['destinatario'], riga['dest_citta']))),
+                if (corriere.isNotEmpty)
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(t.t('servizio'), style: TextStyle(fontSize: 10.5, color: tenue)),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(
+                          width: 10,
+                          height: 7,
+                          decoration: BoxDecoration(
+                              color: StrisciaServizio.daTesto(riga['colore_servizio']), borderRadius: Stile.angoli)),
+                      const SizedBox(width: 4),
+                      Text(corriere, style: TextStyle(fontSize: 12, color: testo)),
+                    ]),
+                  ]),
+              ]),
+            ),
             // Nota 434 V4: richiesta di eliminazione in corso, come nella lista e nella scheda
-            if (riga['eliminazione_richiesta'] == true) ...[
-              const SizedBox(height: 6),
-              RiquadroEliminazioneRichiesta(testo: testoRichiesta),
-            ],
+            if (riga['eliminazione_richiesta'] == true)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                child: RiquadroEliminazioneRichiesta(testo: testoRichiesta),
+              ),
           ]),
         ),
-        Icon(Icons.chevron_right, color: Stile.grigio),
-      ]),
+      ),
     );
   }
 
-  Widget _lato(BuildContext context, String etichetta, dynamic nome, dynamic cap, dynamic citta, dynamic nazione) {
-    String pulito(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
-    final chi = pulito(nome);
-    final luogo = [cap == null ? '' : '$cap'.trim(), pulito(citta)].where((v) => v.isNotEmpty).join(' ');
-    final dove = [luogo, pulito(nazione)].where((v) => v.isNotEmpty).join(' · ');
-    if (chi.isEmpty && dove.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 92, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 12))),
-        Expanded(
-          child: Text([chi, dove].where((v) => v.isNotEmpty).join(' · '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: context.colori.testo)),
-        ),
-      ]),
-    );
+  static Color? _coloreServer(dynamic esadecimale) {
+    final testo = '${esadecimale ?? ''}'.replaceAll('#', '').trim();
+    final valore = int.tryParse(testo, radix: 16);
+    if (testo.length != 6 || valore == null) return null;
+    return Color(0xFF000000 | valore);
   }
 
   /// MOS a gruppi: 5557171 -> 555 7171

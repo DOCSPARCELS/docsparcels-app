@@ -7,6 +7,8 @@ import 'package:path_provider/path_provider.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../widget/barra.dart';
+import '../widget/fatture_card.dart';
+import '../widget/pulsanti.dart';
 import '../testi.dart';
 import '../widget/riquadro_bonifico.dart';
 import 'dettaglio_spedizione.dart';
@@ -132,8 +134,19 @@ Future<void> apriPdfFattura(BuildContext context, String indirizzo, String numer
   }
 }
 
-Color _coloreFattura(Map<String, dynamic> f) =>
-    f['stato'] == 'pagata' ? Stile.verde : (f['scaduta'] == true ? Stile.rosso : _arancio);
+/// Nota 434 V50 V35: «Pagata» verde, «Da pagare» (e «Scaduta») rosso; la nota di credito resta arancione
+Color _coloreFattura(BuildContext context, Map<String, dynamic> f) => f['stato'] == 'pagata'
+    ? ColoriCard.verde(context)
+    : (f['nota_credito'] == true ? _arancio : ColoriCard.rosso(context));
+
+/// Da pagare: importo in rosso
+bool _daPagare(Map<String, dynamic> f) => f['nota_credito'] != true && f['stato'] != 'pagata';
+
+/// Nota 434 V50 V36 V2: niente «FT», si scrive «Fattura 412»; la nota di credito resta come arriva («NC 20»)
+String _numeroFattura(Map<String, dynamic> f, Testi t) {
+  final numero = Api.numeroFattura(f['numero']);
+  return f['nota_credito'] == true || numero.startsWith('NC') ? numero : '${t.t('fattura')} $numero';
+}
 
 String _statoFattura(Map<String, dynamic> f, Testi t) => f['nota_credito'] == true
     ? t.t('nota_credito')
@@ -359,58 +372,68 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
                                 padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()));
                           }
                           final f = _righe[i];
-                          final colore = _coloreFattura(f);
                           Future<void> apriDettaglio() async {
                             final cambiato = await Navigator.of(context).push<bool>(
                                 MaterialPageRoute(builder: (_) => SchermataFattura(id: f['id'] as int)));
                             if (cambiato == true) widget.cambiato();
                           }
 
-                          return _Riquadro(
-                            onTap: apriDettaglio,
-                            stretto: true,
-                            child: Row(children: [
-                              if (_pagabile(f))
-                                Checkbox(
-                                  value: _scelte.contains(f['id']),
-                                  activeColor: Stile.verde,
-                                  onChanged: (_) => _scegli(f),
-                                ),
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text('${t.t('fattura')} ${Api.numeroFattura(f['numero'])}',
-                                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                                  Text(
-                                      '${_data(f['data'])}${f['scadenza'] != null && f['stato'] != 'pagata' ? ' · ${t.t('scadenza')} ${_data(f['scadenza'])}' : ''}',
-                                      style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                          // Nota 434 V50 V35 (card_le_mie_fatture): in alto data, numero e stato; al centro
+                          // scadenza o data di pagamento; in basso l'icona PDF e l'importo, rosso se da pagare.
+                          // Il numero delle spedizioni non arriva dal server: non si mostra.
+                          final pagamento = f['stato'] == 'pagata'
+                              ? (f['pagata_il'] != null ? '${t.t('pagata_il')} ${_data(f['pagata_il'])}' : '')
+                              : (f['scadenza'] != null ? '${t.t('scadenza')} ${_data(f['scadenza'])}' : '');
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 24),
+                            child: CardConFascia(
+                              onTap: apriDettaglio,
+                              sinistra: _data(f['data']),
+                              centro: _numeroFattura(f, t),
+                              destra: StatoCard(_statoFattura(f, t), colore: _coloreFattura(context, f)),
+                              corpo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                if (pagamento.isNotEmpty) EtichettaValore(t.t('fatture_pagamento'), [pagamento]),
+                                const SizedBox(height: 10),
+                                Row(children: [
+                                  // Nota 373 V5: fatture scelte per pagarle insieme (resta com'era)
+                                  if (_pagabile(f))
+                                    SizedBox(
+                                      width: 36,
+                                      height: 32,
+                                      child: Checkbox(
+                                        value: _scelte.contains(f['id']),
+                                        activeColor: Stile.verde,
+                                        visualDensity: VisualDensity.compact,
+                                        onChanged: (_) => _scegli(f),
+                                      ),
+                                    ),
+                                  // Nota 373 V6: il PDF si apre subito
+                                  if (f['pdf'] != null)
+                                    InkWell(
+                                      onTap: _pdfAperto != null
+                                          ? null
+                                          : () async {
+                                              setState(() => _pdfAperto = f['id']);
+                                              await apriPdfFattura(context, '${f['pdf']}', '${f['numero']}');
+                                              if (mounted) setState(() => _pdfAperto = null);
+                                            },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 2),
+                                        child: _pdfAperto == f['id']
+                                            ? const SizedBox(
+                                                width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                                            : Tooltip(message: t.t('apri_pdf'), child: const IconaPdf(altezza: 26)),
+                                      ),
+                                    ),
+                                  const Spacer(),
+                                  Text(_euro(f['totale'] as num?, t),
+                                      style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: _daPagare(f) ? ColoriCard.rosso(context) : context.colori.testo)),
                                 ]),
-                              ),
-                              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                Text(_euro(f['totale'] as num?, t), style: const TextStyle(fontWeight: FontWeight.w600)),
-                                Text(_statoFattura(f, t), style: TextStyle(color: colore, fontSize: 12)),
                               ]),
-                              // Nota 373 V6: PDF subito, freccia (o tutta la riga) per il dettaglio
-                              if (f['pdf'] != null)
-                                IconButton(
-                                  tooltip: t.t('apri_pdf'),
-                                  visualDensity: VisualDensity.compact,
-                                  icon: _pdfAperto == f['id']
-                                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                                      : const Icon(Icons.picture_as_pdf_outlined, color: Stile.rossoLeggero),
-                                  onPressed: _pdfAperto != null
-                                      ? null
-                                      : () async {
-                                          setState(() => _pdfAperto = f['id']);
-                                          await apriPdfFattura(context, '${f['pdf']}', '${f['numero']}');
-                                          if (mounted) setState(() => _pdfAperto = null);
-                                        },
-                                ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(Icons.chevron_right, color: Stile.grigio),
-                                onPressed: apriDettaglio,
-                              ),
-                            ]),
+                            ),
                           );
                         },
                       ),
@@ -420,7 +443,8 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
       if (_scelte.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: ElevatedButton(
+          // nota 434 V50 V36 V2: verde pieno in rilievo
+          child: PulsanteInRilievo(
             onPressed: _pagaScelte,
             child: Text('${t.t('paga')} ${_scelte.length} · ${_euro(_totaleScelte, t)}'),
           ),
@@ -496,6 +520,105 @@ class _SchermataFatturaState extends State<SchermataFattura> {
     }
   }
 
+  /// Nota 434 V50 V35 (dettaglio_fattura): card con data e stato e scadenza; card importi
+  /// (imponibile, IVA, totale rosso se da pagare); «Scarica PDF» grigio a tutta larghezza; righe.
+  /// «Intestata a» e le spedizioni (data · MOS · importo) non arrivano dal server: restano le righe
+  /// della fattura com'erano. Il pulsante «Paga» c'era gia' e resta (da confermare con Luca).
+  Widget _corpo(BuildContext context, Testi t, Map<String, dynamic> f) {
+    final righe = ((f['righe'] as List?) ?? []).cast<Map<String, dynamic>>();
+    num somma(String campo) => righe.fold<num>(0, (s, r) => s + ((r[campo] as num?) ?? 0));
+    final aliquote = righe.map((r) => r['aliquota']).whereType<num>().toSet();
+    final aliquota = aliquote.length == 1
+        ? ' ${aliquote.first == aliquote.first.roundToDouble() ? aliquote.first.toStringAsFixed(0) : aliquote.first}%'
+        : '';
+    final daPagare = _daPagare(f);
+    final colonne = [
+      if (f['stato'] != 'pagata') EtichettaValore(t.t('scadenza'), [_data(f['scadenza'])], grassetto: true),
+      if (f['pagata_il'] != null) EtichettaValore(t.t('pagata_il'), [_data(f['pagata_il'])], grassetto: true),
+    ];
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      CardConFascia(
+        sinistra: _data(f['data']),
+        destra: StatoCard(_statoFattura(f, t), colore: _coloreFattura(context, f)),
+        corpo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final c in colonne) Expanded(child: c),
+            if (colonne.length == 1) const Spacer(),
+          ]),
+          if (f['causale'] != null) ...[
+            if (colonne.isNotEmpty) const SizedBox(height: 10),
+            EtichettaValore(t.t('causale'), ['${f['causale']}']),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 24),
+      RiquadroCard(
+        child: Column(children: [
+          if (righe.isNotEmpty) ...[
+            RigaCard(t.t('fatture_imponibile'), _euro(somma('imponibile'), t)),
+            RigaCard('${t.t('iva')}$aliquota', _euro(somma('iva'), t)),
+          ],
+          RigaCard(t.t('totale'), _euro(f['totale'] as num?, t),
+              grande: true, colore: daPagare ? ColoriCard.rosso(context) : null),
+          if (((f['acconti'] as num?) ?? 0) > 0) RigaCard(t.t('acconti'), _euro(f['acconti'] as num?, t)),
+          if (((f['da_pagare'] as num?) ?? 0) > 0) RigaCard(t.t('da_pagare'), _euro(f['da_pagare'] as num?, t)),
+        ]),
+      ),
+      const SizedBox(height: 24),
+      // «Scarica PDF»: senza bordo, fondo grigio come la fascia delle card (come «Etichetta»)
+      Material(
+        color: context.colori.fascia,
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        child: InkWell(
+          borderRadius: Stile.angoli,
+          onTap: _pdf ? null : _apriPdf,
+          child: SizedBox(
+            height: 50,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              _pdf
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const IconaPdf(altezza: 24),
+              const SizedBox(width: 10),
+              Text(t.t('fatture_scarica_pdf'),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.colori.testo)),
+            ]),
+          ),
+        ),
+      ),
+      if (f['pagamento'] != null) ...[
+        const SizedBox(height: 12),
+        // nota 434 V50 V36 V2: «Paga» resta, verde pieno in rilievo
+        PulsanteInRilievo(onPressed: _paga, child: Text('${t.t('paga')} ${_euro(f['da_pagare'] as num?, t)}')),
+      ],
+      if (righe.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        RiquadroCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(t.t('righe_fattura'),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ColoriCard.tenue(context))),
+            ),
+            for (final r in righe)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: context.colori.bordo))),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Text(
+                        '${r['descrizione'] ?? ''}${r['spedizioni'] is num && (r['spedizioni'] as num) > 0 ? ' (${r['spedizioni']})' : ''}',
+                        style: TextStyle(fontSize: 13, color: context.colori.testo)),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(_euro(r['importo'] as num?, t), style: TextStyle(fontSize: 13, color: context.colori.testo)),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
@@ -506,60 +629,15 @@ class _SchermataFatturaState extends State<SchermataFattura> {
         if (!fatto) Navigator.of(context).pop(_cambiato);
       },
       child: Scaffold(
-        appBar: barraApp(context, titolo: f == null ? t.t('fattura') : '${t.t('fattura')} ${Api.numeroFattura(f['numero'])}'),
+        appBar: barraApp(context, titolo: f == null
+            ? t.t('fattura')
+            : (_numeroFattura(f, t).startsWith('NC') ? '${t.t('fattura')} ${_numeroFattura(f, t)}' : _numeroFattura(f, t))),
         body: SafeArea(
           child: _attesa && f == null
               ? const Center(child: CircularProgressIndicator())
               : _errore != null
                   ? _Errore(testo: _errore!, riprova: _carica)
-                  : ListView(padding: const EdgeInsets.all(16), children: [
-                      Row(children: [
-                        // nota 373 V13: solo la scritta, senza riquadro
-                        Text(_statoFattura(f!, t),
-                            style: TextStyle(color: _coloreFattura(f), fontWeight: FontWeight.w600)),
-                        const Spacer(),
-                        Text(_euro(f['totale'] as num?, t),
-                            style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
-                      ]),
-                      const SizedBox(height: 16),
-                      _Riga(t.t('data'), _data(f['data'])),
-                      if (f['stato'] != 'pagata') _Riga(t.t('scadenza'), _data(f['scadenza'])),
-                      if (f['pagata_il'] != null) _Riga(t.t('pagata_il'), _data(f['pagata_il'])),
-                      if (((f['acconti'] as num?) ?? 0) > 0) _Riga(t.t('acconti'), _euro(f['acconti'] as num?, t)),
-                      if (((f['da_pagare'] as num?) ?? 0) > 0) _Riga(t.t('da_pagare'), _euro(f['da_pagare'] as num?, t)),
-                      if (f['causale'] != null) _Riga(t.t('causale'), '${f['causale']}'),
-                      const SizedBox(height: 16),
-                      _Titolo(t.t('righe_fattura')),
-                      for (final r in ((f['righe'] as List?) ?? []).cast<Map<String, dynamic>>())
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(
-                              child: Text(
-                                  '${r['descrizione'] ?? ''}${r['spedizioni'] is num && (r['spedizioni'] as num) > 0 ? ' (${r['spedizioni']})' : ''}',
-                                  style: const TextStyle(fontSize: 13)),
-                            ),
-                            Text(_euro(r['importo'] as num?, t), style: const TextStyle(fontSize: 13)),
-                          ]),
-                        ),
-                      const SizedBox(height: 20),
-                      // nota 373 V13: scritta senza bordo con l'icona del PDF rosso Adobe
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          style: TextButton.styleFrom(foregroundColor: context.colori.testo),
-                          icon: _pdf
-                              ? const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.picture_as_pdf, size: 30, color: Color(0xFFFA0F00)),
-                          label: Text(t.t('apri_pdf'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                          onPressed: _pdf ? null : _apriPdf,
-                        ),
-                      ),
-                      if (f['pagamento'] != null) ...[
-                        const SizedBox(height: 12),
-                        ElevatedButton(onPressed: _paga, child: Text('${t.t('paga')} ${_euro(f['da_pagare'] as num?, t)}')),
-                      ],
-                    ]),
+                  : _corpo(context, t, f!),
         ),
       ),
     );
@@ -794,26 +872,11 @@ class _CreditoState extends State<_Credito> with AutomaticKeepAliveClientMixin {
 
 // ---------------------------------------------------------------------- pezzi comuni
 
-class _Titolo extends StatelessWidget {
-  const _Titolo(this.testo);
-
-  final String testo;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
-      );
-}
-
 class _Riquadro extends StatelessWidget {
-  const _Riquadro({required this.child, this.onTap, this.stretto = false});
+  const _Riquadro({required this.child, this.onTap});
 
   final Widget child;
   final VoidCallback? onTap;
-
-  /// Meno spazio ai lati: righe con caselle e pulsanti a icona
-  final bool stretto;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -822,32 +885,13 @@ class _Riquadro extends StatelessWidget {
           borderRadius: Stile.angoli,
           onTap: onTap,
           child: Container(
-            padding: stretto ? const EdgeInsets.fromLTRB(4, 8, 0, 8) : const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
                 color: context.colori.card, border: Border.all(color: context.colori.bordo), borderRadius: Stile.angoli),
             child: child,
           ),
         ),
       );
-}
-
-class _Riga extends StatelessWidget {
-  const _Riga(this.etichetta, this.valore);
-
-  final String etichetta;
-  final String valore;
-
-  @override
-  Widget build(BuildContext context) {
-    if (valore.trim().isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 120, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 13))),
-        Expanded(child: Text(valore, style: const TextStyle(fontSize: 13))),
-      ]),
-    );
-  }
 }
 
 class _Errore extends StatelessWidget {

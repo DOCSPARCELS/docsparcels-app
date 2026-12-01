@@ -52,6 +52,8 @@ class AppDocsParcels extends StatelessWidget {
           title: "Doc's & Parcels",
           debugShowCheckedModeBanner: false,
           navigatorKey: Notifiche.navigatore,
+          // nota 434 V50 V33: la home sa quando e' in vista (telefono ed email nella sua testata)
+          navigatorObservers: [CorniceApp.osservatore],
           theme: Stile.tema(scuro: false),
           darkTheme: Stile.tema(scuro: true),
           themeMode: tema,

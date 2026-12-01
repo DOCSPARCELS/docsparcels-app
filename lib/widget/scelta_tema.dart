@@ -16,6 +16,7 @@ class SceltaTema extends StatelessWidget {
   final bool iconeColorate;
 
   static const _arancione = Color(0xFFFF9800);
+
   static const _lunaScura = Color(0xFF37474F);
   static const _lunaChiara = Color(0xFFFFF59D);
 
@@ -34,8 +35,9 @@ class SceltaTema extends StatelessWidget {
           Expanded(
             child: TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: modo == valore ? c.testo : Stile.grigio,
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                // Nota 434 V50 V35: nel profilo le scritte tutte nel colore del testo, la scelta in grassetto
+                foregroundColor: modo == valore || iconeColorate ? c.testo : Stile.grigio,
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
                 minimumSize: const Size(0, 44),
               ),
               onPressed: () => TemaApp.imposta(valore),
@@ -61,7 +63,9 @@ class SceltaTema extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(testo,
                         maxLines: 1,
-                        style: TextStyle(fontWeight: modo == valore ? FontWeight.w700 : FontWeight.w500)),
+                        style: TextStyle(
+                            fontSize: iconeColorate ? 13 : null,
+                            fontWeight: modo == valore ? FontWeight.w700 : (iconeColorate ? FontWeight.w400 : FontWeight.w500))),
                   ),
                 ),
               ]),

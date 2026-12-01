@@ -4,6 +4,8 @@ import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
+import '../widget/fatture_card.dart';
+import '../widget/pulsanti.dart';
 import 'entrata.dart';
 import 'prenota_ritiro.dart';
 import 'scheda_ritiro.dart';
@@ -87,11 +89,15 @@ class _SchermataRitiriState extends State<SchermataRitiri> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            // nota 434 V50 V36 V2: verde pieno in rilievo
+            child: PulsanteInRilievo(
+              altezza: 52,
               onPressed: _nuovo,
-              icon: const Icon(Icons.add_circle_outline),
-              label: Text(t.t('prenota_nuovo_ritiro'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.add_circle_outline),
+                const SizedBox(width: 8),
+                Flexible(child: Text(t.t('prenota_nuovo_ritiro'), style: const TextStyle(fontWeight: FontWeight.w700))),
+              ]),
             ),
           ),
           Padding(
@@ -138,7 +144,7 @@ class _SchermataRitiriState extends State<SchermataRitiri> {
         child: ListView.separated(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           itemCount: _righe.length + (_attesa ? 1 : 0),
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 24), // nota 434 V50 V35
           itemBuilder: (_, i) => i < _righe.length
               ? _riga(t, i)
               : const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
@@ -154,57 +160,25 @@ class _SchermataRitiriState extends State<SchermataRitiri> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => SchermataSchedaRitiro(ritiro: r)));
   }
 
+  /// Nota 434 V50 V35 (card_i_miei_ritiri_V2): in alto giorno, numero di prenotazione e stato;
+  /// al centro «Ritiro presso» con l'indirizzo su una riga; in basso il vettore. Niente orari.
+  /// Si apre toccando la card.
   Widget _riga(Testi t, int indice) {
     final r = _righe[indice];
-    final c = context.colori;
-    final stato = testoStatoRitiro(t, r);
-    final luogo = indirizzoRitiro(r);
-    final prenotazione = _testo(r['prenotazione']);
-    final dati = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Text([_testo(r['giorno']), _testo(r['vettore'])].where((v) => v.isNotEmpty).join(' · '),
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.testo)),
-          ),
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.42),
-            child: Text(stato,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: coloreStatoRitiro(context, r))),
-          ),
-        ]),
-        if (luogo.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(luogo, style: TextStyle(fontSize: 13, color: Stile.grigio)),
+    final luogo = indirizzoRitiro(r, unaRiga: true);
+    final vettore = nomeVettore(_testo(r['vettore']));
+    return CardConFascia(
+      onTap: () => _apri(r),
+      sinistra: _testo(r['giorno']),
+      centro: _testo(r['prenotazione']),
+      destra: StatoCard(testoStatoRitiro(t, r), colore: coloreStatoRitiro(context, r)),
+      corpo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        EtichettaValore(t.t('ritiri_presso'), [luogo]),
+        if (vettore.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(vettore, style: TextStyle(fontSize: 13, color: context.colori.testo)),
         ],
-        if (prenotazione.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '${t.t('prenotazione_ritiro')} ', style: TextStyle(color: Stile.grigio)),
-              TextSpan(text: prenotazione, style: TextStyle(color: c.testo, fontWeight: FontWeight.w600)),
-            ]),
-            style: const TextStyle(fontSize: 13),
-          ),
-        ],
-    ]);
-    // Nota 373 V29: la freccina come nelle ultime spedizioni della home
-    return Material(
-      color: c.card,
-      // Nota 434 V20: bordo sottile, nel tema scuro la scheda ha lo stesso grigio del fondo
-      shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: c.bordo)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _apri(r),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
-          child: Row(children: [Expanded(child: dati), Icon(Icons.chevron_right, color: Stile.grigio)]),
-        ),
-      ),
+      ]),
     );
   }
 }

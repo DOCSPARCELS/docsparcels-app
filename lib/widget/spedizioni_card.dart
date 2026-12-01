@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+
+import '../servizi/api.dart';
+import '../stile.dart';
+
+/// Nota 434 V50 V35: pezzi comuni della lista «Le mie spedizioni» e del dettaglio.
+
+/// Grigio delle scritte secondarie, come nella home
+Color spedizioniTenue(BuildContext c) => c.temaScuro ? const Color(0xFFD0D3D8) : const Color(0xFF6B6F78);
+
+/// '#RRGGBB' del server -> colore; null se manca o non e' valido
+Color? spedizioniColore(dynamic esadecimale) {
+  final testo = '${esadecimale ?? ''}'.replaceAll('#', '').trim();
+  final valore = int.tryParse(testo, radix: 16);
+  if (testo.length != 6 || valore == null) return null;
+  return Color(0xFF000000 | valore);
+}
+
+/// MOS a gruppi: 5557171 -> 555 7171
+String spedizioniMos(dynamic v) {
+  final s = '$v';
+  return s.length == 7 ? '${s.substring(0, 3)} ${s.substring(3)}' : s;
+}
+
+/// Nome del vettore mai tutto maiuscolo: le sigle corte restano (DHL, UPS), FEDEX -> FedEx
+String spedizioniVettore(String grezzo) {
+  final v = grezzo.trim();
+  if (v.toLowerCase() == 'fedex') return 'FedEx';
+  if (v.length <= 3) return v.toUpperCase();
+  return Api.nomeProprio(v);
+}
+
+/// Card con la fascia in alto (data, numero, stato) e il contenuto sotto
+class SpedizioniCard extends StatelessWidget {
+  const SpedizioniCard({super.key, required this.fascia, required this.child, this.onTap});
+
+  final Widget? fascia;
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colori;
+    return Material(
+      color: c.card,
+      shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: c.bordo)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (fascia != null)
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              decoration: BoxDecoration(color: c.fascia, border: Border(bottom: BorderSide(color: c.bordo))),
+              child: fascia,
+            ),
+          child,
+        ]),
+      ),
+    );
+  }
+}
+
+/// Fascia: data a sinistra, numero (se c'e') al centro, stato a destra nel suo colore
+class SpedizioniFascia extends StatelessWidget {
+  const SpedizioniFascia({super.key, required this.data, this.numero, required this.stato, required this.coloreStato});
+
+  final String data;
+  final String? numero;
+  final String stato;
+  final Color coloreStato;
+
+  @override
+  Widget build(BuildContext context) {
+    final testoStato = Text(stato,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: coloreStato));
+    final testoData = Text(data, style: TextStyle(fontSize: 14, color: spedizioniTenue(context)));
+    if (numero == null) {
+      return Row(children: [
+        testoData,
+        const SizedBox(width: 12),
+        Expanded(child: Align(alignment: Alignment.centerRight, child: testoStato)),
+      ]);
+    }
+    return Row(children: [
+      Expanded(child: Align(alignment: Alignment.centerLeft, child: testoData)),
+      Text(numero!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.colori.testo)),
+      Expanded(child: Align(alignment: Alignment.centerRight, child: testoStato)),
+    ]);
+  }
+}
+
+/// «Da» o «A»: etichetta piccola, nome leggermente in grassetto, sotto le righe in grigio
+class SpedizioniLato extends StatelessWidget {
+  const SpedizioniLato({super.key, required this.etichetta, required this.nome, required this.righe, this.azione});
+
+  final String etichetta;
+  final String nome;
+  final List<String> righe;
+
+  /// Icona accanto all'etichetta (es. la mappa nel dettaglio)
+  final Widget? azione;
+
+  @override
+  Widget build(BuildContext context) {
+    final tenue = spedizioniTenue(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(etichetta, style: TextStyle(fontSize: 13, color: tenue)),
+        if (azione != null) ...[const SizedBox(width: 4), azione!],
+      ]),
+      if (nome.isNotEmpty)
+        Text(nome,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.colori.testo)),
+      for (final r in righe.where((r) => r.trim().isNotEmpty))
+        Text(r, style: TextStyle(fontSize: 13, color: tenue)),
+    ]);
+  }
+}
+
+/// «Express Worldwide ▪ DHL»: nome del servizio, quadratino del suo colore, vettore
+class SpedizioniServizio extends StatelessWidget {
+  const SpedizioniServizio(
+      {super.key, required this.servizio, required this.vettore, required this.colore, this.grassetto = false, this.aDestra = false});
+
+  final String servizio;
+  final String vettore;
+  final Color colore;
+  final bool grassetto;
+  final bool aDestra;
+
+  /// Il nome del servizio senza il vettore in fondo (se il server lo ripete)
+  static String senzaVettore(String servizio, String vettore) {
+    final s = servizio.trim();
+    final v = vettore.trim();
+    if (v.isEmpty || s.length <= v.length) return s;
+    return s.toLowerCase().endsWith(' ${v.toLowerCase()}') ? s.substring(0, s.length - v.length).trim() : s;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stile = TextStyle(
+        fontSize: 14, color: context.colori.testo, fontWeight: grassetto ? FontWeight.w600 : FontWeight.w400);
+    final nome = senzaVettore(servizio, vettore);
+    final corriere = vettore.trim().isEmpty ? '' : spedizioniVettore(vettore);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: aDestra ? WrapAlignment.end : WrapAlignment.start,
+      spacing: 8,
+      children: [
+        if (nome.isNotEmpty) Text(nome, style: stile),
+        if (corriere.isNotEmpty || nome.isNotEmpty)
+          Container(width: 14, height: 10, decoration: BoxDecoration(color: colore, borderRadius: Stile.angoli)),
+        if (corriere.isNotEmpty) Text(corriere, style: stile),
+      ],
+    );
+  }
+}

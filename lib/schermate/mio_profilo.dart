@@ -21,6 +21,7 @@ import 'profilo.dart';
 import '../widget/scelta_tema.dart';
 import '../widget/scelta_lingua.dart';
 import '../widget/preferenze_notifiche.dart';
+import '../widget/pulsanti.dart';
 import '../servizi/biometria.dart';
 
 /// Il mio profilo (nota 372): account, la mia scheda, rubrica, lingua. Come «Il mio profilo» e
@@ -405,57 +406,73 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       CardApp(
         child: Row(children: [
+        // Nota 434 V50 V35: resta la foto vera; senza foto le iniziali su un cerchio grigio chiaro
         GestureDetector(
           onTap: _foto,
           child: Stack(children: [
             CircleAvatar(
-              radius: 36,
-              backgroundColor: Stile.verdePulsanti,
+              radius: 30,
+              backgroundColor: context.temaScuro ? const Color(0xFF5D6170) : const Color(0xFFEEEFF2),
               foregroundImage: foto == null ? null : NetworkImage('${Config.indirizzo}$foto', headers: _intestazioni),
-              child: Text(iniziali.isEmpty ? '?' : iniziali, style: const TextStyle(color: Colors.white, fontSize: 22)),
+              child: Text(iniziali.isEmpty ? '?' : iniziali,
+                  style: TextStyle(
+                      color: context.temaScuro ? const Color(0xFFC8CAD0) : const Color(0xFF7A7F88),
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600)),
             ),
-            const Positioned(
-              right: 0,
-              bottom: 0,
-              child: CircleAvatar(radius: 12, backgroundColor: Stile.verde, child: Icon(Icons.edit, size: 14, color: Colors.white)),
+            Positioned(
+              right: -1,
+              bottom: -1,
+              child: CircleAvatar(
+                  radius: 11,
+                  backgroundColor: context.temaScuro ? Stile.verde : Stile.verdePulsanti,
+                  child: const Icon(Icons.edit, size: 12, color: Colors.white)),
             ),
           ]),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${_testo(a['nome'])} ${_testo(a['cognome'])}'.trim(),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             Text(_testo(a['email']), style: TextStyle(color: Stile.grigio, fontSize: 13)),
           ]),
         ),
-        IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit_outlined, color: Stile.verde), onPressed: _modificaAccount),
+        IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modificaAccount),
       ]),
       ),
-      _Titolo(t.t('il_mio_account')),
+      // Nota 434 V50 V35: «Account» al posto di «Il mio account»
+      _Titolo(t.t('account_sezione')),
       _SezioneRaccolta(icona: Icons.lock_outline, titolo: t.t('dati_password'), figli: [
-      _Riga(t.t('nome_utente'), _testo(a['nome_utente'])),
-      _Riga(t.t('codice_cliente'), _testo(a['codice'])),
-      _Riga(t.t('registrato_il'), _testo(a['registrato_il']).split(' - ').first),
-      _Riga(t.t('ultimo_accesso'), _testo(a['ultimo_accesso']).replaceAll(' - ', ' · ')),
-      const SizedBox(height: 8),
+      _Riga(t.t('nome_utente'), _testo(a['nome_utente']), stretta: true),
+      _Riga(t.t('codice_cliente'), _testo(a['codice']), stretta: true),
+      _Riga(t.t('registrato_il'), _testo(a['registrato_il']).split(' - ').first, stretta: true),
+      _Riga(t.t('ultimo_accesso'), _testo(a['ultimo_accesso']).replaceAll(' - ', ' · '), stretta: true),
+      const SizedBox(height: 14),
       OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-        icon: const Icon(Icons.lock_outline),
+        style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(42), textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w600)),
+        icon: const Icon(Icons.lock_outline, size: 18),
         label: Text(t.t('cambia_password')),
         onPressed: _cambiaPassword,
       ),
       ]),
       // Face ID / impronta: accensione e spegnimento (prima stava sotto il tema)
-      const CardApp(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: _InterruttoreBiometria()),
-      const SizedBox(height: 8),
+      const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: CardApp(padding: EdgeInsets.fromLTRB(12, 2, 8, 2), child: _InterruttoreBiometria()),
+      ),
       _SezioneRaccolta(icona: Icons.badge_outlined, titolo: t.t('la_mia_scheda'), figli: [
       // --------------------------------------------------------- la mia scheda
       Row(children: [
         const Spacer(),
         IconButton(
           tooltip: t.t('modifica'),
-          icon: const Icon(Icons.edit_outlined, color: Stile.verde),
+          // Nota 434 V50 V35: matita arancione, subito sotto la freccia
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+          icon: const Icon(Icons.edit, color: Stile.matita),
           onPressed: s['id'] == null
               ? null
               : () async {
@@ -465,10 +482,10 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
                 },
         ),
       ]),
-      _Sottotitolo(t.t('indirizzo_operativo')),
+      _Sottotitolo(t.t('indirizzo_operativo'), primo: true),
       // Nota 373 V23: righe raccolte come la sede legale; sotto, staccati, i recapiti
-      _Riga(t.t('indirizzo'), _blocco(mod, 'op'), stretta: true),
-      const SizedBox(height: 10),
+      _Riga(t.t('indirizzo'), _blocco(mod, 'op'), stretta: true, grassettoPrimaRiga: true),
+      const SizedBox(height: 4),
       _Riga(t.t('referente'), _testo(mod['resp_settore_op']), stretta: true),
       _Riga(t.t('telefono'), _testo(mod['telefono_op']), stretta: true),
       _Riga(t.t('email_campo'), _testo(mod['email_op']), stretta: true),
@@ -479,22 +496,25 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       _Riga(t.t('pronti_dalle'), _testo(mod['ritiro_ora_pronti_dalle']), stretta: true),
       _Riga(t.t('punto_ritiro'), _testo(mod['ritiro_punto']), stretta: true),
       _Riga(t.t('note_ritiro'), _testo(mod['ritiro_istruzioni_note']), stretta: true),
+      // Nota 434 V50 V35: tolta la frase sotto «Dati fiscali»
       _Sottotitolo(t.t('dati_fiscali')),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(t.t('dati_fiscali_dal_sito'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
-      ),
-      _Riga(t.t('sede_legale'), _blocco(fisc, 'leg'), stretta: true),
-      _Riga(t.t('partita_iva'), _testo(fisc['partita_iva'])),
-      _Riga(t.t('codice_fiscale'), _testo(fisc['codice_fiscale'])),
-      _Riga('PEC', _testo(fisc['pec']).toLowerCase()),
-      _Riga('SDI', _testo(fisc['codice_univoco'])),
+      _Riga(t.t('sede_legale'), _blocco(fisc, 'leg'), stretta: true, grassettoPrimaRiga: true),
+      const SizedBox(height: 4),
+      _Riga(t.t('partita_iva'), _testo(fisc['partita_iva']), stretta: true),
+      _Riga(t.t('codice_fiscale'), _testo(fisc['codice_fiscale']), stretta: true),
+      // Nota 434 V50 V35: riga nuova. Oggi il server non manda il codice IVA (contatti.codice_iva): resta «–»
+      _Riga(t.t('codice_iva'), '', stretta: true),
+      _Riga('PEC', _testo(fisc['pec']).toLowerCase(), stretta: true),
+      _Riga('SDI', _testo(fisc['codice_univoco']), stretta: true),
       // Nota 373 V24: come nella scheda admin, 1 = attivo, tutto il resto non attivo
+      // Nota 434 V50 V35: «EORI IT» ed «EORI GB» al posto dell'unico «EORI»
       if (_testo(fisc['codice_eori']) == '1')
-        _Riga('EORI', t.t('eori_attivo'), colore: Stile.verde)
+        _Riga('EORI IT', t.t('eori_attivo'), colore: Stile.verdeTesto, stretta: true)
       else
-        _Riga('EORI', t.t('eori_non_attivo'),
-            colore: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00)),
+        _Riga('EORI IT', t.t('eori_non_attivo'),
+            colore: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00), stretta: true),
+      // Oggi il server non manda l'EORI GB (contatti.eori_gb): resta «–» finche' non arriva
+      _Riga('EORI GB', _testo(fisc['eori_gb']).toUpperCase(), stretta: true),
       _Sottotitolo(t.t('condizioni')),
       _Riga(t.t('termini_pagamento'), _testo(cond['termini']), stretta: true),
       _Riga(t.t('assicurazione'), _percentuale(cond['assicurazione'], t), stretta: true),
@@ -504,6 +524,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
           stretta: true),
       _Riga(t.t('supplemento_carburante'), cond['carburante'] is num ? '${_numero(cond['carburante'] as num, t)}%' : '',
           stretta: true),
+      const SizedBox(height: 4),
       ]),
       _VoceProfilo(
         icona: Icons.people,
@@ -512,7 +533,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
             .push(MaterialPageRoute(builder: (_) => SchermataRubrica(codiceCliente: _testo(a['codice'])))),
       ),
       _Titolo(t.t('notifiche')),
-      _SezioneRaccolta(icona: Icons.notifications_outlined, titolo: t.t('scegli_notifiche'), figli: const [
+      _SezioneRaccolta(icona: Icons.notifications_none, titolo: t.t('scegli_notifiche'), figli: const [
         PreferenzeNotifiche(),
       ]),
       _Titolo(t.t('aspetto_lingua')),
@@ -521,35 +542,41 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         // Nota 373 V11: uguali all'accesso
         SceltaLingua(scegli: _lingua),
       ]),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-        icon: const Icon(Icons.logout),
+        style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44), textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w600)),
+        icon: const Icon(Icons.logout, size: 20),
         label: Text(t.t('esci')),
         onPressed: _esci,
       ),
       const SizedBox(height: 12),
-      // Nota 373 V9: rosso pieno con il testo bianco
-      ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Stile.rosso,
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(44),
-        ),
+      // Nota 373 V9: rosso pieno con il testo bianco; nota 434 V50 V35: in rilievo
+      PulsanteInRilievo(
+        colore: Stile.cestino,
+        altezza: 44,
         onPressed: _eliminaAccount,
-        child: Text(t.t('elimina_account')),
+        child: Text(t.t('elimina_account'), style: const TextStyle(fontSize: 16)),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       // Nota 434 V21: link a privacy e condizioni del sito
       Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
+          // Nota 434 V50 V36 V2: margini stretti e testo 13, i due link stanno su una riga anche sui telefoni stretti
+          style: TextButton.styleFrom(
+              foregroundColor: Stile.verdeTesto,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 13, fontWeight: FontWeight.w500)),
           onPressed: () => _apriSito('https://www.docsparcels.com/privacy-policy'),
           child: Text(t.t('privacy')),
         ),
         Text('·', style: TextStyle(color: Stile.grigio)),
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
+          // Nota 434 V50 V36 V2: margini stretti e testo 13, i due link stanno su una riga anche sui telefoni stretti
+          style: TextButton.styleFrom(
+              foregroundColor: Stile.verdeTesto,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 13, fontWeight: FontWeight.w500)),
           onPressed: () => _apriSito('https://www.docsparcels.com/termini-condizioni-generali-di-trasporto'),
           child: Text(t.t('condizioni_trasporto'), textAlign: TextAlign.center),
         ),
@@ -558,10 +585,15 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
   }
 
   /// Societa', indirizzo, «CAP città provincia nazione»: [lato] 'op' (operativo) o 'leg' (sede legale)
+  /// Nota 434 V50 V35: ultima riga coi puntini, «00185 Roma · RM · Italia»
   static String _blocco(Map<String, dynamic> d, String lato) => [
-        _testo(d['societa_$lato']),
+        Api.nomeProprio(_testo(d['societa_$lato'])),
         [d['indirizzo_$lato'], d['indirizzo2_$lato']].map(_testo).where((v) => v.isNotEmpty).join(', '),
-        Api.rigaLuogo(d['cap_$lato'], d['citta_$lato'], d['provincia_$lato'], d['nazione_$lato']),
+        [
+          Api.rigaLuogo(d['cap_$lato'], d['citta_$lato']),
+          _testo(d['provincia_$lato']).toUpperCase(),
+          Api.nomeProprio(_testo(d['nazione_$lato'])),
+        ].where((v) => v.isNotEmpty).join(' · '),
       ].where((v) => v.isNotEmpty).join('\n');
 
   Future<void> _apriSito(String indirizzo) async {
@@ -628,16 +660,13 @@ class _SezioneRaccoltaState extends State<_SezioneRaccolta> {
             InkWell(
               onTap: () => setState(() => _aperta = !_aperta),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                padding: const EdgeInsets.fromLTRB(12, 13, 10, 13),
                 child: Row(children: [
                   Icon(widget.icona, color: Stile.verdeTesto, size: 22),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 16),
                   Expanded(child: Text(widget.titolo, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-                  AnimatedRotation(
-                    turns: _aperta ? 0.25 : 0,
-                    duration: const Duration(milliseconds: 150),
-                    child: Icon(Icons.chevron_right, color: Stile.verdeTesto),
-                  ),
+                  // Nota 434 V50 V35: freccia verde, in giu' quando la sezione e' aperta
+                  Icon(_aperta ? Icons.keyboard_arrow_down : Icons.chevron_right, color: Stile.verdeTesto, size: 22),
                 ]),
               ),
             ),
@@ -663,13 +692,13 @@ class _VoceProfilo extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: CardApp(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          padding: const EdgeInsets.fromLTRB(12, 13, 10, 13),
           onTap: onTap,
           child: Row(children: [
             Icon(icona, color: Stile.verdeTesto, size: 22),
-            const SizedBox(width: 12),
+            const SizedBox(width: 16),
             Expanded(child: Text(titolo, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-            Icon(Icons.chevron_right, color: Stile.verdeTesto),
+            Icon(Icons.chevron_right, color: Stile.verdeTesto, size: 22),
           ]),
         ),
       );
@@ -682,25 +711,33 @@ class _Titolo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
+        // Nota 434 V50 V35: titoli di sezione verdi, staccati dalla sezione di sopra
+        padding: const EdgeInsets.only(top: 18, bottom: 10),
+        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
       );
 }
 
 class _Sottotitolo extends StatelessWidget {
-  const _Sottotitolo(this.testo);
+  const _Sottotitolo(this.testo, {this.primo = false});
 
   final String testo;
 
+  /// Il primo gruppo non ha lo spazio sopra
+  final bool primo;
+
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Text(testo, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        // Nota 434 V50 V35: un po' di spazio fra i gruppi
+        padding: EdgeInsets.only(top: primo ? 4 : 18, bottom: 6),
+        child: Text(testo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
       );
 }
 
 class _Riga extends StatelessWidget {
-  const _Riga(this.etichetta, this.valore, {this.stretta = false, this.colore});
+  const _Riga(this.etichetta, this.valore, {this.stretta = false, this.colore, this.grassettoPrimaRiga = false});
+
+  /// Nota 434 V50 V35: nell'indirizzo il nome in grassetto
+  final bool grassettoPrimaRiga;
 
   /// Colore del valore, es. EORI attivo o no
   final Color? colore;
@@ -713,12 +750,27 @@ class _Riga extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final alta = stretta ? 1.2 : null;
+    final alta = stretta ? 1.3 : null;
+    final stile = TextStyle(fontSize: 14, height: alta, color: colore);
+    // Nota 434 V50 V35: valore mancante «–»
+    final testo = valore.isEmpty ? '–' : valore;
+    final a = testo.indexOf('\n');
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: stretta ? 0.5 : 3),
+      padding: EdgeInsets.symmetric(vertical: stretta ? 1.5 : 3),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 130, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 13, height: alta))),
-        Expanded(child: Text(valore.isEmpty ? '-' : valore, style: TextStyle(fontSize: 13, height: alta, color: colore))),
+        // Nota 434 V50 V36 V2: colonna etichette piu' stretta, il valore (es. codice fiscale) sta intero
+        SizedBox(width: 118, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 14, height: alta))),
+        const SizedBox(width: 8),
+        Expanded(
+          child: grassettoPrimaRiga && valore.isNotEmpty
+              ? Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: a < 0 ? testo : testo.substring(0, a), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    if (a >= 0) TextSpan(text: testo.substring(a)),
+                  ]),
+                  style: stile)
+              : Text(testo, style: stile),
+        ),
       ]),
     );
   }
@@ -782,13 +834,16 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
         .toList();
     return Scaffold(
       appBar: barraApp(context, titolo: t.t('rubrica')),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Stile.verdePulsanti,
-        foregroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-        tooltip: t.t('nuovo_contatto'),
-        onPressed: () => _apri(),
-        child: const Icon(Icons.add),
+      // Nota 434 V50 V35: «+» verde in rilievo
+      floatingActionButton: Tooltip(
+        message: t.t('nuovo_contatto'),
+        child: PulsanteInRilievo(
+          larghezza: 50,
+          altezza: 50,
+          padding: EdgeInsets.zero,
+          onPressed: () => _apri(),
+          child: const Icon(Icons.add, size: 28),
+        ),
       ),
       body: SafeArea(
         child: Column(children: [
@@ -807,21 +862,24 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
                     : RefreshIndicator(
                         onRefresh: _carica,
                         child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
                           itemCount: elenco.length,
                           separatorBuilder: (_, __) => Divider(height: 1, color: context.colori.bordo),
                           itemBuilder: (_, i) {
                             final c = elenco[i];
+                            // Nota 434 V50 V35: nome leggermente in grassetto, sotto in grigio referente · citta' · nazione
                             return ListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: Text(Api.nomeProprio(_testo(c['societa_op']))),
+                              minVerticalPadding: 12,
+                              title: Text(Api.nomeProprio(_testo(c['societa_op'])),
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                               subtitle: Text(
                                 [Api.nomeProprio(_testo(c['contatto'])), Api.nomeProprio(_testo(c['citta_op'])), _testo(c['codice_nazione_op'])]
                                     .where((v) => v.isNotEmpty)
                                     .join(' · '),
-                                style: TextStyle(color: Stile.grigio, fontSize: 12),
+                                style: TextStyle(color: Stile.grigio, fontSize: 13),
                               ),
-                              trailing: Icon(Icons.chevron_right, color: Stile.grigio),
+                              trailing: Icon(Icons.chevron_right, color: Stile.grigio, size: 20),
                               onTap: () => _apri(contatto: c),
                             );
                           },
@@ -893,6 +951,13 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
             'dest': {'contatto': _c}
           })));
 
+  /// Nota 434 V50 V35: apre la nuova spedizione col MITTENTE compilato da questo contatto
+  /// (stesso precompilato del preventivo: 'mitt' con il contatto della rubrica)
+  void _ricevi() => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SchermataNuovaSpedizione(daPreventivo: {
+            'mitt': {'contatto': _c}
+          })));
+
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
@@ -907,15 +972,20 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
         appBar: barraApp(context, titolo: t.t('contatto')),
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(16), children: [
+            // Nota 434 V50 V35: nome in verde, matita arancione e cestino rosso
             Row(children: [
-              Expanded(child: _Titolo(Api.nomeProprio(v('societa_op')))),
+              Expanded(
+                child: Text(Api.nomeProprio(v('societa_op')),
+                    style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
+              ),
+              IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modifica),
               IconButton(
-                  tooltip: t.t('modifica'), icon: const Icon(Icons.edit_outlined, color: Stile.verde), onPressed: _modifica),
-              IconButton(tooltip: t.t('elimina'), icon: Icon(Icons.delete_outline, color: Stile.grigio), onPressed: _elimina),
+                  tooltip: t.t('elimina'), icon: const Icon(Icons.delete_outline, color: Stile.cestino), onPressed: _elimina),
             ]),
-            _Sottotitolo(t.t('indirizzo_operativo')),
-            _Riga(t.t('indirizzo'), _SchermataMioProfiloState._blocco(c, 'op'), stretta: true),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            _Sottotitolo(t.t('indirizzo_operativo'), primo: true),
+            _Riga(t.t('indirizzo'), _SchermataMioProfiloState._blocco(c, 'op'), stretta: true, grassettoPrimaRiga: true),
+            const SizedBox(height: 4),
             _Riga(t.t('referente'), v('resp_settore_op'), stretta: true),
             _Riga(t.t('telefono'), v('telefono_op'), stretta: true),
             _Riga(t.t('email_campo'), v('email_op').toLowerCase(), stretta: true),
@@ -930,17 +1000,28 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
             _Riga(t.t('punto_ritiro'), v('ritiro_punto'), stretta: true),
             _Riga(t.t('note_ritiro'), v('ritiro_istruzioni_note'), stretta: true),
             const SizedBox(height: 28),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Stile.verdePulsanti,
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(52),
-                shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              icon: const Icon(Icons.send_outlined),
-              label: Text(t.t('spedisci_a_contatto')),
+            // Nota 434 V50 V35: due pulsanti verdi in rilievo, uno sotto l'altro
+            PulsanteInRilievo(
+              altezza: 48,
               onPressed: _spedisci,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.send, size: 20),
+                const SizedBox(width: 14),
+                Flexible(
+                    child: Text(t.t('spedisci_a_contatto'), style: const TextStyle(fontSize: 16))),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            // «Ricevi da questo indirizzo» (nuovo): icona a destra della scritta, rivolta a sinistra
+            PulsanteInRilievo(
+              altezza: 48,
+              onPressed: _ricevi,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                    child: Text(t.t('ricevi_da_contatto'), style: const TextStyle(fontSize: 16))),
+                const SizedBox(width: 14),
+                Transform.flip(flipX: true, child: const Icon(Icons.send, size: 20)),
+              ]),
             ),
           ]),
         ),
@@ -1213,13 +1294,19 @@ class _InterruttoreBiometriaState extends State<_InterruttoreBiometria> {
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
-    return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      activeThumbColor: Stile.verde,
-      secondary: const Icon(Icons.fingerprint, color: Stile.verde),
-      title: Text(t.t('accesso_biometrico')),
-      value: _attivo,
-      onChanged: _pronto ? _cambia : null,
-    );
+    // Nota 434 V50 V35: come le altre righe del profilo (icona verde, scritta, interruttore verde)
+    return Row(children: [
+      Icon(Icons.fingerprint, color: Stile.verdeTesto, size: 22),
+      const SizedBox(width: 16),
+      Expanded(child: Text(t.t('accesso_biometrico'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+      Switch(
+        activeThumbColor: Colors.white,
+        activeTrackColor: context.temaScuro ? Stile.verde : Stile.verdePulsanti,
+        // nota 434 V50 V36 V2: niente bordo grigio attorno all'interruttore spento
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        value: _attivo,
+        onChanged: _pronto ? _cambia : null,
+      ),
+    ]);
   }
 }

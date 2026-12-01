@@ -16,6 +16,8 @@ import 'entrata.dart';
 import 'pagamenti_fatture.dart';
 import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
+import '../widget/pulsanti.dart';
+import '../widget/spedizioni_card.dart';
 
 /// Dettaglio di una spedizione (nota 368): stato, percorso, colli, totale, passaggi del
 /// tracciamento e documenti. Si apre dall'elenco e toccando una notifica.
@@ -300,9 +302,9 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
         }
       },
       child: Scaffold(
-      appBar: barraApp(context, prefisso: 'MOS', titolo: _mosGruppi(widget.id), azioni: [
-        IconButton(tooltip: t.t('aggiorna'), icon: const Icon(Icons.refresh), onPressed: _attesa ? null : _carica),
-      ]),
+      // Nota 434 V50 V35: numero nel titolo, «Spedizione 555 6017»
+      // Nota 434 V50 V36: tolto «Aggiorna» (tagliava il titolo); si aggiorna tirando giu' la pagina
+      appBar: barraApp(context, titolo: '${t.t('home_spedizione')} ${_mosGruppi(widget.id)}'),
       body: SafeArea(
         child: _attesa
             ? const Center(child: CircularProgressIndicator())
@@ -357,6 +359,20 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     }
   }
 
+  /// Nota 434 V50 V35: stato nel colore del codice di tracking del gestionale (campo 'colore_stato'
+  /// dell'anteprima); finche' non e' generata «In lavorazione» in arancio, come nella lista
+  String _stato(Testi t, Map<String, dynamic> s) =>
+      s['generata'] == false ? t.t('in_lavorazione') : '${s['stato'] ?? ''}'.trim();
+
+  Color _coloreStato(Map<String, dynamic> s) {
+    if (s['generata'] == false) return context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00);
+    return spedizioniColore(s['colore_stato']) ??
+        (s['consegnata'] == true ? Stile.verdeTesto : context.colori.testo);
+  }
+
+  /// Nota 434 V50 V35: come dettaglio_spedizione_V5.png. Card con data e stato + Da e A, card dei dati,
+  /// pulsanti Invia / Etichetta / Elimina su una riga, tracciamento in fondo. Le parti che c'erano gia'
+  /// (Paga, richiesta di eliminazione, punti, ritiro, altri documenti) restano, nello stesso stile.
   Widget _contenuto(Testi t) {
     final s = _sped ?? {};
     final elimina = !widget.vecchia && s['elimina'] != null && s['eliminazione_richiesta'] != true;
@@ -368,23 +384,48 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     // l'etichetta ha gia' il suo pulsante: nell'elenco restano gli altri documenti
     final altri = _documenti.where((d) => d['tipo'] != 'awb').toList();
     final invia = s['invia_etichetta_mittente'] == true;
+    final coloreStato = _coloreStato(s);
+    final punti = s['punti'] is Map
+        ? [
+            _punto(t.t('punto_partenza'), (s['punti'] as Map)['mittente']),
+            _punto(t.t('punto_arrivo'), (s['punti'] as Map)['destinazione']),
+          ].whereType<Widget>().toList()
+        : <Widget>[];
+    final servizio = '${s['servizio'] ?? ''}'.trim();
+    final vettore = '${s['vettore'] ?? ''}'.trim();
+    final misure = [for (final c in colli) _misureCollo(c, t.lingua)].where((m) => m.isNotEmpty).toList();
+    final pulsanti = <Widget>[
+      if (!widget.vecchia && invia)
+        PulsanteInRilievo(
+          altezza: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          onPressed: _scaricando == null ? _inviaEtichetta : null,
+          child: _etichettaPulsante(
+              _scaricando == 'etichetta'
+                  ? const SizedBox(
+                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.send_outlined, size: 20),
+              t.t('invia')),
+        ),
+      if (!widget.vecchia && etichetta != null) _pulsanteEtichetta(t, etichetta),
+      // Compare solo se il server lo permette: bozze e spedizioni non ancora partite
+      if (elimina)
+        PulsanteInRilievo(
+          altezza: 44,
+          colore: Stile.cestino,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          onPressed: _scaricando == null ? _eliminaDaScheda : null,
+          child: _etichettaPulsante(const Icon(Icons.delete_outline, size: 20), t.t('elimina')),
+        ),
+    ];
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         // Nota 434 V4: richiesta di eliminazione gia' partita (dalla lista o da qui)
         if (s['eliminazione_richiesta'] == true)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 12),
             child: RiquadroEliminazioneRichiesta(testo: '${testiElim['elim_richiesta_aperta'] ?? ''}'),
-          ),
-        // Nota 373 V18: spedizione non ancora generata (richiesta) = in lavorazione, in sola lettura
-        if (s['generata'] == false)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(t.t('in_lavorazione'),
-                style: TextStyle(
-                    color: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00),
-                    fontWeight: FontWeight.w700)),
           ),
         // Nota 434 V6: «Paga» anche qui, non solo nell'elenco
         if (_daPagare != null)
@@ -401,20 +442,9 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
               onPressed: _paga,
             ),
           ),
-        // Nota 373 V8: niente stato qui (c'e' il tracciamento sotto); importo a destra con la sua scritta
-        if (totale != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(t.t('costo_spedizione'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
-              const SizedBox(width: 10),
-              Text(SchermataProfiloState.euro(totale, t.lingua),
-                  style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
-            ],
-          ),
-        if (s['ruolo'] == 'mittente') ...[
-          const SizedBox(height: 12),
+        if (s['ruolo'] == 'mittente')
           Container(
+            margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: Stile.verde.withValues(alpha: 0.10),
@@ -423,107 +453,89 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
             ),
             child: Text(t.t('solo_mittente'), style: const TextStyle(fontSize: 13)),
           ),
+        // 1. data e stato, Da e A
+        SpedizioniCard(
+          fascia: SpedizioniFascia(data: '${s['data'] ?? ''}', stato: _stato(t, s), coloreStato: coloreStato),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: _persona(t.t('home_da'), s['mitt'])),
+              const SizedBox(width: 12),
+              Expanded(child: _persona(t.t('home_a'), s['dest'])),
+            ]),
+          ),
+        ),
+        // 24.11.26: punti scelti (Home to Point, Point to Point...)
+        if (punti.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          SpedizioniCard(
+            fascia: null,
+            child: Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 10), child: Column(children: punti)),
+          ),
         ],
         const SizedBox(height: 16),
-        _riga(t.t('data'), '${s['data'] ?? ''}'),
-        _rigaServizio(t, s),
-        // nota 373 V23: sempre presente, «-» finche' la spedizione non ha un corriere
-        _riga(t.t('vettore'), '${s['vettore'] ?? ''}'.trim().isEmpty ? '-' : '${s['vettore']}'),
-        _riga('AWB', '${s['awb'] ?? ''}'),
-        _riga(t.t('colli_titolo'), [
-          if (colli.isNotEmpty) '${colli.length}',
-          if (peso != null && peso > 0) '${_numero(peso, t.lingua)} kg',
-        ].join(' · ')),
-        // Nota 373 V17: peso e misure di ogni collo
-        for (var i = 0; i < colli.length; i++) _riga('${t.t('collo')} ${i + 1}', _misureCollo(colli[i], t.lingua)),
-        _persona(t.t('mittente'), s['mitt']),
-        _persona(t.t('destinatario'), s['dest']),
-        // 24.11.26: punti scelti (Home to Point, Point to Point...)
-        if (s['punti'] is Map) ...[
-          _punto(t.t('punto_partenza'), (s['punti'] as Map)['mittente']),
-          _punto(t.t('punto_arrivo'), (s['punti'] as Map)['destinazione']),
-        ],
+        // 2. dati della spedizione
+        SpedizioniCard(
+          fascia: null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            child: Column(children: [
+              // nota 373 V23: sempre presente, «-» finche' la spedizione non ha un corriere
+              _voce(
+                  t.t('servizio'),
+                  servizio.isEmpty && vettore.isEmpty
+                      ? _valore('-')
+                      : SpedizioniServizio(
+                          servizio: servizio,
+                          vettore: vettore,
+                          colore: StrisciaServizio.daTesto(s['colore_servizio']),
+                          grassetto: true,
+                          aDestra: true,
+                        )),
+              _riga(t.t('lettera_vettura'), '${s['awb'] ?? ''}'),
+              _riga(t.t('contenuto'), Api.frase('${s['descrizione'] ?? ''}'.trim())),
+              _riga(t.t('colli_titolo'), colli.isEmpty ? '' : '${colli.length}'),
+              _riga(t.t('peso_totale'), peso != null && peso > 0 ? '${_numero(peso, t.lingua)} kg' : ''),
+              if (misure.isNotEmpty) _riga(t.t('peso_dimensioni'), misure.join('\n')),
+              if (totale != null)
+                _voce(
+                    t.t('importo'),
+                    Text(SchermataProfiloState.euro(totale, t.lingua),
+                        style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 15))),
+            ]),
+          ),
+        ),
         // Nota 373 V18: ritiro prenotato (o chiesto) con la spedizione
         if (s['ritiro'] is Map) ...[
-          const SizedBox(height: 20),
-          _titolo(t.t('ritiro')),
-          ..._righeRitiro(t, (s['ritiro'] as Map).cast<String, dynamic>()),
-        ],
-        const SizedBox(height: 20),
-        _titolo(t.t('tracciamento')),
-        if (_passaggi.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(t.t('nessun_passaggio'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+          const SizedBox(height: 16),
+          SpedizioniCard(
+            fascia: null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _titolo(t.t('ritiro')),
+                ..._righeRitiro(t, (s['ritiro'] as Map).cast<String, dynamic>()),
+              ]),
+            ),
           ),
-        for (var i = 0; i < _passaggi.length; i++) _passaggio(_passaggi[i], i == 0),
-        if (!widget.vecchia) ...[
+        ],
+        // 3. pulsanti su una riga
+        if (pulsanti.isNotEmpty) ...[
           const SizedBox(height: 20),
+          Row(children: [
+            for (var i = 0; i < pulsanti.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: pulsanti[i]),
+            ],
+          ]),
+        ],
+        // gli altri documenti (proforma, reso, allegati) come prima
+        if (!widget.vecchia && (altri.isNotEmpty || etichetta == null)) ...[
+          const SizedBox(height: 16),
           _titolo(t.t('documenti_spedizione')),
-            // Nota 373 V17: «Invia» ed «Etichetta» dentro Documenti (un solo «Etichetta»)
-          // Nota 434 V24: «Invia» ed «Etichetta» larghi uguali e, sulla stessa riga, il cestino rosso piccolo
-          if (!widget.vecchia && (invia || etichetta != null || elimina)) ...[
-            Row(children: [
-              if (invia)
-                Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6A1B9A),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(44),
-                    ),
-                    icon: _scaricando == 'etichetta'
-                        ? const SizedBox(
-                            width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.send, size: 18),
-                    label: Text(t.t('invia')),
-                    onPressed: _scaricando == null ? _inviaEtichetta : null,
-                  ),
-                ),
-              if (invia && etichetta != null) const SizedBox(width: 10),
-              if (etichetta != null)
-                Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF1E1E1E),
-                      side: const BorderSide(color: Color(0xFFDDDDDD)),
-                      minimumSize: const Size.fromHeight(44),
-                    ),
-                    icon: _scaricando == etichetta['url']
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.picture_as_pdf, size: 20, color: Color(0xFFFA0F00)),
-                    label: Text(t.t('doc_etichetta_breve')),
-                    onPressed: _scaricando == null ? () => _apriDocumento(etichetta) : null,
-                  ),
-                ),
-              // Compare solo se il server lo permette: bozze e spedizioni non ancora partite
-              if (elimina) ...[
-                if (invia || etichetta != null) const SizedBox(width: 10) else const Spacer(),
-                SizedBox(
-                  width: 48,
-                  height: 44,
-                  child: Tooltip(
-                    message: t.t('elimina'),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Stile.rossoElimina,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(48, 44),
-                      ),
-                      onPressed: _scaricando == null ? _eliminaDaScheda : null,
-                      child: const Icon(Icons.delete, size: 22, color: Colors.white),
-                    ),
-                  ),
-                ),
-              ],
-            ]),
-            const SizedBox(height: 4),
-          ],
-          if (altri.isEmpty && etichetta == null)
+          if (altri.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(t.t('nessun_documento'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
             ),
           for (final d in altri)
@@ -545,24 +557,65 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
               ),
             ),
         ],
+        // 4. tracciamento in fondo
+        const SizedBox(height: 20),
+        SpedizioniCard(
+          fascia: null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(t.t('tracciamento'),
+                  style: TextStyle(color: spedizioniTenue(context), fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 6),
+              if (_passaggi.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(t.t('nessun_passaggio'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+                ),
+              for (var i = 0; i < _passaggi.length; i++) _passaggio(_passaggi[i], i == 0, coloreStato),
+            ]),
+          ),
+        ),
       ],
     );
   }
 
-  /// Nota 373 V17: servizio in nero (bianco nel tema scuro) con la striscia sfumata del suo colore
-  Widget _rigaServizio(Testi t, Map<String, dynamic> s) {
-    final nome = '${s['servizio'] ?? ''}'.trim();
-    if (nome.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        SizedBox(width: 120, child: Text(t.t('servizio'), style: TextStyle(color: Stile.grigio, fontSize: 13))),
-        StrisciaServizio(colore: StrisciaServizio.daTesto(s['colore_servizio']), larghezza: 30, altezza: 18),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(nome, style: TextStyle(fontSize: 13, color: context.colori.testo, fontWeight: FontWeight.w600)),
+  /// Icona e scritta dentro i pulsanti, che si stringono se lo spazio non basta
+  Widget _etichettaPulsante(Widget icona, String testo) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          icona,
+          const SizedBox(width: 8),
+          Text(testo, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        ]),
+      );
+
+  /// «Etichetta»: senza bordo, fondo grigio come la fascia delle card
+  Widget _pulsanteEtichetta(Testi t, Map<String, String> etichetta) {
+    final colore = context.colori.testo;
+    return SizedBox(
+      height: 44,
+      child: Material(
+        color: context.colori.fascia,
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _scaricando == null ? () => _apriDocumento(etichetta) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Center(
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: colore),
+                child: _etichettaPulsante(
+                    _scaricando == etichetta['url']
+                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: colore))
+                        : Icon(Icons.print_outlined, size: 20, color: colore),
+                    t.t('doc_etichetta_breve')),
+              ),
+            ),
+          ),
         ),
-      ]),
+      ),
     );
   }
 
@@ -584,19 +637,22 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     ];
   }
 
-  /// «2 kg · 30 × 20 × 10 cm»
+  /// «2 kg · 30×20×10 cm» (nota 434 V50 V35)
   static String _misureCollo(Map c, String lingua) {
     num? n(dynamic v) => v is num ? v : num.tryParse('$v');
     final peso = n(c['peso']);
     final misure = [n(c['lunghezza']), n(c['larghezza']), n(c['altezza'])];
     return [
       if (peso != null && peso > 0) '${_numero(peso, lingua)} kg',
-      if (misure.every((m) => m != null && m > 0)) '${misure.map((m) => _numero(m!, lingua)).join(' × ')} cm',
+      if (misure.every((m) => m != null && m > 0)) '${misure.map((m) => _numero(m!, lingua)).join('×')} cm',
     ].join(' · ');
   }
 
+  /// Nota 434 V50 V35: senza zeri in fondo (3,5 kg, non 3,50 kg)
   static String _numero(num v, String lingua) {
-    final testo = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+    final testo = v == v.roundToDouble()
+        ? v.toStringAsFixed(0)
+        : v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
     return lingua == 'en' ? testo : testo.replaceAll('.', ',');
   }
 
@@ -605,69 +661,68 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
         child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
       );
 
+  Widget _valore(String testo) => Text(testo,
+      textAlign: TextAlign.right,
+      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.colori.testo));
+
+  /// Nota 434 V50 V35: etichetta grigia a sinistra, valore a destra
+  Widget _voce(String etichetta, Widget valore) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Text(etichetta, style: TextStyle(color: spedizioniTenue(context), fontSize: 13)),
+          ),
+          const SizedBox(width: 16),
+          Expanded(child: Align(alignment: Alignment.centerRight, child: valore)),
+        ]),
+      );
+
   Widget _riga(String etichetta, String valore) {
     if (valore.trim().isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 120, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 13))),
-          Expanded(child: Text(valore, style: const TextStyle(fontSize: 13))),
-        ],
+    return _voce(etichetta, _valore(valore));
+  }
+
+  /// Nota 434 V50 V35: Da / A completi: nome in grassetto, via, CAP citta' · nazione, telefono
+  Widget _persona(String etichetta, dynamic dati) {
+    if (dati is! Map) return const SizedBox.shrink();
+    String nome(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
+    final societa = nome(dati['societa']);
+    return SpedizioniLato(
+      etichetta: etichetta,
+      nome: societa.isNotEmpty ? societa : nome(dati['contatto']),
+      righe: [
+        nome(dati['indirizzo']),
+        [nome(dati['citta']), nome(dati['nazione'])].where((v) => v.isNotEmpty).join(' · '),
+        '${dati['telefono'] ?? ''}'.trim(),
+      ],
+      azione: _googleIndirizzo([dati['societa'], dati['indirizzo'], dati['citta'], dati['nazione']]),
+    );
+  }
+
+  /// 24.11.26: la mappa apre la scheda del luogo su Google Maps, come nel gestionale
+  Widget? _googleIndirizzo(List<dynamic> parti) {
+    final cerca = parti.map((v) => '${v ?? ''}'.trim()).where((v) => v.isNotEmpty).join(', ');
+    if (cerca.isEmpty) return null;
+    return Tooltip(
+      message: Testi.di(context).t('apri_mappa'),
+      child: InkWell(
+        borderRadius: Stile.angoli,
+        onTap: () async {
+          final url = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': cerca});
+          try {
+            await launchUrl(url, mode: LaunchMode.externalApplication);
+          } catch (_) {}
+        },
+        // Nota 434 V6: icona della mappa (la «G» di Google come pulsante non va bene per il marchio)
+        child: Icon(Icons.place_outlined, size: 16, color: Stile.verdeTesto),
       ),
     );
   }
 
-  Widget _persona(String etichetta, dynamic dati) {
-    if (dati is! Map) return const SizedBox.shrink();
-    String nome(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
-    final righe = [
-      nome(dati['societa']),
-      nome(dati['contatto']),
-      nome(dati['indirizzo']),
-      [nome(dati['citta']), nome(dati['nazione'])].where((v) => v.isNotEmpty).join(' · '),
-      '${dati['email'] ?? ''}'.trim().toLowerCase(),
-    ].where((v) => v.isNotEmpty).join('\n');
-    if (righe.isEmpty) return const SizedBox.shrink();
-    // Nota 373 V23: lineetta leggerissima alta quanto le righe; il testo resta in colonna con gli altri valori
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 111, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 13))),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.only(left: 8),
-            decoration: BoxDecoration(border: Border(left: BorderSide(color: context.colori.bordo))),
-            child: Text(righe, style: const TextStyle(fontSize: 13)),
-          ),
-        ),
-        _googleIndirizzo([dati['societa'], dati['indirizzo'], dati['citta'], dati['nazione']]),
-      ]),
-    );
-  }
-
-  /// 24.11.26: la «G» di Google apre la scheda del luogo su Google Maps, come nel gestionale
-  Widget _googleIndirizzo(List<dynamic> parti) {
-    final cerca = parti.map((v) => '${v ?? ''}'.trim()).where((v) => v.isNotEmpty).join(', ');
-    if (cerca.isEmpty) return const SizedBox.shrink();
-    return IconButton(
-      tooltip: Testi.di(context).t('apri_mappa'),
-      visualDensity: VisualDensity.compact,
-      // Nota 434 V6: icona della mappa (la «G» di Google come pulsante non va bene per il marchio)
-      icon: Icon(Icons.place_outlined, size: 22, color: Stile.verdeTesto),
-      onPressed: () async {
-        final url = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': cerca});
-        try {
-          await launchUrl(url, mode: LaunchMode.externalApplication);
-        } catch (_) {}
-      },
-    );
-  }
-
-  /// Punto scelto, nello stile di mittente e destinatario: nome, indirizzo, luogo e orari
-  Widget _punto(String etichetta, dynamic p) {
-    if (p is! Map) return const SizedBox.shrink();
+  /// Punto scelto: etichetta grigia a sinistra, nome, indirizzo, luogo e orari a destra
+  Widget? _punto(String etichetta, dynamic p) {
+    if (p is! Map) return null;
     final nome = '${p['nome'] ?? ''}'.trim();
     final tipo = '${p['tipo'] ?? ''}'.trim();
     final righe = [
@@ -676,42 +731,40 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
       '${p['luogo'] ?? ''}'.trim(),
       '${p['orari'] ?? ''}'.trim(),
     ].where((v) => v.isNotEmpty).join('\n');
-    if (righe.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 111, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 13))),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.only(left: 8),
-            decoration: BoxDecoration(border: Border(left: BorderSide(color: context.colori.bordo))),
-            child: Text(righe, style: const TextStyle(fontSize: 13)),
-          ),
+    if (righe.isEmpty) return null;
+    final mappa = _googleIndirizzo([p['nome'], p['indirizzo'], p['luogo']]);
+    return _voce(
+      etichetta,
+      Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Flexible(
+          child: Text(righe, textAlign: TextAlign.right, style: TextStyle(fontSize: 14, color: context.colori.testo)),
         ),
-        _googleIndirizzo([p['nome'], p['indirizzo'], p['luogo']]),
+        if (mappa != null) ...[const SizedBox(width: 4), mappa],
       ]),
     );
   }
 
-  Widget _passaggio(Map<String, String> p, bool ultimo) {
-    final quando = [p['data'], p['ora']].where((v) => v != null && v.isNotEmpty).join(' · ');
+  /// Nota 434 V50 V35: stato in grassetto leggero, sotto «data · ora · luogo» in grigio;
+  /// il pallino dell'ultimo passaggio nel colore dello stato
+  Widget _passaggio(Map<String, String> p, bool ultimo, Color coloreStato) {
+    final tenue = spedizioniTenue(context);
+    final sotto = [p['data'], p['ora'], p['luogo']].where((v) => v != null && v.isNotEmpty).join(' · ');
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 4, right: 10),
-            child: Icon(Icons.circle, size: 10, color: ultimo ? Stile.verde : Stile.grigio),
+            padding: const EdgeInsets.only(top: 4, right: 12),
+            child: Icon(Icons.circle, size: 11, color: ultimo ? coloreStato : tenue),
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p['testo'] ?? '', style: TextStyle(fontSize: 13, color: ultimo ? Stile.verdeTesto : null)),
-                if ((p['luogo'] ?? '').isNotEmpty)
-                  Text(p['luogo']!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
-                if (quando.isNotEmpty) Text(quando, style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                Text(p['testo'] ?? '',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: context.colori.testo)),
+                if (sotto.isNotEmpty) Text(sotto, style: TextStyle(color: tenue, fontSize: 13)),
               ],
             ),
           ),

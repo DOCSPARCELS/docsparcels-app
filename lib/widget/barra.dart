@@ -51,7 +51,8 @@ PreferredSizeWidget barraApp(BuildContext context,
         ]),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: context.colori.testo)),
+        // Nota 434 V50 V36: titolo verde, come in tutte le immagini decise
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Stile.verdeTesto)),
     actions: [
       ...?azioni,
       Padding(

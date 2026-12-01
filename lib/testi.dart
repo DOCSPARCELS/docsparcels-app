@@ -49,6 +49,9 @@ class Testi {
       'nuova_spedizione': 'Nuova spedizione',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Spedizione',
+      'lettera_vettura': 'Lettera di vettura', // nota 434 V50 V35
+      'peso_totale': 'Peso totale',
+      'peso_dimensioni': 'Peso e dimensioni',
       'home_preventivo': 'Preventivo',
       'mittente': 'Mittente',
       'destinatario': 'Destinatario',
@@ -92,8 +95,15 @@ class Testi {
       'pomeriggio_dalle': 'Pomeriggio dalle',
       'alle': 'Alle',
       'pronti_dalle': 'Pronti dalle',
-      'punto_ritiro': 'Dove ritirare (es. reception)',
-      'note_ritiro': 'Note per il corriere',
+      'punto_ritiro': 'Punto di ritiro', // nota 434 V50 V35
+      'note_ritiro': 'Note ritiro', // nota 434 V50 V35
+      // nota 434 V50 V35: fatture e ritiri
+      'ritiri_presso': 'Ritiro presso',
+      'ritiri_peso_totale': 'Peso totale',
+      'ritiri_peso_dimensioni': 'Peso e dimensioni',
+      'fatture_imponibile': 'Imponibile',
+      'fatture_scarica_pdf': 'Scarica PDF',
+      'fatture_pagamento': 'Pagamento',
       'totale': 'Totale',
       'come_paghi': 'Pagamento',
       'paga_credito': 'Credito',
@@ -117,7 +127,7 @@ class Testi {
       'causale': 'Causale',
       'copia': 'Copia',
       'ok': 'Ok',
-      'preventivo_veloce': 'Preventivo veloce',
+      'preventivo_veloce': 'Preventivo', // nota 434 V50 V35: senza «veloce»
       'partenza': 'Partenza',
       'arrivo': 'Arrivo',
       'nazione': 'Nazione',
@@ -152,6 +162,9 @@ class Testi {
       'segna_tutte_lette': 'Segna tutte come lette',
       'nessuna_notifica': 'Nessuna notifica',
       'spedisci_a_contatto': 'Spedisci a questo indirizzo',
+      'ricevi_da_contatto': 'Ricevi da questo indirizzo', // nota 434 V50 V35
+      'account_sezione': 'Account', // nota 434 V50 V35
+      'codice_iva': 'Codice IVA', // nota 434 V50 V35
       'cerca_spedizione': 'Cerca per MOS, AWB, destinatario o città',
       'filtro_data': 'Filtra per data',
       'torna_su': 'Torna su',
@@ -279,6 +292,11 @@ class Testi {
       'pulisci_campi': 'Pulisci campi',
       'inverti': 'Inverti partenza e arrivo',
       'ultime_spedizioni': 'Ultime spedizioni',
+      // nota 434 V50 V33: box e card della home
+      'il_tuo_credito': 'Il tuo credito',
+      'le_tue_fatture': 'Le tue fatture',
+      'home_da': 'Da',
+      'home_a': 'A',
       'misure_sicuro': 'Sei sicuro delle misure? Questa scatola ha un peso volumetrico di {kg} kg',
       'correggi': 'Correggi',
       'prenotazione_ritiro': 'Prenotazione',
@@ -458,6 +476,14 @@ class Testi {
       'prenota_nuovo_ritiro': "Prenota un nuovo ritiro", // nota 434 V29
       'i_tuoi_ritiri': "I tuoi ritiri", // nota 434 V29
       'copertura_solo_fuori_ue': "Solo per le spedizioni fuori dall'Unione Europea", // nota 434 V29
+      // nota 434 V50 V35: preventivo e nuova spedizione
+      'peso_kg_breve': 'Peso kg',
+      'lung_cm': 'Lung. cm',
+      'larg_cm': 'Larg. cm',
+      'alt_cm': 'Alt. cm',
+      'tariffa': 'Tariffa',
+      'spedizione_senza_ritiro': 'Spedizione generata senza ritiro',
+      'spedizione_numero': 'Spedizione {n}',
       'peso_e_misure': "Peso e misure", // nota 434 V29
       'dogana_titolo': "Dogana", // nota 434 V29
       'dogana_spiegazione': "Fuori dall'Unione Europea la merce va dichiarata: con questi dati prepariamo la fattura proforma per la dogana.", // nota 434 V29
@@ -481,6 +507,9 @@ class Testi {
       'segna_tutte_lette': 'Mark all as read',
       'nessuna_notifica': 'No notifications',
       'spedisci_a_contatto': 'Ship to this address',
+      'ricevi_da_contatto': 'Receive from this address', // nota 434 V50 V35
+      'account_sezione': 'Account', // nota 434 V50 V35
+      'codice_iva': 'VAT code', // nota 434 V50 V35
       'stato_bozza': 'Draft', // nota 390
       'domanda_biometria': 'Do you want to use Face ID or your fingerprint to sign in next time?',
       'motivo_sblocco': "Unlock to open Doc's & Parcels",
@@ -504,6 +533,9 @@ class Testi {
       'nuova_spedizione': 'New shipment',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Shipment',
+      'lettera_vettura': 'Waybill',
+      'peso_totale': 'Total weight',
+      'peso_dimensioni': 'Weight and dimensions',
       'home_preventivo': 'Quote',
       'mittente': 'Sender',
       'destinatario': 'Recipient',
@@ -547,8 +579,15 @@ class Testi {
       'pomeriggio_dalle': 'Afternoon from',
       'alle': 'To',
       'pronti_dalle': 'Ready from',
-      'punto_ritiro': 'Where to pick up (e.g. reception)',
-      'note_ritiro': 'Notes for the courier',
+      'punto_ritiro': 'Pickup point',
+      'note_ritiro': 'Pickup notes',
+      // nota 434 V50 V35: fatture e ritiri
+      'ritiri_presso': 'Pickup at',
+      'ritiri_peso_totale': 'Total weight',
+      'ritiri_peso_dimensioni': 'Weight and dimensions',
+      'fatture_imponibile': 'Taxable amount',
+      'fatture_scarica_pdf': 'Download PDF',
+      'fatture_pagamento': 'Payment',
       'totale': 'Total',
       'come_paghi': 'Payment',
       'paga_credito': 'Credit',
@@ -572,7 +611,7 @@ class Testi {
       'causale': 'Reference',
       'copia': 'Copy',
       'ok': 'Ok',
-      'preventivo_veloce': 'Quick quote',
+      'preventivo_veloce': 'Quote',
       'partenza': 'From',
       'arrivo': 'To',
       'nazione': 'Country',
@@ -728,6 +767,11 @@ class Testi {
       'pulisci_campi': 'Clear fields',
       'inverti': 'Swap origin and destination',
       'ultime_spedizioni': 'Latest shipments',
+      // nota 434 V50 V33: box e card della home
+      'il_tuo_credito': 'Your credit',
+      'le_tue_fatture': 'Your invoices',
+      'home_da': 'From',
+      'home_a': 'To',
       'misure_sicuro': 'Are the dimensions right? This box has a volumetric weight of {kg} kg',
       'correggi': 'Edit',
       'prenotazione_ritiro': 'Booking',
@@ -907,6 +951,14 @@ class Testi {
       'prenota_nuovo_ritiro': "Book a new pickup", // nota 434 V29
       'i_tuoi_ritiri': "Your pickups", // nota 434 V29
       'copertura_solo_fuori_ue': "Only for shipments outside the European Union", // nota 434 V29
+      // nota 434 V50 V35: preventivo e nuova spedizione
+      'peso_kg_breve': 'Weight kg',
+      'lung_cm': 'Len. cm',
+      'larg_cm': 'Wid. cm',
+      'alt_cm': 'Hei. cm',
+      'tariffa': 'Rate',
+      'spedizione_senza_ritiro': 'Shipment created without pickup',
+      'spedizione_numero': 'Shipment {n}',
       'peso_e_misure': "Weight and size", // nota 434 V29
       'dogana_titolo': "Customs", // nota 434 V29
       'dogana_spiegazione': "Goods leaving the European Union must be declared: we use these details to prepare the pro forma invoice for customs.", // nota 434 V29
@@ -930,6 +982,9 @@ class Testi {
       'segna_tutte_lette': 'Marcar todas como leídas',
       'nessuna_notifica': 'Ninguna notificación',
       'spedisci_a_contatto': 'Enviar a esta dirección',
+      'ricevi_da_contatto': 'Recibir desde esta dirección', // nota 434 V50 V35
+      'account_sezione': 'Cuenta', // nota 434 V50 V35
+      'codice_iva': 'Código IVA', // nota 434 V50 V35
       'stato_bozza': 'Borrador', // nota 390
       'domanda_biometria': '¿Quieres usar Face ID o la huella para entrar las próximas veces?',
       'motivo_sblocco': "Desbloquea para entrar en Doc's & Parcels",
@@ -953,6 +1008,9 @@ class Testi {
       'nuova_spedizione': 'Nuevo envío',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Envío',
+      'lettera_vettura': 'Carta de porte',
+      'peso_totale': 'Peso total',
+      'peso_dimensioni': 'Peso y dimensiones',
       'home_preventivo': 'Presupuesto',
       'mittente': 'Remitente',
       'destinatario': 'Destinatario',
@@ -996,8 +1054,15 @@ class Testi {
       'pomeriggio_dalle': 'Tarde desde',
       'alle': 'Hasta',
       'pronti_dalle': 'Listo desde',
-      'punto_ritiro': 'Dónde recoger (p. ej. recepción)',
-      'note_ritiro': 'Notas para el mensajero',
+      'punto_ritiro': 'Punto de recogida',
+      'note_ritiro': 'Notas de recogida',
+      // nota 434 V50 V35: fatture e ritiri
+      'ritiri_presso': 'Recogida en',
+      'ritiri_peso_totale': 'Peso total',
+      'ritiri_peso_dimensioni': 'Peso y dimensiones',
+      'fatture_imponibile': 'Base imponible',
+      'fatture_scarica_pdf': 'Descargar PDF',
+      'fatture_pagamento': 'Pago',
       'totale': 'Total',
       'come_paghi': 'Pago',
       'paga_credito': 'Crédito',
@@ -1021,7 +1086,7 @@ class Testi {
       'causale': 'Concepto',
       'copia': 'Copiar',
       'ok': 'Ok',
-      'preventivo_veloce': 'Presupuesto rápido',
+      'preventivo_veloce': 'Presupuesto',
       'partenza': 'Origen',
       'arrivo': 'Destino',
       'nazione': 'País',
@@ -1177,6 +1242,11 @@ class Testi {
       'pulisci_campi': 'Limpiar campos',
       'inverti': 'Invertir origen y destino',
       'ultime_spedizioni': 'Últimos envíos',
+      // nota 434 V50 V33: box e card della home
+      'il_tuo_credito': 'Tu crédito',
+      'le_tue_fatture': 'Tus facturas',
+      'home_da': 'De',
+      'home_a': 'A',
       'misure_sicuro': '¿Las medidas son correctas? Esta caja tiene un peso volumétrico de {kg} kg',
       'correggi': 'Corregir',
       'prenotazione_ritiro': 'Reserva',
@@ -1356,6 +1426,14 @@ class Testi {
       'prenota_nuovo_ritiro': "Reservar una nueva recogida", // nota 434 V29
       'i_tuoi_ritiri': "Tus recogidas", // nota 434 V29
       'copertura_solo_fuori_ue': "Solo para envíos fuera de la Unión Europea", // nota 434 V29
+      // nota 434 V50 V35: preventivo e nuova spedizione
+      'peso_kg_breve': 'Peso kg',
+      'lung_cm': 'Largo cm',
+      'larg_cm': 'Ancho cm',
+      'alt_cm': 'Alto cm',
+      'tariffa': 'Tarifa',
+      'spedizione_senza_ritiro': 'Envío generado sin recogida',
+      'spedizione_numero': 'Envío {n}',
       'peso_e_misure': "Peso y medidas", // nota 434 V29
       'dogana_titolo': "Aduana", // nota 434 V29
       'dogana_spiegazione': "Fuera de la Unión Europea la mercancía se declara: con estos datos preparamos la factura proforma para la aduana.", // nota 434 V29
@@ -1379,6 +1457,9 @@ class Testi {
       'segna_tutte_lette': 'Tout marquer comme lu',
       'nessuna_notifica': 'Aucune notification',
       'spedisci_a_contatto': 'Expédier à cette adresse',
+      'ricevi_da_contatto': 'Recevoir de cette adresse', // nota 434 V50 V35
+      'account_sezione': 'Compte', // nota 434 V50 V35
+      'codice_iva': 'Code TVA', // nota 434 V50 V35
       'stato_bozza': 'Brouillon', // nota 390
       'domanda_biometria': "Voulez-vous utiliser Face ID ou votre empreinte pour vous connecter la prochaine fois ?",
       'motivo_sblocco': "Déverrouillez pour ouvrir Doc's & Parcels",
@@ -1402,6 +1483,9 @@ class Testi {
       'nuova_spedizione': 'Nouvel envoi',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Envoi',
+      'lettera_vettura': 'Lettre de transport',
+      'peso_totale': 'Poids total',
+      'peso_dimensioni': 'Poids et dimensions',
       'home_preventivo': 'Devis',
       'mittente': 'Expéditeur',
       'destinatario': 'Destinataire',
@@ -1445,8 +1529,15 @@ class Testi {
       'pomeriggio_dalle': 'Après-midi de',
       'alle': 'À',
       'pronti_dalle': 'Prêt à partir de',
-      'punto_ritiro': 'Où enlever (ex. accueil)',
-      'note_ritiro': 'Notes pour le transporteur',
+      'punto_ritiro': "Point d'enlèvement",
+      'note_ritiro': "Notes d'enlèvement",
+      // nota 434 V50 V35: fatture e ritiri
+      'ritiri_presso': 'Enlèvement chez',
+      'ritiri_peso_totale': 'Poids total',
+      'ritiri_peso_dimensioni': 'Poids et dimensions',
+      'fatture_imponibile': 'Montant HT',
+      'fatture_scarica_pdf': 'Télécharger le PDF',
+      'fatture_pagamento': 'Paiement',
       'totale': 'Total',
       'come_paghi': 'Paiement',
       'paga_credito': 'Crédit',
@@ -1470,7 +1561,7 @@ class Testi {
       'causale': 'Motif',
       'copia': 'Copier',
       'ok': 'Ok',
-      'preventivo_veloce': 'Devis rapide',
+      'preventivo_veloce': 'Devis',
       'partenza': 'Départ',
       'arrivo': 'Arrivée',
       'nazione': 'Pays',
@@ -1626,6 +1717,11 @@ class Testi {
       'pulisci_campi': 'Effacer les champs',
       'inverti': 'Inverser départ et arrivée',
       'ultime_spedizioni': 'Derniers envois',
+      // nota 434 V50 V33: box e card della home
+      'il_tuo_credito': 'Votre crédit',
+      'le_tue_fatture': 'Vos factures',
+      'home_da': 'De',
+      'home_a': 'À',
       'misure_sicuro': 'Les dimensions sont-elles correctes ? Ce carton a un poids volumétrique de {kg} kg',
       'correggi': 'Corriger',
       'prenotazione_ritiro': 'Réservation',
@@ -1805,6 +1901,14 @@ class Testi {
       'prenota_nuovo_ritiro': "Réserver un nouvel enlèvement", // nota 434 V29
       'i_tuoi_ritiri': "Vos enlèvements", // nota 434 V29
       'copertura_solo_fuori_ue': "Uniquement pour les envois hors de l'Union européenne", // nota 434 V29
+      // nota 434 V50 V35: preventivo e nuova spedizione
+      'peso_kg_breve': 'Poids kg',
+      'lung_cm': 'Long. cm',
+      'larg_cm': 'Larg. cm',
+      'alt_cm': 'Haut. cm',
+      'tariffa': 'Tarif',
+      'spedizione_senza_ritiro': 'Envoi créé sans enlèvement',
+      'spedizione_numero': 'Envoi {n}',
       'peso_e_misure': "Poids et dimensions", // nota 434 V29
       'dogana_titolo': "Douane", // nota 434 V29
       'dogana_spiegazione': "Hors de l'Union européenne la marchandise doit être déclarée : avec ces données nous préparons la facture pro forma pour la douane.", // nota 434 V29
@@ -1828,6 +1932,9 @@ class Testi {
       'segna_tutte_lette': 'Alle als gelesen markieren',
       'nessuna_notifica': 'Keine Benachrichtigungen',
       'spedisci_a_contatto': 'An diese Adresse senden',
+      'ricevi_da_contatto': 'Von dieser Adresse empfangen', // nota 434 V50 V35
+      'account_sezione': 'Konto', // nota 434 V50 V35
+      'codice_iva': 'MwSt.-Code', // nota 434 V50 V35
       'stato_bozza': 'Entwurf', // nota 390
       'domanda_biometria': 'Möchten Sie beim nächsten Mal Face ID oder Ihren Fingerabdruck zum Anmelden verwenden?',
       'motivo_sblocco': "Entsperren, um Doc's & Parcels zu öffnen",
@@ -1851,6 +1958,9 @@ class Testi {
       'nuova_spedizione': 'Neue Sendung',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Sendung',
+      'lettera_vettura': 'Frachtbrief',
+      'peso_totale': 'Gesamtgewicht',
+      'peso_dimensioni': 'Gewicht und Maße',
       'home_preventivo': 'Angebot',
       'mittente': 'Absender',
       'destinatario': 'Empfänger',
@@ -1894,8 +2004,15 @@ class Testi {
       'pomeriggio_dalle': 'Nachmittag von',
       'alle': 'Bis',
       'pronti_dalle': 'Bereit ab',
-      'punto_ritiro': 'Wo abholen (z. B. Empfang)',
-      'note_ritiro': 'Hinweise für den Kurier',
+      'punto_ritiro': 'Abholpunkt',
+      'note_ritiro': 'Abholhinweise',
+      // nota 434 V50 V35: fatture e ritiri
+      'ritiri_presso': 'Abholung bei',
+      'ritiri_peso_totale': 'Gesamtgewicht',
+      'ritiri_peso_dimensioni': 'Gewicht und Maße',
+      'fatture_imponibile': 'Nettobetrag',
+      'fatture_scarica_pdf': 'PDF herunterladen',
+      'fatture_pagamento': 'Zahlung',
       'totale': 'Summe',
       'come_paghi': 'Zahlung',
       'paga_credito': 'Guthaben',
@@ -1919,7 +2036,7 @@ class Testi {
       'causale': 'Verwendungszweck',
       'copia': 'Kopieren',
       'ok': 'Ok',
-      'preventivo_veloce': 'Schnellangebot',
+      'preventivo_veloce': 'Angebot',
       'partenza': 'Abholung',
       'arrivo': 'Zustellung',
       'nazione': 'Land',
@@ -2075,6 +2192,11 @@ class Testi {
       'pulisci_campi': 'Felder leeren',
       'inverti': 'Start und Ziel tauschen',
       'ultime_spedizioni': 'Letzte Sendungen',
+      // nota 434 V50 V33: box e card della home
+      'il_tuo_credito': 'Ihr Guthaben',
+      'le_tue_fatture': 'Ihre Rechnungen',
+      'home_da': 'Von',
+      'home_a': 'An',
       'misure_sicuro': 'Stimmen die Maße? Dieser Karton hat ein Volumengewicht von {kg} kg',
       'correggi': 'Korrigieren',
       'prenotazione_ritiro': 'Buchung',
@@ -2254,6 +2376,14 @@ class Testi {
       'prenota_nuovo_ritiro': "Neue Abholung buchen", // nota 434 V29
       'i_tuoi_ritiri': "Ihre Abholungen", // nota 434 V29
       'copertura_solo_fuori_ue': "Nur für Sendungen außerhalb der Europäischen Union", // nota 434 V29
+      // nota 434 V50 V35: preventivo e nuova spedizione
+      'peso_kg_breve': 'Gewicht kg',
+      'lung_cm': 'Länge cm',
+      'larg_cm': 'Breite cm',
+      'alt_cm': 'Höhe cm',
+      'tariffa': 'Tarif',
+      'spedizione_senza_ritiro': 'Sendung ohne Abholung erstellt',
+      'spedizione_numero': 'Sendung {n}',
       'peso_e_misure': "Gewicht und Maße", // nota 434 V29
       'dogana_titolo': "Zoll", // nota 434 V29
       'dogana_spiegazione': "Außerhalb der Europäischen Union müssen Waren angemeldet werden: Mit diesen Daten erstellen wir die Proforma-Rechnung für den Zoll.", // nota 434 V29

@@ -44,12 +44,21 @@ class _PreferenzeNotificheState extends State<PreferenzeNotifiche> {
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        activeThumbColor: Stile.verde,
-        title: Text(t.t('notifiche_telefono')),
-        subtitle: Text(t.t('notifiche_telefono_testo'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
+    // Nota 434 V50 V35: «Ricevi le notifiche» in grassetto, sotto la spiegazione in grigio, a destra l'interruttore verde
+    return Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t.t('notifiche_telefono'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(t.t('notifiche_telefono_testo'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+        ]),
+      ),
+      const SizedBox(width: 12),
+      Switch(
+        activeThumbColor: Colors.white,
+        activeTrackColor: context.temaScuro ? Stile.verde : Stile.verdePulsanti,
+        // nota 434 V50 V36 V2: niente bordo grigio attorno all'interruttore spento
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
         value: _attive ?? false,
         onChanged: _attive == null || _attesa ? null : _cambia,
       ),

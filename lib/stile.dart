@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Colori del gestionale: pulsanti verde scuro, il resto verde chiaro, angoli a 2 px.
 /// Nota 434 V20: carattere Montserrat, come il sito (prima Raleway). Per prezzi, MOS e date
-/// restano le cifre allineate (lnum) e di larghezza uguale (tnum).
+/// Nota 434 V50 V36: cifre normali (proporzionali), non piu' tutte larghe uguali.
 /// Due temi, chiaro e scuro (nota 373 V3): i colori che cambiano col tema si leggono
 /// con context.colori, mai fissi nelle schermate.
 class Stile {
@@ -32,6 +32,10 @@ class Stile {
   static Color get grigio => temaScuro ? grigioScuro : grigioChiaro;
   static const Color rosso = Color(0xFFD10001);
 
+  /// Nota 434 V50 V35: matita (modifica) arancione e cestino (elimina) rosso, ovunque
+  static const Color matita = Color(0xFFF5A623);
+  static const Color cestino = Color(0xFFD32F2F);
+
   /// Icone dei PDF (nota 373 V8)
   static const Color rossoLeggero = Color(0xFFE57373);
   static const BorderRadius angoli = BorderRadius.all(Radius.circular(2));
@@ -46,12 +50,13 @@ class Stile {
   static const Color voceHomeChiaro = Color(0xFFF4F5F6);
 
   /// Fondo del tema scuro (lo usano anche le pagine come il pagamento myPOS). Nota 434 V20: niente nero
-  static const Color sfondo = Color(0xFF3D3D3D);
+  static const Color sfondo = Color(0xFF4A4E55); // nota 434 V50 V35: grigio nuovo (era #3D3D3D)
 
   static ThemeData tema({required bool scuro}) {
     final c = scuro ? Colori.scuro : Colori.chiaro;
     final base = ThemeData(brightness: scuro ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Montserrat');
-    const cifre = [FontFeature.liningFigures(), FontFeature.tabularFigures()];
+    // Nota 434 V50 V36: cifre normali, vicine (non piu' tutte larghe uguali come nella nota 373)
+    const cifre = [FontFeature.proportionalFigures()];
     TextStyle? conCifre(TextStyle? s) => s?.copyWith(fontFeatures: cifre);
     TextTheme temaTesti(TextTheme t) => t.copyWith(
           displayLarge: conCifre(t.displayLarge),
@@ -103,6 +108,8 @@ class Stile {
       // Nota 434 V20: campi col bordo sottile (stesso fondo delle schede); il verde solo mentre si scrive.
       // I campi mancanti restano col bordo rosso (lo mettono le schermate).
       inputDecorationTheme: InputDecorationTheme(
+        // Nota 434 V50 V35: etichetta sempre sul bordo del campo (lo interrompe), anche col campo vuoto
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         filled: true,
         fillColor: c.fondoCampi,
         border: OutlineInputBorder(borderRadius: angoli, borderSide: BorderSide(color: c.bordoCampi)),
@@ -125,6 +132,9 @@ class Stile {
         ),
       ),
       chipTheme: ChipThemeData(
+        // Nota 434 V50 V35: filtri sul fondo della pagina col bordo sottile (nel tema scuro erano quasi neri)
+        backgroundColor: c.fondo,
+        side: BorderSide(color: c.bordo),
         selectedColor: verde.withValues(alpha: 0.25),
         shape: const RoundedRectangleBorder(borderRadius: angoli),
       ),
@@ -144,6 +154,7 @@ class Colori {
     required this.cerchioIcona,
     required this.fondoCampi,
     required this.grigioLeggero,
+    required this.fascia,
   });
 
   final Color fondo;
@@ -162,23 +173,30 @@ class Colori {
   /// Scritte che lasciano risaltare quello che hanno accanto, es. «MOS» (nota 373 V23)
   final Color grigioLeggero;
 
+  /// Nota 434 V50 V35: fascia in alto delle card (data, numero, stato) e fondo dei pulsanti grigi
+  /// come «Etichetta» e «Scarica PDF»
+  final Color fascia;
+
   /// Nota 434 V20 (proposta V14): un solo grigio per fondo, schede, barre, menu e campi;
   /// le parti si staccano solo coi bordi sottili #6e6e6e. Niente nero.
+  /// Nota 434 V50 V35: il grigio nuovo delle immagini decise (#4A4E55), bordi #666B74, fascia #5D6170
   static const scuro = Colori(
-    fondo: Color(0xFF3D3D3D),
-    card: Color(0xFF3D3D3D),
-    bordo: Color(0xFF6E6E6E),
-    bordoCampi: Color(0xFF6E6E6E),
-    barra: Color(0xFF3D3D3D),
+    fondo: Color(0xFF4A4E55),
+    card: Color(0xFF4A4E55),
+    bordo: Color(0xFF666B74),
+    bordoCampi: Color(0xFF7A7F88),
+    barra: Color(0xFF4A4E55),
     testo: Colors.white,
     cerchioIcona: Color(0xFF23462D),
-    fondoCampi: Color(0xFF3D3D3D),
+    fondoCampi: Color(0xFF4A4E55),
     grigioLeggero: Color(0xFFC8C8C8),
+    fascia: Color(0xFF5D6170),
   );
 
   /// Nota 434 V20 (proposta V10/V17): fondo grigio chiarissimo, schede e campi bianchi, testo blu notte
+  /// Nota 434 V50 V35: fondo bianco come nelle immagini decise, fascia delle card #F0F1F5
   static const chiaro = Colori(
-    fondo: Color(0xFFF6F7F6),
+    fondo: Colors.white,
     card: Colors.white,
     bordo: Color(0xFFE2E2E2),
     bordoCampi: Color(0xFFD5D5D5),
@@ -187,6 +205,7 @@ class Colori {
     cerchioIcona: Color(0xFFDCEFE0),
     fondoCampi: Colors.white,
     grigioLeggero: Color(0xFF7A7A7A), // nota 434 V6: piu' leggibile sul bianco
+    fascia: Color(0xFFF0F1F5),
   );
 }
 

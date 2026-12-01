@@ -20,6 +20,8 @@ import '../widget/indirizzo_google.dart';
 import '../widget/pulisci_campi.dart';
 import '../widget/sezione_dogana.dart';
 import '../widget/avvisi_ritiro.dart';
+import '../widget/pulsanti.dart';
+import '../widget/servizio_card.dart';
 
 /// Nuova spedizione del cliente (nota 367 V2): la stessa richiesta dell'area cliente web.
 /// Un passo alla volta: mittente, destinatario, colli, servizio, ritiro, riepilogo e invio.
@@ -829,8 +831,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
     }
     if (errore == null || errore == false || !mounted) return;
+    // Nota 434 V50 V35: titolo «Spedizione generata senza ritiro» e numero della spedizione generata
     await avvisoRitiroNonPrenotato(context,
-        titolo: testi['ritiro_ko'] as String?, motivo: errore is String ? errore : null);
+        titolo: testi['ritiro_ko'] as String?,
+        motivo: errore is String ? errore : null,
+        numero: '${r['nuova_id'] ?? _mos ?? ''}');
   }
 
   Future<void> _pagaConCarta(String numero, String url) async {
@@ -1037,7 +1042,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           TextCapitalization maiuscole = TextCapitalization.none,
           FocusNode? focus}) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 14),
         child: TextField(
           controller: c,
           focusNode: focus,
@@ -1059,17 +1064,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ),
       );
 
-  Widget _pulsanteBordo(String testo, VoidCallback? azione, {IconData? icona}) => OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: Stile.verdeTesto,
-          side: BorderSide(color: Stile.bordoVerde),
-          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-          minimumSize: const Size.fromHeight(44),
-        ),
-        icon: icona == null ? const SizedBox.shrink() : Icon(icona, size: 18),
-        label: Text(testo),
-        onPressed: azione,
-      );
+  /// Nota 434 V50 V35: bordo e scritta verdi (Indietro e simili)
+  Widget _pulsanteBordo(String testo, VoidCallback? azione, {IconData? icona}) =>
+      ServizioPulsanteBordo(testo: testo, onPressed: azione, icona: icona);
 
   /// Nota 434 V6: cosa costa l'assicurazione (percentuale del valore, con un minimo)
   String? _testoAssicurazione(Testi t) {
@@ -1112,7 +1109,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           },
           child: InputDecorator(
             decoration: _decorazione(t.t('nazione'), '${pre}_nazione').copyWith(suffixIcon: const Icon(Icons.arrow_drop_down)),
-            child: Text(s.nazione == null ? '' : '${s.nazione!['nome']} (${s.nazione!['codice']})'),
+            // nota 434 V50 V36: testo grande come negli altri campi
+            child: Text(s.nazione == null ? '' : '${s.nazione!['nome']} (${s.nazione!['codice']})',
+                style: Theme.of(context).textTheme.bodyLarge),
           ),
         ),
       ),
@@ -1198,13 +1197,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     ]);
   }
 
-  Widget _campoNumero(TextEditingController c, String etichetta, String campo, {String? unita}) => TextField(
+  // nota 434 V50 V35: l'unita' sta nell'etichetta, niente «cm» dentro il campo
+  Widget _campoNumero(TextEditingController c, String etichetta, String campo) => TextField(
         controller: c,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         onChanged: (_) {
           if (_mancanti.isNotEmpty) setState(() => _mancanti = {});
         },
-        decoration: _decorazione(etichetta, campo).copyWith(suffixText: unita),
+        decoration: servizioDecorazioneMisura(_decorazione(etichetta, campo)),
       );
 
   /// Nota 434 V21: testo del gestionale (envelope_unico)
@@ -1220,31 +1220,19 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   Widget _passoColli() {
     final t = _t;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SegmentedButton<bool>(
+      // nota 434 V50 V35: quello scelto verde
+      ServizioSceltaDueVoci(
         key: _chiaveTipo,
-        style: SegmentedButton.styleFrom(
-          selectedBackgroundColor: Stile.verdePulsanti,
-          selectedForegroundColor: Colors.white,
-          // Nota 434 V21: bordo rosso se manca la scelta
-          side: BorderSide(
-              color: _mancanti.contains('tipologia') ? Stile.rosso : Stile.grigio.withValues(alpha: 0.35),
-              width: _mancanti.contains('tipologia') ? 2 : 1),
-          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-        ),
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(value: true, label: Text(t.t('documenti'))),
-          ButtonSegment(value: false, label: Text(t.t('merce'))),
-        ],
+        sinistra: t.t('documenti'),
+        destra: t.t('merce'),
         // Nota 434 V21: finche' il cliente non sceglie, nessuno dei due e' evidenziato
-        selected: _tipoScelto ? {_documenti} : <bool>{},
-        emptySelectionAllowed: true,
+        scelta: _tipoScelto ? _documenti : null,
+        errore: _mancanti.contains('tipologia'),
         // Nota 373 V8: cambiando Documenti/Merce si azzerano imballaggio, peso e misure
-        onSelectionChanged: (s) => setState(() {
-          if (s.isEmpty) return;
+        onScelta: (documenti) => setState(() {
           _tipoScelto = true;
           _mancanti.remove('tipologia');
-          _documenti = s.first;
+          _documenti = documenti;
           // l'avviso di prima (es. dogana per la merce) non vale piu'
           _errore = null;
           for (final c in _colli) {
@@ -1255,14 +1243,16 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           }
         }),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 24),
       for (var i = 0; i < _colli.length; i++)
         Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: EdgeInsets.zero, // nota 434 V29: niente riquadro intorno al collo
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text('${t.t('collo')} ${i + 1}', style: TextStyle(color: Stile.grigio))),
+              Expanded(
+                  child: Text('${t.t('collo')} ${i + 1}',
+                      style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w600, fontSize: 16))),
               if (_colli.length > 1)
                 IconButton(
                   tooltip: t.t('togli_collo'),
@@ -1309,29 +1299,34 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                _campoNumero(_colli[i].peso, t.t('peso_kg'), 'peso_$i'),
-                const SizedBox(height: 12),
+                // nota 434 V50 V35: peso e misure su una sola riga, come nel preventivo
                 Row(children: [
-                  Expanded(child: _campoNumero(_colli[i].lunghezza, t.t('lunghezza_cm'), '', unita: 'cm')),
+                  Expanded(child: _campoNumero(_colli[i].peso, t.t('peso_kg_breve'), 'peso_$i')),
                   const SizedBox(width: 8),
-                  Expanded(child: _campoNumero(_colli[i].larghezza, t.t('larghezza_cm'), '', unita: 'cm')),
+                  Expanded(child: _campoNumero(_colli[i].lunghezza, t.t('lung_cm'), '')),
                   const SizedBox(width: 8),
-                  Expanded(child: _campoNumero(_colli[i].altezza, t.t('altezza_cm'), '', unita: 'cm')),
+                  Expanded(child: _campoNumero(_colli[i].larghezza, t.t('larg_cm'), '')),
+                  const SizedBox(width: 8),
+                  Expanded(child: _campoNumero(_colli[i].altezza, t.t('alt_cm'), '')),
                 ]),
               ]),
             ),
           ]),
         ),
-      _pulsanteBordo(t.t('aggiungi_collo'), () {
-        // Nota 434 V21: con un Envelope non si aggiungono colli
-        if (_colli.any((c) => c.imballaggio == 1)) {
-          _avvisoEnvelope();
-          return;
-        }
-        final nuovo = _Collo()..imballaggio = _colli.last.imballaggio;
-        setState(() => _colli.add(nuovo));
-      }, icona: Icons.add),
-      const SizedBox(height: 16),
+      // nota 434 V50 V35: «+ Aggiungi collo» solo scritta verde
+      ServizioAggiungiCollo(
+        testo: t.t('aggiungi_collo'),
+        onPressed: () {
+          // Nota 434 V21: con un Envelope non si aggiungono colli
+          if (_colli.any((c) => c.imballaggio == 1)) {
+            _avvisoEnvelope();
+            return;
+          }
+          final nuovo = _Collo()..imballaggio = _colli.last.imballaggio;
+          setState(() => _colli.add(nuovo));
+        },
+      ),
+      const SizedBox(height: 10),
       _campo(_descrizione, t.t('descrizione_contenuto'), 'descrizione', max: 15),
       // Nota 434 V6: assicurazione, come sul sito (percentuale e minimo del cliente)
       if (_documenti)
@@ -1339,15 +1334,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           contentPadding: EdgeInsets.zero,
           activeColor: Stile.verde,
           value: _coperturaDocumenti,
-          title: Text(t.t('copertura_documenti')),
-          // Nota 434 V29: costo fisso del gestionale (Servizi accessori), solo fuori dall'Unione Europea
-          subtitle: Text(
-              _destFuoriUe
-                  ? (((_dati['copertura_documenti'] as Map?)?['costo'] as num?) != null
-                      ? SchermataProfiloState.euro((_dati['copertura_documenti'] as Map)['costo'] as num, t.lingua)
-                      : '')
-                  : t.t('copertura_solo_fuori_ue'),
-              style: TextStyle(color: Stile.grigio, fontSize: 12)),
+          title: Text(t.t('copertura_documenti'),
+              style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w600, fontSize: 16)),
+          // Nota 434 V29: costo fisso del gestionale (Servizi accessori), fuori dall'Unione Europea.
+          // Nota 434 V50 V35: tolta la scritta «Solo per le spedizioni fuori dall'Unione Europea»
+          subtitle: _destFuoriUe && ((_dati['copertura_documenti'] as Map?)?['costo'] as num?) != null
+              ? Text(SchermataProfiloState.euro((_dati['copertura_documenti'] as Map)['costo'] as num, t.lingua),
+                  style: TextStyle(color: Stile.grigio, fontSize: 12))
+              : null,
           onChanged: (v) => setState(() => _coperturaDocumenti = v),
         )
       else ...[
@@ -1377,29 +1371,22 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             child: Text(_testoAssicurazione(t)!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
           ),
       ],
+      const SizedBox(height: 12),
       Text(t.t('destinatario_e'),
-          style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio)),
+          style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio, fontSize: 13)),
       Row(children: [
-        Expanded(
-          child: RadioListTile<int>(
-            contentPadding: EdgeInsets.zero,
-            activeColor: Stile.verde,
-            value: 0,
-            groupValue: _residenziale,
-            title: Text(t.t('azienda')),
-            onChanged: (v) => setState(() => _residenziale = v),
+        for (final (valore, chiave) in [(0, 'azienda'), (1, 'privato')])
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ServizioRadio<int>(
+                valore: valore,
+                gruppo: _residenziale,
+                testo: t.t(chiave),
+                onChanged: (v) => setState(() => _residenziale = v),
+              ),
+            ),
           ),
-        ),
-        Expanded(
-          child: RadioListTile<int>(
-            contentPadding: EdgeInsets.zero,
-            activeColor: Stile.verde,
-            value: 1,
-            groupValue: _residenziale,
-            title: Text(t.t('privato')),
-            onChanged: (v) => setState(() => _residenziale = v),
-          ),
-        ),
       ]),
       // Nota 434 V22 (proposta V16)
       Text(t.t('prezzo_azienda_privato'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
@@ -1413,13 +1400,6 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ),
       ],
     ]);
-  }
-
-  /// Nota 434 V20: «Consegna in N giorni lavorativi», solo se il servizio li ha
-  String? _giorni(Map<String, dynamic> s) {
-    final n = (s['giorni'] as num?)?.toInt() ?? 0;
-    if (n <= 0) return null;
-    return n == 1 ? _t.t('consegna_giorno') : _t.t('consegna_giorni').replaceAll('{n}', '$n');
   }
 
   /// Nota 434 V21: spiegazione dei servizi con point (null per gli altri)
@@ -1447,81 +1427,26 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(t.t('tocca_tariffa'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+        child: Text(t.t('tocca_tariffa'), style: TextStyle(color: Stile.grigio, fontSize: 14)),
       ),
+      // Nota 434 V50 V35: le card come le tariffe del preventivo (niente tempi di consegna,
+      // decisione V21); restano le «i» dei servizi Point
       for (final s in servizi)
-        Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          clipBehavior: Clip.antiAlias,
-          // Nota 434 V20 (proposta V18-V19): il servizio toccato ha il bordo verde e dentro «Spedisci»
-          decoration: BoxDecoration(
-            color: context.colori.card,
-            borderRadius: Stile.angoli,
-            border: Border.all(color: s['id'] == id ? Stile.verdeTesto : context.colori.bordo, width: s['id'] == id ? 2 : 1),
-          ),
-          // Nota 389: la striscia sfumata col colore del servizio, la stessa del preventivo
-          child: InkWell(
-            onTap: () => setState(() {
-              _servizio = s;
-              _puntoMittente = null;
-              _puntoDestinazione = null;
-              _errore = null;
-            }),
-            child: IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                StrisciaServizio(colore: StrisciaServizio.daTesto(s['colore'])),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 12, 14, 12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [
-                              Flexible(child: Text('${s['nome'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                              // Nota 434 V21: cosa vuol dire il servizio con point
-                              if (_infoPoint(s['id']) != null)
-                                InkWell(
-                                  onTap: () => _spiegaPoint(s),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    child: Icon(Icons.info_outline, size: 18, color: Stile.verdeTesto),
-                                  ),
-                                ),
-                            ]),
-                            if (_giorni(s) != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(_giorni(s)!, style: TextStyle(color: Stile.grigio, fontSize: 12.5)),
-                              ),
-                          ]),
-                        ),
-                        // Nota 390: «IVA incl.» sotto l'importo, non sotto il nome
-                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text(_euro(s['totale'] as num?),
-                              style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w700, fontSize: 16)),
-                          if (s['iva_inclusa'] == true)
-                            Text(t.t('iva_inclusa'), style: TextStyle(color: Stile.grigio, fontSize: 11)),
-                        ]),
-                      ]),
-                      if (s['id'] == id) ...[
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: Stile.blu, foregroundColor: Colors.white, minimumSize: const Size(140, 42)),
-                            onPressed: _attesa ? null : _avanti,
-                            child: Text(t.t('spedisci'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                          ),
-                        ),
-                      ],
-                    ]),
-                  ),
-                ),
-              ]),
-            ),
-          ),
+        ServizioCard(
+          nome: '${s['nome'] ?? ''}',
+          colore: StrisciaServizio.daTesto(s['colore']),
+          prezzo: _euro(s['totale'] as num?),
+          testoIva: s['iva_inclusa'] == true ? t.t('iva_inclusa') : null,
+          scelto: s['id'] == id,
+          onTap: () => setState(() {
+            _servizio = s;
+            _puntoMittente = null;
+            _puntoDestinazione = null;
+            _errore = null;
+          }),
+          onInfo: _infoPoint(s['id']) != null ? () => _spiegaPoint(s) : null,
+          testoSpedisci: t.t('spedisci'),
+          onSpedisci: _attesa ? null : _avanti,
         ),
       if (id != null && _serviziPoint.contains(id)) ...[
         const SizedBox(height: 8),
@@ -1625,7 +1550,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           onTap: () => _scegliOra(chiave),
           child: InputDecorator(
             decoration: InputDecoration(labelText: etichetta, isDense: true),
-            child: Text(_orari[chiave] ?? ''),
+            child: Text(_orari[chiave] ?? '', style: Theme.of(context).textTheme.bodyLarge),
           ),
         ),
       );
@@ -1633,6 +1558,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   Widget _passoRitiro() {
     final t = _t;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // Nota 434 V50 V35: il campo «Data della spedizione» resta (toglierlo bloccherebbe il cliente
+      // dopo le 11 e non farebbe scegliere una data piu' avanti); solo la grafica nuova
       InkWell(
         onTap: () => _scegliData((v) {
           _dataSpedizione = v;
@@ -1640,8 +1567,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         }, _dataSpedizione),
         child: InputDecorator(
           decoration: InputDecoration(
-              labelText: t.t('data_spedizione'), isDense: true, suffixIcon: const Icon(Icons.calendar_today, size: 18)),
-          child: Text(_data(_dataSpedizione)),
+              labelText: t.t('data_spedizione'),
+              isDense: true,
+              suffixIcon: Icon(Icons.calendar_today_outlined, size: 20, color: Stile.grigio)),
+          child: Text(_data(_dataSpedizione), style: Theme.of(context).textTheme.bodyLarge),
         ),
       ),
       const SizedBox(height: 16),
@@ -1650,32 +1579,24 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             style: const TextStyle(fontSize: 14)),
       if (!_portaAlPunto) ...[
       // Nota 390: domanda e Si/No centrati
-      Text(t.t('vuoi_ritiro'), textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio)),
+      Text(t.t('vuoi_ritiro'), textAlign: TextAlign.center, style: TextStyle(color: context.colori.testo, fontSize: 16)),
+      const SizedBox(height: 6),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        SizedBox(
-          width: 130,
-          child: RadioListTile<bool>(
-            contentPadding: EdgeInsets.zero,
-            activeColor: Stile.verde,
-            value: true,
-            groupValue: _ritiro,
-            title: Text(t.t('si')),
-            onChanged: (v) => setState(() {
-              _ritiro = v;
-              _ritiroData ??= _dataSpedizione;
-            }),
-          ),
+        ServizioRadio<bool>(
+          valore: true,
+          gruppo: _ritiro,
+          testo: t.t('si'),
+          onChanged: (v) => setState(() {
+            _ritiro = v;
+            _ritiroData ??= _dataSpedizione;
+          }),
         ),
-        SizedBox(
-          width: 130,
-          child: RadioListTile<bool>(
-            contentPadding: EdgeInsets.zero,
-            activeColor: Stile.verde,
-            value: false,
-            groupValue: _ritiro,
-            title: Text(t.t('no')),
-            onChanged: (v) => setState(() => _ritiro = v),
-          ),
+        const SizedBox(width: 64),
+        ServizioRadio<bool>(
+          valore: false,
+          gruppo: _ritiro,
+          testo: t.t('no'),
+          onChanged: (v) => setState(() => _ritiro = v),
         ),
       ]),
       if (_ritiro == false) ...[
@@ -1690,25 +1611,29 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           onTap: () => _scegliData((v) => _ritiroData = v, _ritiroData),
           child: InputDecorator(
             decoration: _decorazione(t.t('giorno_ritiro'), 'ritiro_data')
-                .copyWith(suffixIcon: const Icon(Icons.calendar_today, size: 18)),
-            child: Text(_data(_ritiroData)),
+                .copyWith(suffixIcon: Icon(Icons.calendar_today_outlined, size: 20, color: Stile.grigio)),
+            child: Text(_data(_ritiroData), style: Theme.of(context).textTheme.bodyLarge),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Row(children: [
           _riquadroOra(t.t('mattino_dalle'), 'ritiro_ora_mattino_dalle'),
           const SizedBox(width: 8),
           _riquadroOra(t.t('alle'), 'ritiro_ora_mattino_alle'),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Row(children: [
           _riquadroOra(t.t('pomeriggio_dalle'), 'ritiro_ora_pomeriggio_dalle'),
           const SizedBox(width: 8),
           _riquadroOra(t.t('alle'), 'ritiro_ora_pomeriggio_alle'),
         ]),
-        const SizedBox(height: 12),
-        Row(children: [_riquadroOra(t.t('pronti_dalle'), 'ritiro_ora_pronti_dalle'), const Spacer()]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        Row(children: [
+          _riquadroOra(t.t('pronti_dalle'), 'ritiro_ora_pronti_dalle'),
+          const SizedBox(width: 8),
+          const Spacer(),
+        ]),
+        const SizedBox(height: 24),
         _campo(_puntoRitiro, t.t('punto_ritiro'), 'ritiro_punto', max: 25),
         _campo(_noteRitiro, t.t('note_ritiro'), 'ritiro_note'),
       ],
@@ -1716,25 +1641,61 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     ]);
   }
 
-  Widget _riga(String etichetta, String valore, {bool forte = false}) => Padding(
+  /// Nota 434 V50 V35: etichetta grigia a sinistra, valore a destra
+  Widget _riga(String etichetta, String valore, {bool forte = false, Widget? contenuto}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 120, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 13))),
+        child: Row(crossAxisAlignment: forte ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+          SizedBox(
+              width: 166,
+              child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 14)))),
           Expanded(
-              child: Text(valore,
-                  style: TextStyle(
-                      fontSize: forte ? 16 : 13,
-                      fontWeight: forte ? FontWeight.w600 : FontWeight.normal,
-                      color: forte ? Stile.verde : null))),
+              child: contenuto ??
+                  Text(valore,
+                      style: TextStyle(
+                          fontSize: forte ? 20 : 14,
+                          fontWeight: forte ? FontWeight.w700 : FontWeight.normal,
+                          color: forte ? Stile.verdeTesto : context.colori.testo))),
         ]),
       );
 
-  /// Nota 434 V6: nel riepilogo anche il referente
-  String _indirizzoBreve(_Sezione s) => [
-        s.societa.text.trim(),
-        if (s.contatto.text.trim().isNotEmpty && s.contatto.text.trim() != s.societa.text.trim()) s.contatto.text.trim(),
-        '${s.indirizzo.text.trim()}, ${s.cap.text.trim()} ${s.citta.text.trim()} (${s.nazione?['codice'] ?? ''})',
-      ].where((r) => r.isNotEmpty).join('\n');
+  /// Nota 434 V50 V35: nome della societa' in grassetto, poi nome, «via · CAP citta' · nazione»,
+  /// telefono ed email, ognuno su una riga
+  Widget _indirizzoRiepilogo(_Sezione s) {
+    final societa = s.societa.text.trim();
+    final nome = s.contatto.text.trim();
+    final luogo = [
+      s.indirizzo.text.trim(),
+      '${s.cap.text.trim()} ${s.citta.text.trim()}'.trim(),
+      '${s.nazione?['nome'] ?? ''}'.trim(),
+    ].where((v) => v.isNotEmpty).join(' · ');
+    final righe = [
+      if (nome.isNotEmpty && nome != societa) nome,
+      if (luogo.isNotEmpty) luogo,
+      if (s.telefono.text.trim().isNotEmpty) s.telefono.text.trim(),
+      if (s.email.text.trim().isNotEmpty) s.email.text.trim().toLowerCase(),
+    ];
+    return Text.rich(
+      TextSpan(children: [
+        if (societa.isNotEmpty) TextSpan(text: societa, style: const TextStyle(fontWeight: FontWeight.w700)),
+        if (righe.isNotEmpty) TextSpan(text: '${societa.isNotEmpty ? '\n' : ''}${righe.join('\n')}'),
+      ]),
+      style: TextStyle(fontSize: 14, color: context.colori.testo),
+    );
+  }
+
+  /// MOS a gruppi: 5557566 -> 555 7566
+  static String _mosAGruppi(String v) => v.length == 7 ? '${v.substring(0, 3)} ${v.substring(3)}' : v;
+
+  /// Nomi degli imballaggi scelti (senza ripetizioni)
+  String _nomiImballaggi() {
+    final tutti = ((_dati['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>();
+    return {
+      for (final c in _colli)
+        if (c.imballaggio != null) '${tutti.where((i) => i['id'] == c.imballaggio).firstOrNull?['nome'] ?? ''}'.trim(),
+    }.where((v) => v.isNotEmpty).join(' · ');
+  }
 
   /// Numero col separatore della lingua (virgola, punto in inglese)
   String _numeroLingua(num v, {int decimali = 1}) {
@@ -1746,11 +1707,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   // Nota 434 V29: il numero del collo solo se i colli sono piu' di uno
   String _misureColli() => [
         for (var i = 0; i < _colli.length; i++)
-          '${_colli.length > 1 ? '${i + 1}) ' : ''}${_numeroLingua(_numero(_colli[i].peso))} kg'
+          '${_colli.length > 1 ? '${i + 1}) ' : ''}${_pesoTesto(_numero(_colli[i].peso))} kg'
               '${_numero(_colli[i].lunghezza) > 0 ? ' · ${_numeroLingua(_numero(_colli[i].lunghezza), decimali: 0)}'
-                  ' × ${_numeroLingua(_numero(_colli[i].larghezza), decimali: 0)}'
-                  ' × ${_numeroLingua(_numero(_colli[i].altezza), decimali: 0)} cm' : ''}',
+                  '×${_numeroLingua(_numero(_colli[i].larghezza), decimali: 0)}'
+                  '×${_numeroLingua(_numero(_colli[i].altezza), decimali: 0)} cm' : ''}',
       ].join('\n');
+
+  /// Peso senza decimali inutili: 2 kg, 0,5 kg
+  String _pesoTesto(double v) => _numeroLingua(v, decimali: v == v.roundToDouble() ? 0 : 1);
 
   /// Nota 434 V20: valore dichiarato per l'assicurazione (solo merce)
   double get _valoreAssicurato => _documenti ? 0 : (double.tryParse(_assicurazionePerServer) ?? 0);
@@ -1782,39 +1746,67 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     final t = _t;
     final p = _pagamento ?? {};
     final totale = (_prezzo?['totale'] as num?) ?? (_servizio?['totale'] as num?);
+    final colore = StrisciaServizio.daTesto(_servizio?['colore']);
+    final imponibile = (_prezzo?['sub_totale'] as num?)?.toDouble() ?? 0;
+    final iva = ((_prezzo?['importo_iva'] as num?) ?? 0).toDouble();
+    // «IVA 22%»: la percentuale dal rapporto fra IVA e imponibile
+    final percIva = imponibile > 0 && iva > 0 ? (iva / imponibile * 100).round() : null;
+    const spazio = SizedBox(height: 18);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_mos != null) _riga('MOS', _mos!),
-      _riga(t.t('mittente'), _indirizzoBreve(_mitt)),
-      _riga(t.t('destinatario'), _indirizzoBreve(_dest)),
+      // Nota 434 V50 V35: tre blocchi con un po' di spazio fra loro
+      if (_mos != null) ...[_riga('MOS', _mosAGruppi(_mos!)), const SizedBox(height: 10)],
+      _riga(t.t('mittente'), '', contenuto: _indirizzoRiepilogo(_mitt)),
+      const SizedBox(height: 10),
+      _riga(t.t('destinatario'), '', contenuto: _indirizzoRiepilogo(_dest)),
+      spazio,
       // Nota 434 V29: il peso una volta sola: «Colli: 1» e subito sotto peso e misure
       _riga(t.t('colli_titolo'), '${_colli.length}'),
+      if (_nomiImballaggi().isNotEmpty) _riga(t.t('imballaggio'), _nomiImballaggi()),
       _riga(t.t('peso_e_misure'), _misureColli()),
       if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
       // Nota 434 V29: valore dichiarato per la dogana
       if (_fuoriUe) _riga(t.t('dogana_titolo'), _euro(_dogana.totale)),
       // Nota 434 V20: valore assicurato subito sotto il contenuto
       if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
-      _riga(t.t('servizio'), '${_servizio?['nome'] ?? ''}'),
+      // la lineetta sfumata del colore del servizio, poi il nome (il vettore il calcolo non lo da')
+      _riga(t.t('servizio'), '',
+          contenuto: Row(children: [
+            Container(
+              width: 18,
+              height: 22,
+              decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [colore, colore, colore.withValues(alpha: 0)], stops: const [0, 0.45, 1])),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text('${_servizio?['nome'] ?? ''}', style: TextStyle(fontSize: 14, color: context.colori.testo))),
+          ])),
       // Nota 434 V21: la stessa icona della mappa della scheda della spedizione
       if (_puntoMittente != null) _rigaPuntoRiepilogo(t.t('punto_partenza'), _puntoMittente!),
       if (_puntoDestinazione != null) _rigaPuntoRiepilogo(t.t('punto_arrivo'), _puntoDestinazione!),
       _riga(t.t('data_spedizione'), _data(_dataSpedizione)),
-      if (!_portaAlPunto)
-        _riga(t.t('ritiro'), _ritiro == true ? '${_data(_ritiroData)} · ${_puntoRitiro.text.trim()}' : t.t('no')),
-      // Nota 434 V6: orari del ritiro
-      if (!_portaAlPunto && _ritiro == true)
-        _riga(t.t('orari_ritiro'),
-            '${_orari['ritiro_ora_mattino_dalle']}-${_orari['ritiro_ora_mattino_alle']} · '
-            '${_orari['ritiro_ora_pomeriggio_dalle']}-${_orari['ritiro_ora_pomeriggio_alle']}\n'
-            '${t.t('pronti_dalle')} ${_orari['ritiro_ora_pronti_dalle']}'),
-      // Nota 434 V20: costo della spedizione e dell'assicurazione (imponibili), poi IVA e totale
-      if (_prezzo != null) ...[
-        const Divider(height: 24),
-        _riga(t.t('costo_spedizione'), _euro(_costoSpedizione)),
-        if (_costoAssicurazione > 0) _riga(t.t('assicurazione'), _euro(_costoAssicurazione)),
-        if (((_prezzo?['importo_iva'] as num?) ?? 0) > 0) _riga(t.t('iva'), _euro(_prezzo?['importo_iva'] as num?)),
+      if (!_portaAlPunto) ...[
+        spazio,
+        if (_ritiro == true) ...[
+          _riga(t.t('giorno_ritiro'), _data(_ritiroData)),
+          // Nota 434 V6: orari del ritiro
+          _riga(t.t('orari_ritiro'),
+              '${_orari['ritiro_ora_mattino_dalle']}–${_orari['ritiro_ora_mattino_alle']} · '
+              '${_orari['ritiro_ora_pomeriggio_dalle']}–${_orari['ritiro_ora_pomeriggio_alle']}'),
+          _riga(t.t('pronti_dalle'), '${_orari['ritiro_ora_pronti_dalle']}'),
+          if (_puntoRitiro.text.trim().isNotEmpty) _riga(t.t('punto_ritiro'), _puntoRitiro.text.trim()),
+        ] else
+          _riga(t.t('ritiro'), t.t('no')),
       ],
-      const Divider(height: 24),
+      // Nota 434 V20: costo della spedizione e dell'assicurazione (imponibili), poi IVA e totale.
+      // Nota 434 V50 V35: «Tariffa» al posto di «Costo della spedizione», «IVA 22%»
+      if (_prezzo != null) ...[
+        const Divider(height: 32),
+        _riga(t.t('tariffa'), _euro(_costoSpedizione)),
+        if (_costoAssicurazione > 0) _riga(t.t('assicurazione'), _euro(_costoAssicurazione)),
+        if (iva > 0) _riga(percIva == null ? t.t('iva') : '${t.t('iva')} $percIva%', _euro(iva)),
+      ],
+      const Divider(height: 28),
       _riga(t.t('totale'), _euro(totale), forte: true),
       if (_servePagamento && _solaLettura == null) ...[
         const SizedBox(height: 16),
@@ -1919,11 +1911,18 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                         _passoRiepilogo(),
                       ])
                     : Column(children: [
-                    LinearProgressIndicator(
-                        value: (_passo + 1) / _passi, color: Stile.verde, backgroundColor: context.colori.bordo),
+                    // Nota 434 V50 V35: barra di avanzamento verde dentro i margini della pagina
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                      child: LinearProgressIndicator(
+                          value: (_passo + 1) / _passi,
+                          minHeight: 4,
+                          color: context.temaScuro ? Stile.verde : Stile.verdePulsanti,
+                          backgroundColor: context.colori.bordo),
+                    ),
                     Expanded(
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                         children: [
                           // Nota 373 V23: il passo sulla stessa riga dei due omini della rubrica
                           SizedBox(
@@ -1931,7 +1930,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                             child: Row(children: [
                               Expanded(
                                 child: Text('${_passo + 1}/$_passi · ${_titoloPasso(_passo)}',
-                                    style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
+                                    style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
                               ),
                               if (_passo < 2)
                                 IconButton(
@@ -1942,7 +1941,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                                 ),
                             ]),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 2),
                           contenuto,
                           if (_errore != null) ...[
                             const SizedBox(height: 16),
@@ -1964,15 +1963,25 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                                       _mancanti = {};
                                     })),
                           ),
-                          const SizedBox(width: 12),
+                          if (_passo != 3) const SizedBox(width: 12),
                         ],
+                        // Nota 434 V50 V35: «Avanti» e «Invia la richiesta» verdi in rilievo
                         if (_passo != 3)
                         Expanded(
-                          child: ElevatedButton(
+                          child: PulsanteInRilievo(
                             onPressed: _attesa ? null : (ultimo ? _invia : _avanti),
+                            altezza: 46,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: _attesa
-                                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                                : Text(t.t(ultimo ? 'invia_richiesta' : 'avanti')),
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(t.t(ultimo ? 'invia_richiesta' : 'avanti'),
+                                        maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                                  ),
                           ),
                         ),
                       ]),

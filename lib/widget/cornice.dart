@@ -14,6 +14,13 @@ class CorniceApp extends StatelessWidget {
 
   final Widget child;
 
+  /// Nota 434 V50 V33: la home ha telefono ed email nella sua testata; mentre e' in vista la barra
+  /// in cima resta blu ma senza le due scritte (lo imposta la home con [osservatore])
+  static final contattiNascosti = ValueNotifier<bool>(false);
+
+  /// Avvisa la home quando torna in vista o viene coperta da un'altra schermata (main.dart)
+  static final osservatore = RouteObserver<PageRoute<dynamic>>();
+
   static const email = 'info@docsparcels.com';
   static const telefono = '+39 06 7720 3074';
   static const _scritta = TextStyle(
@@ -41,7 +48,10 @@ class CorniceApp extends StatelessWidget {
       child: Material(
         color: Stile.blu,
         child: Column(children: [
-          Padding(
+          ValueListenableBuilder<bool>(
+            valueListenable: contattiNascosti,
+            builder: (_, nascosti, barra) => nascosti ? SizedBox(height: mq.padding.top) : barra!,
+            child: Padding(
             padding: EdgeInsets.only(top: mq.padding.top, left: mq.padding.left, right: mq.padding.right),
             child: SizedBox(
               height: 34,
@@ -70,6 +80,7 @@ class CorniceApp extends StatelessWidget {
                 ]),
               ),
             ),
+          ),
           ),
           Expanded(
             child: MediaQuery(data: dentro, child: ClipRect(child: child)),

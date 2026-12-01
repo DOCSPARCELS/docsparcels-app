@@ -13,6 +13,7 @@ import 'pagamenti_fatture.dart';
 import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/elimina_spedizione.dart';
+import '../widget/spedizioni_card.dart';
 
 /// Le mie spedizioni (nota 368): le stesse righe e gli stessi filtri dell'elenco del sito.
 class SchermataLeMieSpedizioni extends StatefulWidget {
@@ -245,13 +246,6 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     if (cambiata == true && mounted) _ricarica();
   }
 
-  static Color _colore(String? esadecimale) {
-    final testo = (esadecimale ?? '').replaceAll('#', '').trim();
-    final valore = int.tryParse(testo, radix: 16);
-    if (testo.length != 6 || valore == null) return Stile.grigio;
-    return Color(0xFF000000 | valore);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = _t;
@@ -298,6 +292,9 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                   isDense: true,
                   prefixIcon: const Icon(Icons.search),
                   hintText: t.t('cerca_spedizione'),
+                  // nota 434 V50 V36: la scritta intera, anche su due righe (prima era tagliata)
+                  hintMaxLines: 2,
+                  hintStyle: TextStyle(fontSize: 13, color: Stile.grigio),
                   suffixIcon: _cerca.text.isEmpty
                       ? null
                       : IconButton(
@@ -396,7 +393,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           controller: _scorrimento,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           itemCount: righe.length + 1,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 24), // nota 434 V50 V35
           itemBuilder: (_, i) {
             if (i == righe.length) {
               return Padding(
@@ -404,7 +401,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                 child: Center(
                   child: _attesa
                       ? const CircularProgressIndicator()
-                      : Text('${_righe.length} / $_totale', style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                      : Text('${_righe.length} / $_totale', style: TextStyle(color: Stile.grigio, fontSize: 13)),
                 ),
               );
             }
@@ -417,37 +414,6 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
 
   /// Nota 373 V17: colori dello stato piu' scuri nel tema chiaro (sul bianco erano troppo chiari)
   Color _scuro(Color c) => context.temaScuro ? c : (Color.lerp(c, Colors.black, 0.35) ?? c);
-
-  /// MOS a gruppi: 5557171 -> 555 7171
-  static String _mos(dynamic v) {
-    final s = '$v';
-    return s.length == 7 ? '${s.substring(0, 3)} ${s.substring(3)}' : s;
-  }
-
-  /// Mittente o destinatario: nome in grassetto, sotto CAP, citta' e nazione (come la card della home)
-  Widget _lato(String etichetta, dynamic nome, dynamic cap, dynamic citta, dynamic nazione) {
-    String pulito(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
-    final chi = pulito(nome);
-    final luogo = [cap == null ? '' : '$cap'.trim(), pulito(citta)].where((v) => v.isNotEmpty).join(' ');
-    final dove = [luogo, pulito(nazione)].where((v) => v.isNotEmpty).join(' · ');
-    if (chi.isEmpty && dove.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 100, child: Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 13))),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (chi.isNotEmpty)
-              Text(chi,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.colori.testo)),
-            if (dove.isNotEmpty) Text(dove, style: TextStyle(color: Stile.grigio, fontSize: 13)),
-          ]),
-        ),
-      ]),
-    );
-  }
 
   /// Richieste inviate e spedizioni da pagare: «In lavorazione» in arancio a destra (nota 373 V5).
   /// Nota 390: le bozze mai inviate non sono «in lavorazione» ma «Bozza», in grigio.
@@ -492,138 +458,98 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     return false;
   }
 
+  /// Nota 434 V50 V35: card come card_le_mie_spedizioni.png. In alto data, MOS a gruppi e stato
+  /// (colore del codice di tracking del gestionale, campo 'colore'); al centro Da e A; in basso
+  /// servizio ▪ vettore e importo. Restano il riquadro della richiesta di eliminazione e il «Paga».
   Widget _riga(Testi t, Map<String, dynamic> r) {
     final lavorazione = _inLavorazione(r);
     final bozza = _bozza(r);
-    final colore = _colore(r['colore'] as String?);
     final totale = r['totale'] as num?;
-    return InkWell(
-      borderRadius: Stile.angoli,
+    final stato = lavorazione
+        ? t.t('in_lavorazione')
+        : bozza
+            ? t.t('stato_bozza')
+            : '${r['stato'] ?? ''}'.trim();
+    final coloreStato = (lavorazione || bozza)
+        ? _scuro(_arancio)
+        : spedizioniColore(r['colore']) ?? (r['consegnata'] == true ? Stile.verdeTesto : spedizioniTenue(context));
+    String pulito(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
+    String dove(dynamic cap, dynamic citta, dynamic nazione) {
+      final luogo = [cap == null ? '' : '$cap'.trim(), pulito(citta)].where((v) => v.isNotEmpty).join(' ');
+      return [luogo, pulito(nazione)].where((v) => v.isNotEmpty).join(' · ');
+    }
+
+    final servizio = '${r['servizio'] ?? ''}'.trim();
+    final vettore = '${r['vettore'] ?? ''}'.trim();
+    return SpedizioniCard(
       onTap: () => _apri(r),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
-        decoration: BoxDecoration(
-            color: context.colori.card, border: Border.all(color: context.colori.bordo), borderRadius: Stile.angoli),
-        // Nota 373 V29: la freccina come nelle ultime spedizioni della home
-        child: Row(children: [
-          Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Nota 373 V10: come la card «Ultima spedizione»: MOS e data in evidenza, poi mittente e
-            // destinatario con nome, CAP, citta' e nazione
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('MOS ${_mos(r['mos'] ?? r['id'])}',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: context.colori.testo)),
-                    if ('${r['data'] ?? ''}'.isNotEmpty)
-                      Text('${r['data']}', style: TextStyle(color: Stile.grigio, fontSize: 13)),
-                  ]),
-                ),
-                if (totale != null)
-                  Text(SchermataProfiloState.euro(totale, t.lingua),
-                      style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
-              ],
+      fascia: SpedizioniFascia(
+        data: '${r['data'] ?? ''}',
+        numero: spedizioniMos(r['mos'] ?? r['id']),
+        stato: stato,
+        coloreStato: coloreStato,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: SpedizioniLato(
+                etichetta: t.t('home_da'),
+                nome: pulito(r['mittente']),
+                righe: [dove(r['mitt_cap'], r['mitt_citta'], r['mitt_nazione'] ?? r['mitt_codice_nazione'])],
+              ),
             ),
-            const SizedBox(height: 8),
-            _lato(t.t('mittente'), r['mittente'], r['mitt_cap'], r['mitt_citta'], r['mitt_nazione'] ?? r['mitt_codice_nazione']),
-            _lato(t.t('destinatario'), r['destinatario'], r['dest_cap'], r['dest_citta'],
-                r['dest_nazione'] ?? r['dest_codice_nazione']),
-            const SizedBox(height: 4),
-            // Nota 373 V17: striscia larga e sfumata, nome del servizio nero; lo stato sotto, a destra
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if ('${r['servizio'] ?? ''}'.trim().isNotEmpty) ...[
-                  StrisciaServizio(colore: StrisciaServizio.daTesto(r['colore_servizio']), larghezza: 30, altezza: 18),
-                  const SizedBox(width: 6),
-                ],
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      if ('${r['servizio'] ?? ''}'.trim().isNotEmpty)
-                        TextSpan(
-                            text: '${r['servizio']}'.trim(),
-                            style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w600)),
-                      if ('${r['awb'] ?? ''}'.trim().isNotEmpty)
-                        TextSpan(
-                            text: '${'${r['servizio'] ?? ''}'.trim().isNotEmpty ? ' · ' : ''}${r['awb']}',
-                            style: TextStyle(color: Stile.grigio)),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: SpedizioniLato(
+                etichetta: t.t('home_a'),
+                nome: pulito(r['destinatario']),
+                righe: [dove(r['dest_cap'], r['dest_citta'], r['dest_nazione'] ?? r['dest_codice_nazione'])],
+              ),
             ),
-            // stato sotto l'AWB, a destra, piu' scuro (nel tema chiaro); se e' lungo va su due righe
-            if (!lavorazione && !bozza && '${r['stato'] ?? ''}'.trim().isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(border: Border.all(color: _scuro(colore)), borderRadius: Stile.angoli),
-                    child: Text('${r['stato']}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: _scuro(colore), fontSize: 12, fontWeight: FontWeight.w600)),
-                  ),
+          ]),
+          if (servizio.isNotEmpty || vettore.isNotEmpty || totale != null) ...[
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(
+                child: SpedizioniServizio(
+                  servizio: servizio,
+                  vettore: vettore,
+                  colore: StrisciaServizio.daTesto(r['colore_servizio']),
                 ),
               ),
-            ],
-            // Nota 406: richiesta di eliminazione aperta, come il sito; sparisce quando l'assistenza elimina
-            if (r['eliminazione_richiesta'] == true) ...[
-              const SizedBox(height: 6),
-              RiquadroEliminazioneRichiesta(testo: '${_testiElim['elim_richiesta_aperta'] ?? ''}'),
-            ],
-            if (bozza) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                // 24.11.26: arancio come «In lavorazione» (Bozza = ancora modificabile, In lavorazione = inviata)
-                child: Text(t.t('stato_bozza'),
-                    style: TextStyle(color: _scuro(_arancio), fontSize: 12, fontWeight: FontWeight.w600)),
-              ),
-            ],
-            if (lavorazione) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(t.t('in_lavorazione'),
-                    style: TextStyle(color: _scuro(_arancio), fontSize: 12, fontWeight: FontWeight.w600)),
-              ),
-            ],
-            if (r['da_pagare'] == true && r['pagamento'] != null) ...[
-              const SizedBox(height: 8),
-              Row(children: [
-                if (r['scadenza_link'] != null)
-                  Expanded(
-                    child: Text('${t.t('paga_entro')} ${Api.dataBreve('${r['scadenza_link']}')}',
-                        // nota 434 V6: arancio piu' scuro nel tema chiaro, sul bianco si leggeva poco
-                        style: TextStyle(color: context.temaScuro ? _arancio : const Color(0xFFB36A00), fontSize: 12)),
-                  )
-                else
-                  const Spacer(),
-                SizedBox(
-                  height: 36,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(minimumSize: const Size(90, 36)),
-                    onPressed: () => _paga(r),
-                    child: Text(t.t('paga')),
-                  ),
-                ),
-              ]),
-            ],
+              if (totale != null)
+                Text(SchermataProfiloState.euro(totale, t.lingua),
+                    style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w700, fontSize: 15)),
+            ]),
           ],
-          )),
-          Icon(Icons.chevron_right, color: Stile.grigio),
+          // Nota 406: richiesta di eliminazione aperta, come il sito; sparisce quando l'assistenza elimina
+          if (r['eliminazione_richiesta'] == true) ...[
+            const SizedBox(height: 8),
+            RiquadroEliminazioneRichiesta(testo: '${_testiElim['elim_richiesta_aperta'] ?? ''}'),
+          ],
+          if (r['da_pagare'] == true && r['pagamento'] != null) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              if (r['scadenza_link'] != null)
+                Expanded(
+                  child: Text('${t.t('paga_entro')} ${Api.dataBreve('${r['scadenza_link']}')}',
+                      // nota 434 V6: arancio piu' scuro nel tema chiaro, sul bianco si leggeva poco
+                      style: TextStyle(color: context.temaScuro ? _arancio : const Color(0xFFB36A00), fontSize: 13)),
+                )
+              else
+                const Spacer(),
+              SizedBox(
+                height: 36,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(minimumSize: const Size(90, 36)),
+                  onPressed: () => _paga(r),
+                  child: Text(t.t('paga')),
+                ),
+              ),
+            ]),
+          ],
         ]),
       ),
     );

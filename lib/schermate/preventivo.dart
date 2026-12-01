@@ -11,6 +11,8 @@ import 'entrata.dart';
 import 'nuova_spedizione.dart';
 import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
+import '../widget/pulsanti.dart';
+import '../widget/servizio_card.dart';
 import '../widget/campo_cap.dart';
 import 'spedizione_ospite.dart';
 
@@ -452,7 +454,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   Widget _titolo(String testo, {VoidCallback? rubrica}) => Padding(
         padding: EdgeInsets.only(top: rubrica == null ? 20 : 8, bottom: rubrica == null ? 10 : 2),
         child: Row(children: [
-          Expanded(child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600))),
+          // nota 434 V50 V35: titoli verdi piu' marcati
+          Expanded(child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16))),
           // Nota 373 V11: come nel gestionale, l'iconcina apre la rubrica
           if (rubrica != null)
             IconButton(
@@ -473,7 +476,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           child: InputDecorator(
             decoration: _decorazione(testi.t('nazione'), '${prefisso}_nazione')
                 .copyWith(suffixIcon: const Icon(Icons.arrow_drop_down)),
-            child: Text(nazione == null ? '' : '${nazione['nome']} (${nazione['codice']})'),
+            // nota 434 V50 V36: testo grande come negli altri campi
+            child: Text(nazione == null ? '' : '${nazione['nome']} (${nazione['codice']})',
+                style: Theme.of(context).textTheme.bodyLarge),
           ),
         ),
         const SizedBox(height: 12),
@@ -514,11 +519,12 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     );
   }
 
-  Widget _numeroCampo(TextEditingController c, String etichetta, String campo, {String? unita}) => TextField(
+  // nota 434 V50 V35: l'unita' sta nell'etichetta, niente «cm» dentro il campo
+  Widget _numeroCampo(TextEditingController c, String etichetta, String campo) => TextField(
         controller: c,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         onChanged: (_) => _cambiato(),
-        decoration: _decorazione(etichetta, campo).copyWith(suffixText: unita),
+        decoration: servizioDecorazioneMisura(_decorazione(etichetta, campo)),
       );
 
   /// Nota 434 V22: come nel form dell'ufficio, un valore non indicato svuota il campo
@@ -560,7 +566,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('${testi.t('collo')} ${i + 1}', style: TextStyle(color: Stile.grigio))),
+              Expanded(
+                  child: Text('${testi.t('collo')} ${i + 1}',
+                      style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w600, fontSize: 16))),
               if (_colli.length > 1)
                 IconButton(
                   tooltip: testi.t('togli_collo'),
@@ -619,15 +627,16 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                _numeroCampo(c.peso, testi.t('peso_kg'), 'peso_$i'),
-                const SizedBox(height: 12),
+                // nota 434 V50 V35: peso e misure su una sola riga, quattro caselle
                 Row(
                   children: [
-                    Expanded(child: _numeroCampo(c.lunghezza, testi.t('lunghezza_cm'), '', unita: 'cm')),
+                    Expanded(child: _numeroCampo(c.peso, testi.t('peso_kg_breve'), 'peso_$i')),
                     const SizedBox(width: 8),
-                    Expanded(child: _numeroCampo(c.larghezza, testi.t('larghezza_cm'), '', unita: 'cm')),
+                    Expanded(child: _numeroCampo(c.lunghezza, testi.t('lung_cm'), '')),
                     const SizedBox(width: 8),
-                    Expanded(child: _numeroCampo(c.altezza, testi.t('altezza_cm'), '', unita: 'cm')),
+                    Expanded(child: _numeroCampo(c.larghezza, testi.t('larg_cm'), '')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _numeroCampo(c.altezza, testi.t('alt_cm'), '')),
                   ],
                 ),
               ],
@@ -638,64 +647,19 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     );
   }
 
+  /// Nota 434 V50 V35: la card del servizio comune alla fase 4 della nuova spedizione
   Widget _tariffa(Testi testi, Map<String, dynamic> t) {
     final scelta = _tariffaScelta != null && _tariffaScelta == t['id'];
-    return GestureDetector(
+    return ServizioCard(
+      nome: '${t['nome'] ?? ''}',
+      colore: StrisciaServizio.daTesto(t['colore']),
+      prezzo: SchermataProfiloState.euro((t['totale'] as num?) ?? 0, testi.lingua),
+      testoIva: t['iva_inclusa'] == true ? testi.t('iva_inclusa') : null,
+      scelto: scelta,
       onTap: () => setState(() => _tariffaScelta = scelta ? null : t['id'] as int?),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        clipBehavior: Clip.antiAlias,
-        // Nota 434 V20: la tariffa toccata ha il bordo verde
-        decoration: BoxDecoration(
-          color: context.colori.card,
-          borderRadius: Stile.angoli,
-          border: Border.all(color: scelta ? Stile.verdeTesto : context.colori.bordo, width: scelta ? 2 : 1),
-        ),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // nota 373 V17: striscia tre volte piu' larga, sfumata verso destra
-            StrisciaServizio(colore: StrisciaServizio.daTesto(t['colore'])),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 12, 14, 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(
-                    children: [
-                      Expanded(
-                          child: Text('${t['nome'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          // nota 373 V17: importo nero (bianco nel tema scuro), come il nome
-                          Text(SchermataProfiloState.euro((t['totale'] as num?) ?? 0, testi.lingua),
-                              style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w600, fontSize: 16)),
-                          if (t['iva_inclusa'] == true)
-                            Text(testi.t('iva_inclusa'), style: TextStyle(color: Stile.grigio, fontSize: 11)),
-                        ],
-                      ),
-                    ],
-                  ),
-                  // Nota 373 V11: toccando la tariffa compare «Spedisci» dentro il box.
-                  // Nota 434 V20: blu come la barra in alto, scritta bianca, senza mappamondo
-                  if (scelta) ...[
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor: Stile.blu, foregroundColor: Colors.white, minimumSize: const Size(140, 42)),
-                        // Nota 434 V28: senza account si spedisce e si paga con la carta
-                        onPressed: () => widget.pubblico ? _spedisciOspite(t) : _spedisci(t),
-                        child: Text(testi.t('spedisci'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  ],
-                ]),
-              ),
-            ),
-          ]),
-        ),
-      ),
+      testoSpedisci: testi.t('spedisci'),
+      // Nota 434 V28: senza account si spedisce e si paga con la carta
+      onSpedisci: () => widget.pubblico ? _spedisciOspite(t) : _spedisci(t),
     );
   }
 
@@ -720,7 +684,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             Center(
               // nota 373 V23: senza bordo
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: Stile.verdeTesto),
+                style: TextButton.styleFrom(
+                    foregroundColor: Stile.verdeTesto, textStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600)),
                 icon: const Icon(Icons.swap_vert),
                 label: Text(testi.t('inverti')),
                 onPressed: _inverti,
@@ -728,48 +693,40 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             ),
             _titolo(testi.t('arrivo'), rubrica: widget.pubblico ? null : () => _dallaRubrica(_arrivo)),
             _luogo(testi, _arrivo, 'a'),
-            // Nota 434 V6: azienda o privato, come nella nuova spedizione (cambia il prezzo)
-            const SizedBox(height: 12),
+            // Nota 434 V6: azienda o privato, come nella nuova spedizione (cambia il prezzo).
+            // Nota 434 V50 V35: spazi uguali (24) sopra, e sopra e sotto Documenti/Merce
+            const SizedBox(height: 8),
             Text(testi.t('destinatario_e'),
-                style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio)),
+                style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio, fontSize: 13)),
             Row(children: [
               for (final (valore, chiave) in [(0, 'azienda'), (1, 'privato')])
                 Expanded(
-                  child: RadioListTile<int>(
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: Stile.verde,
-                    value: valore,
-                    groupValue: _residenziale,
-                    title: Text(testi.t(chiave)),
-                    onChanged: (v) {
-                      setState(() => _residenziale = v);
-                      _cambiato();
-                    },
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ServizioRadio<int>(
+                      valore: valore,
+                      gruppo: _residenziale,
+                      testo: testi.t(chiave),
+                      onChanged: (v) {
+                        setState(() => _residenziale = v);
+                        _cambiato();
+                      },
+                    ),
                   ),
                 ),
             ]),
             // Nota 434 V22 (proposta V16)
             Text(testi.t('prezzo_azienda_privato'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
-            const SizedBox(height: 8),
-            SegmentedButton<int>(
+            const SizedBox(height: 24),
+            ServizioSceltaDueVoci(
               key: _chiaveTipo,
-              style: SegmentedButton.styleFrom(
-                selectedBackgroundColor: Stile.verdePulsanti,
-                selectedForegroundColor: Colors.white,
-                shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-                side: _mancanti.contains('tipologia') ? const BorderSide(color: Stile.rosso, width: 2) : null,
-              ),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: _tipologiaDocumenti, label: Text(testi.t('documenti'))),
-                ButtonSegment(value: _tipologiaPacco, label: Text(testi.t('merce'))),
-              ],
-              selected: _tipologia == null ? <int>{} : {_tipologia!},
-              emptySelectionAllowed: true,
-              onSelectionChanged: (s) {
-                if (s.isEmpty) return;
+              sinistra: testi.t('documenti'),
+              destra: testi.t('merce'),
+              scelta: _tipologia == null ? null : _tipologia == _tipologiaDocumenti,
+              errore: _mancanti.contains('tipologia'),
+              onScelta: (documenti) {
                 setState(() {
-                  _tipologia = s.first;
+                  _tipologia = documenti ? _tipologiaDocumenti : _tipologiaPacco;
                   _mancanti.remove('tipologia');
                   // l'Envelope vale solo per i documenti
                   if (_tipologia != _tipologiaDocumenti && _imballaggio == 1) _imballaggio = null;
@@ -784,17 +741,11 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                 child: Text(testi.t('fuori_ue_avviso'),
                     textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso, fontSize: 13)),
               ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
             for (var i = 0; i < _colli.length; i++) _collo(testi, i),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Stile.verdeTesto,
-                side: BorderSide(color: Stile.bordoVerde),
-                shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-                minimumSize: const Size.fromHeight(44),
-              ),
-              icon: const Icon(Icons.add),
-              label: Text(testi.t('aggiungi_collo')),
+            // nota 434 V50 V35: «+ Aggiungi collo» solo scritta verde
+            ServizioAggiungiCollo(
+              testo: testi.t('aggiungi_collo'),
               onPressed: () {
                 // Nota 434 V21: l'Envelope si spedisce da solo, come nel gestionale
                 if (_imballaggio == 1) {
@@ -805,18 +756,22 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                 _cambiato();
               },
             ),
-            const SizedBox(height: 20),
-            ElevatedButton(
+            const SizedBox(height: 16),
+            // nota 434 V50 V35: Calcola verde in rilievo, tutta larghezza
+            PulsanteInRilievo(
               onPressed: _attesa ? null : _calcola,
+              altezza: 48,
               child: _attesa
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(testi.t('calcola')),
+                  ? const SizedBox(
+                      height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(testi.t('calcola'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
             if (_errore != null) ...[
               const SizedBox(height: 16),
               Text(_errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
             ],
             if (_tariffe != null && _tariffe!.isNotEmpty) ...[
+              const SizedBox(height: 12),
               KeyedSubtree(key: _chiaveTariffe, child: _titolo(testi.t('tariffe'))),
               for (final t in _tariffe!) _tariffa(testi, t),
               // Nota 434 V7: senza accesso valgono i prezzi pubblici. Nota 434 V20: niente pulsante unico
@@ -827,12 +782,12 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                     style: TextStyle(color: Stile.grigio, fontSize: 12)),
               ],
               // Nota 434 V20: «Nuovo preventivo» riapre il preventivo da capo
-              const SizedBox(height: 12),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              const SizedBox(height: 14),
+              // nota 434 V50 V35: bordo e scritta verdi
+              ServizioPulsanteBordo(
+                testo: testi.t('nuovo_preventivo'),
                 onPressed: () => Navigator.of(context).pushReplacement(
                     MaterialPageRoute(builder: (_) => SchermataPreventivo(pubblico: widget.pubblico))),
-                child: Text(testi.t('nuovo_preventivo'), style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ]),
