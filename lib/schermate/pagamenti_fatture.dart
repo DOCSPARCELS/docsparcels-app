@@ -526,8 +526,15 @@ class _SchermataFatturaState extends State<SchermataFattura> {
   /// della fattura com'erano. Il pulsante «Paga» c'era gia' e resta (da confermare con Luca).
   Widget _corpo(BuildContext context, Testi t, Map<String, dynamic> f) {
     final righe = ((f['righe'] as List?) ?? []).cast<Map<String, dynamic>>();
-    num somma(String campo) => righe.fold<num>(0, (s, r) => s + ((r[campo] as num?) ?? 0));
-    final aliquote = righe.map((r) => r['aliquota']).whereType<num>().toSet();
+    // Nota 434 V50 V46: come il riepilogo del gestionale (per aliquota, regola dello SdI) le righe
+    // con aliquota 0 sono il non imponibile; l'imponibile e' solo quello delle righe con IVA.
+    // I valori sono quelli delle righe mandate dal server, solo raggruppati
+    bool conIva(Map<String, dynamic> r) => ((r['aliquota'] as num?) ?? 0) > 0;
+    num somma(String campo, {bool? iva}) => righe
+        .where((r) => iva == null || conIva(r) == iva)
+        .fold<num>(0, (s, r) => s + ((r[campo] as num?) ?? 0));
+    final nonImponibile = somma('imponibile', iva: false);
+    final aliquote = righe.where(conIva).map((r) => r['aliquota']).whereType<num>().toSet();
     final aliquota = aliquote.length == 1
         ? ' ${aliquote.first == aliquote.first.roundToDouble() ? aliquote.first.toStringAsFixed(0) : aliquote.first}%'
         : '';
@@ -555,8 +562,9 @@ class _SchermataFatturaState extends State<SchermataFattura> {
       RiquadroCard(
         child: Column(children: [
           if (righe.isNotEmpty) ...[
-            RigaCard(t.t('fatture_imponibile'), _euro(somma('imponibile'), t)),
+            RigaCard(t.t('fatture_imponibile'), _euro(somma('imponibile', iva: true), t)),
             RigaCard('${t.t('iva')}$aliquota', _euro(somma('iva'), t)),
+            if (nonImponibile != 0) RigaCard(t.t('fatture_non_imponibile'), _euro(nonImponibile, t)),
           ],
           RigaCard(t.t('totale'), _euro(f['totale'] as num?, t),
               grande: true, colore: daPagare ? ColoriCard.rosso(context) : null),

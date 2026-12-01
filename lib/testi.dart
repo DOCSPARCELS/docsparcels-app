@@ -104,6 +104,7 @@ class Testi {
       'ritiri_peso_totale': 'Peso totale',
       'ritiri_peso_dimensioni': 'Peso e dimensioni',
       'fatture_imponibile': 'Imponibile',
+      'fatture_non_imponibile': 'Non imponibile', // nota 434 V50 V46
       'fatture_scarica_pdf': 'Scarica PDF',
       'fatture_pagamento': 'Pagamento',
       'totale': 'Totale',
@@ -590,6 +591,7 @@ class Testi {
       'ritiri_peso_totale': 'Total weight',
       'ritiri_peso_dimensioni': 'Weight and dimensions',
       'fatture_imponibile': 'Taxable amount',
+      'fatture_non_imponibile': 'Not taxable', // nota 434 V50 V46
       'fatture_scarica_pdf': 'Download PDF',
       'fatture_pagamento': 'Payment',
       'totale': 'Total',
@@ -1067,6 +1069,7 @@ class Testi {
       'ritiri_peso_totale': 'Peso total',
       'ritiri_peso_dimensioni': 'Peso y dimensiones',
       'fatture_imponibile': 'Base imponible',
+      'fatture_non_imponibile': 'No imponible', // nota 434 V50 V46
       'fatture_scarica_pdf': 'Descargar PDF',
       'fatture_pagamento': 'Pago',
       'totale': 'Total',
@@ -1544,6 +1547,7 @@ class Testi {
       'ritiri_peso_totale': 'Poids total',
       'ritiri_peso_dimensioni': 'Poids et dimensions',
       'fatture_imponibile': 'Montant HT',
+      'fatture_non_imponibile': 'Non imposable', // nota 434 V50 V46
       'fatture_scarica_pdf': 'Télécharger le PDF',
       'fatture_pagamento': 'Paiement',
       'totale': 'Total',
@@ -2021,6 +2025,7 @@ class Testi {
       'ritiri_peso_totale': 'Gesamtgewicht',
       'ritiri_peso_dimensioni': 'Gewicht und Maße',
       'fatture_imponibile': 'Nettobetrag',
+      'fatture_non_imponibile': 'Nicht steuerbar', // nota 434 V50 V46
       'fatture_scarica_pdf': 'PDF herunterladen',
       'fatture_pagamento': 'Zahlung',
       'totale': 'Summe',
