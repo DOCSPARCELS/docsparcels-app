@@ -8,8 +8,9 @@ class ColoriCard {
   /// Etichette e testi secondari
   static Color tenue(BuildContext c) => c.temaScuro ? const Color(0xFFD0D3D8) : const Color(0xFF6B6F78);
 
-  /// «Da pagare» e importo da pagare: rosso nel chiaro, rosso chiaro nello scuro
-  static Color rosso(BuildContext c) => c.temaScuro ? Stile.rossoLeggero : Stile.cestino;
+  /// «Da pagare» e importo da pagare. Nota 434 V50 V47 V4: rosso intenso #D10001 in tutti e due i temi
+  /// (prima #D32F2F nel chiaro e #E57373 nello scuro, che sembrava arancione)
+  static Color rosso(BuildContext c) => Stile.rosso;
 
   /// «Pagata»: verde scuro nel chiaro, verde chiaro nello scuro
   static Color verde(BuildContext c) => c.temaScuro ? Stile.verde : Stile.verdePulsanti;
@@ -197,7 +198,7 @@ class _FoglioPdf extends CustomPainter {
       ..lineTo(1.5, s.height)
       ..quadraticBezierTo(0, s.height, 0, s.height - 1.5)
       ..close();
-    canvas.drawPath(foglio, Paint()..color = Stile.cestino);
+    canvas.drawPath(foglio, Paint()..color = Stile.rosso); // nota 434 V50 V47 V4: #D10001
     final angolo = Path()
       ..moveTo(s.width - piega, 0)
       ..lineTo(s.width - piega, piega)

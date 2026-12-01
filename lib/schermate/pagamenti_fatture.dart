@@ -392,13 +392,18 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
                               centro: _numeroFattura(f, t),
                               destra: StatoCard(_statoFattura(f, t), colore: _coloreFattura(context, f)),
                               corpo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                if (pagamento.isNotEmpty) EtichettaValore(t.t('fatture_pagamento'), [pagamento]),
-                                const SizedBox(height: 10),
-                                Row(children: [
-                                  // Nota 373 V5: fatture scelte per pagarle insieme (resta com'era)
+                                // Nota 434 V50 V47 V4: la casella per scegliere le fatture da pagare insieme
+                                // sta in alto a destra, sopra l'importo
+                                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Expanded(
+                                    child: pagamento.isNotEmpty
+                                        ? EtichettaValore(t.t('fatture_pagamento'), [pagamento])
+                                        : const SizedBox.shrink(),
+                                  ),
+                                  // Nota 373 V5: fatture scelte per pagarle insieme
                                   if (_pagabile(f))
                                     SizedBox(
-                                      width: 36,
+                                      width: 32,
                                       height: 32,
                                       child: Checkbox(
                                         value: _scelte.contains(f['id']),
@@ -407,6 +412,9 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
                                         onChanged: (_) => _scegli(f),
                                       ),
                                     ),
+                                ]),
+                                const SizedBox(height: 10),
+                                Row(children: [
                                   // Nota 373 V6: il PDF si apre subito
                                   if (f['pdf'] != null)
                                     InkWell(

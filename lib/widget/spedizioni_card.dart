@@ -60,7 +60,6 @@ class SpedizioniCard extends StatelessWidget {
           if (piede != null)
             Container(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.bordo))),
               child: piede,
             ),
         ]),

@@ -470,7 +470,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
           ),
           const SizedBox(height: 14),
           _campoTraccia(t),
-          const SizedBox(height: 22),
+          const SizedBox(height: 32), // nota 434 V50 V47 V4: come sopra «Ultime spedizioni» (era 22)
           if (larga)
             Row(children: [
               for (var i = 0; i < pulsanti.length; i++) ...[
@@ -515,11 +515,12 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 8),
+              padding: const EdgeInsets.only(top: 32, bottom: 8), // nota 434 V50 V47 V4 (era 16)
               child: Text(t.t('ultime_spedizioni'),
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ColoriHome.verde(context))),
             ),
-            for (final riga in _ultime) Padding(padding: const EdgeInsets.only(bottom: 12), child: _scorrevole(riga)),
+            // nota 434 V50 V47 V4: fra le card lo stesso spazio della lista «Le mie spedizioni» (era 12)
+            for (final riga in _ultime) Padding(padding: const EdgeInsets.only(bottom: 32), child: _scorrevole(riga)),
           ]),
         ),
     ]);
@@ -675,12 +676,11 @@ class _UltimaSpedizione extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
                 child: RiquadroEliminazioneRichiesta(testo: testoRichiesta),
               ),
-            // Nota 434 V50 V40 V2: stato in fondo, su tutta la larghezza, con la riga sottile sopra,
+            // Nota 434 V50 V40 V2: stato in fondo, su tutta la larghezza (V47 V4: senza la riga sopra),
             // centrato e in grassetto nel colore del codice di tracciamento del gestionale
             if (stato.isNotEmpty)
               Container(
                 padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: ColoriHome.riga(context)))),
                 child: Text(stato,
                     textAlign: TextAlign.center,
                     maxLines: 2,

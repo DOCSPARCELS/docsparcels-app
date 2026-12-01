@@ -393,7 +393,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           controller: _scorrimento,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           itemCount: righe.length + 1,
-          separatorBuilder: (_, __) => const SizedBox(height: 24), // nota 434 V50 V35
+          separatorBuilder: (_, __) => const SizedBox(height: 32), // nota 434 V50 V47 V4: come la home (era 24)
           itemBuilder: (_, i) {
             if (i == righe.length) {
               return Padding(
