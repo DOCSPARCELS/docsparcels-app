@@ -645,15 +645,8 @@ class _UltimaSpedizione extends StatelessWidget {
                 ),
                 Text(_mos(riga['mos'] ?? riga['id']),
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: testo)),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(stato,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: coloreStato)),
-                  ),
-                ),
+                // Nota 434 V50 V40 V2: lo stato non sta piu' qui, va in fondo alla card
+                const Expanded(child: SizedBox.shrink()),
               ]),
             ),
             Padding(
@@ -681,6 +674,18 @@ class _UltimaSpedizione extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
                 child: RiquadroEliminazioneRichiesta(testo: testoRichiesta),
+              ),
+            // Nota 434 V50 V40 V2: stato in fondo, su tutta la larghezza, con la riga sottile sopra,
+            // centrato e in grassetto nel colore del codice di tracciamento del gestionale
+            if (stato.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: ColoriHome.riga(context)))),
+                child: Text(stato,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: coloreStato)),
               ),
           ]),
         ),

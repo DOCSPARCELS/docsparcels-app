@@ -359,11 +359,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     }
   }
 
-  /// Nota 434 V50 V35: stato nel colore del codice di tracking del gestionale (campo 'colore_stato'
-  /// dell'anteprima); finche' non e' generata «In lavorazione» in arancio, come nella lista
-  String _stato(Testi t, Map<String, dynamic> s) =>
-      s['generata'] == false ? t.t('in_lavorazione') : '${s['stato'] ?? ''}'.trim();
-
+  /// Colore dello stato (campo 'colore_stato' dell'anteprima): ora serve solo al pallino del tracciamento
   Color _coloreStato(Map<String, dynamic> s) {
     if (s['generata'] == false) return context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00);
     return spedizioniColore(s['colore_stato']) ??
@@ -379,7 +375,13 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     final testiElim = (s['testi_eliminazione'] as Map?) ?? {};
     final totale = s['totale'] as num?;
     final colli = ((s['colli'] as List?) ?? []).whereType<Map>().toList();
-    final peso = s['peso_tassato'] as num?;
+    // Nota 434 V50 V41 V2: peso REALE = somma dei pesi dei colli, mai il peso tassato;
+    // se un collo non ha il peso, il totale non si mostra
+    num? n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}');
+    final pesiColli = [for (final c in colli) n(c['peso'])];
+    final peso = colli.isNotEmpty && pesiColli.every((p) => p != null && p > 0)
+        ? pesiColli.fold<num>(0, (a, p) => a + p!)
+        : null;
     final etichetta = _documenti.where((d) => d['tipo'] == 'awb').firstOrNull;
     // l'etichetta ha gia' il suo pulsante: nell'elenco restano gli altri documenti
     final altri = _documenti.where((d) => d['tipo'] != 'awb').toList();
@@ -393,7 +395,12 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
         : <Widget>[];
     final servizio = '${s['servizio'] ?? ''}'.trim();
     final vettore = '${s['vettore'] ?? ''}'.trim();
-    final misure = [for (final c in colli) _misureCollo(c, t.lingua)].where((m) => m.isNotEmpty).toList();
+    // Nota 434 V50 V41 V2: un collo = «Peso» e «Dimensioni» (solo misure); piu' colli = «Peso totale»
+    // e «Peso e dimensioni» (peso e misure di ognuno)
+    final unCollo = colli.length == 1;
+    final misure = [for (final c in colli) _misureCollo(c, t.lingua, conPeso: !unCollo)]
+        .where((m) => m.isNotEmpty)
+        .toList();
     final pulsanti = <Widget>[
       if (!widget.vecchia && invia)
         PulsanteInRilievo(
@@ -455,7 +462,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           ),
         // 1. data e stato, Da e A
         SpedizioniCard(
-          fascia: SpedizioniFascia(data: '${s['data'] ?? ''}', stato: _stato(t, s), coloreStato: coloreStato),
+          // Nota 434 V50 V40 V2: niente stato in alto (sotto c'e' gia' il tracciamento)
+          fascia: SpedizioniFascia(data: '${s['data'] ?? ''}'),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -495,8 +503,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
               _riga(t.t('lettera_vettura'), '${s['awb'] ?? ''}'),
               _riga(t.t('contenuto'), Api.frase('${s['descrizione'] ?? ''}'.trim())),
               _riga(t.t('colli_titolo'), colli.isEmpty ? '' : '${colli.length}'),
-              _riga(t.t('peso_totale'), peso != null && peso > 0 ? '${_numero(peso, t.lingua)} kg' : ''),
-              if (misure.isNotEmpty) _riga(t.t('peso_dimensioni'), misure.join('\n')),
+              _riga(t.t(unCollo ? 'peso_reale' : 'peso_totale'), peso != null && peso > 0 ? '${_numero(peso, t.lingua)} kg' : ''),
+              if (misure.isNotEmpty) _riga(t.t(unCollo ? 'dimensioni' : 'peso_dimensioni'), misure.join('\n')),
               if (totale != null)
                 _voce(
                     t.t('importo'),
@@ -638,12 +646,12 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   }
 
   /// «2 kg · 30×20×10 cm» (nota 434 V50 V35)
-  static String _misureCollo(Map c, String lingua) {
+  static String _misureCollo(Map c, String lingua, {bool conPeso = true}) {
     num? n(dynamic v) => v is num ? v : num.tryParse('$v');
     final peso = n(c['peso']);
     final misure = [n(c['lunghezza']), n(c['larghezza']), n(c['altezza'])];
     return [
-      if (peso != null && peso > 0) '${_numero(peso, lingua)} kg',
+      if (conPeso && peso != null && peso > 0) '${_numero(peso, lingua)} kg',
       if (misure.every((m) => m != null && m > 0)) '${misure.map((m) => _numero(m!, lingua)).join('×')} cm',
     ].join(' · ');
   }

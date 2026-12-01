@@ -51,6 +51,8 @@ class Testi {
       'home_spedizione': 'Spedizione',
       'lettera_vettura': 'Lettera di vettura', // nota 434 V50 V35
       'peso_totale': 'Peso totale',
+      'peso_reale': 'Peso', // nota 434 V50 V41 V2
+      'dimensioni': 'Dimensioni',
       'peso_dimensioni': 'Peso e dimensioni',
       'home_preventivo': 'Preventivo',
       'mittente': 'Mittente',
@@ -535,6 +537,8 @@ class Testi {
       'home_spedizione': 'Shipment',
       'lettera_vettura': 'Waybill',
       'peso_totale': 'Total weight',
+      'peso_reale': 'Weight', // nota 434 V50 V41 V2
+      'dimensioni': 'Dimensions',
       'peso_dimensioni': 'Weight and dimensions',
       'home_preventivo': 'Quote',
       'mittente': 'Sender',
@@ -1010,6 +1014,8 @@ class Testi {
       'home_spedizione': 'Envío',
       'lettera_vettura': 'Carta de porte',
       'peso_totale': 'Peso total',
+      'peso_reale': 'Peso', // nota 434 V50 V41 V2
+      'dimensioni': 'Dimensiones',
       'peso_dimensioni': 'Peso y dimensiones',
       'home_preventivo': 'Presupuesto',
       'mittente': 'Remitente',
@@ -1485,6 +1491,8 @@ class Testi {
       'home_spedizione': 'Envoi',
       'lettera_vettura': 'Lettre de transport',
       'peso_totale': 'Poids total',
+      'peso_reale': 'Poids', // nota 434 V50 V41 V2
+      'dimensioni': 'Dimensions',
       'peso_dimensioni': 'Poids et dimensions',
       'home_preventivo': 'Devis',
       'mittente': 'Expéditeur',
@@ -1960,6 +1968,8 @@ class Testi {
       'home_spedizione': 'Sendung',
       'lettera_vettura': 'Frachtbrief',
       'peso_totale': 'Gesamtgewicht',
+      'peso_reale': 'Gewicht', // nota 434 V50 V41 V2
+      'dimensioni': 'Maße',
       'peso_dimensioni': 'Gewicht und Maße',
       'home_preventivo': 'Angebot',
       'mittente': 'Absender',

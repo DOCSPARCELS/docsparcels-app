@@ -30,13 +30,15 @@ String spedizioniVettore(String grezzo) {
   return Api.nomeProprio(v);
 }
 
-/// Card con la fascia in alto (data, numero, stato) e il contenuto sotto
+/// Card con la fascia in alto (data, numero) e il contenuto sotto.
+/// Nota 434 V50 V40 V2: [piede] = fascia in fondo (lo stato), con la riga sottile sopra
 class SpedizioniCard extends StatelessWidget {
-  const SpedizioniCard({super.key, required this.fascia, required this.child, this.onTap});
+  const SpedizioniCard({super.key, required this.fascia, required this.child, this.onTap, this.piede});
 
   final Widget? fascia;
   final Widget child;
   final VoidCallback? onTap;
+  final Widget? piede;
 
   @override
   Widget build(BuildContext context) {
@@ -55,40 +57,49 @@ class SpedizioniCard extends StatelessWidget {
               child: fascia,
             ),
           child,
+          if (piede != null)
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.bordo))),
+              child: piede,
+            ),
         ]),
       ),
     );
   }
 }
 
-/// Fascia: data a sinistra, numero (se c'e') al centro, stato a destra nel suo colore
+/// Nota 434 V50 V40 V2: lo stato in fondo alla card, centrato, in grassetto, nel colore del gestionale
+class SpedizioniStato extends StatelessWidget {
+  const SpedizioniStato({super.key, required this.stato, required this.colore});
+
+  final String stato;
+  final Color colore;
+
+  @override
+  Widget build(BuildContext context) => Text(stato,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colore));
+}
+
+/// Fascia: data a sinistra, numero (se c'e') al centro. Nota 434 V50 V40 V2: lo stato non sta piu' qui
+/// (nella lista va in fondo alla card, nel dettaglio non c'e')
 class SpedizioniFascia extends StatelessWidget {
-  const SpedizioniFascia({super.key, required this.data, this.numero, required this.stato, required this.coloreStato});
+  const SpedizioniFascia({super.key, required this.data, this.numero});
 
   final String data;
   final String? numero;
-  final String stato;
-  final Color coloreStato;
 
   @override
   Widget build(BuildContext context) {
-    final testoStato = Text(stato,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.right,
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: coloreStato));
     final testoData = Text(data, style: TextStyle(fontSize: 14, color: spedizioniTenue(context)));
-    if (numero == null) {
-      return Row(children: [
-        testoData,
-        const SizedBox(width: 12),
-        Expanded(child: Align(alignment: Alignment.centerRight, child: testoStato)),
-      ]);
-    }
+    if (numero == null) return Row(children: [testoData]);
     return Row(children: [
       Expanded(child: Align(alignment: Alignment.centerLeft, child: testoData)),
       Text(numero!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.colori.testo)),
-      Expanded(child: Align(alignment: Alignment.centerRight, child: testoStato)),
+      const Expanded(child: SizedBox.shrink()),
     ]);
   }
 }

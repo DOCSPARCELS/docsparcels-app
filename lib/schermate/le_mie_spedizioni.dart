@@ -486,9 +486,9 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
       fascia: SpedizioniFascia(
         data: '${r['data'] ?? ''}',
         numero: spedizioniMos(r['mos'] ?? r['id']),
-        stato: stato,
-        coloreStato: coloreStato,
       ),
+      // Nota 434 V50 V40 V2: lo stato in fondo, nel colore del codice di tracciamento del gestionale
+      piede: stato.isEmpty ? null : SpedizioniStato(stato: stato, colore: coloreStato),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
