@@ -1,6 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Serve anche nella versione per i negozi: parla con my.docsparcels.com -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Nota 434 V50 V43: li aggiunge la libreria open_filex (apre i PDF), ma all'app non servono:
+         Google Play li rifiuta. Le foto del profilo usano il selettore di sistema (image_picker). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
