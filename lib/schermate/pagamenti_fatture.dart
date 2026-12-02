@@ -134,10 +134,10 @@ Future<void> apriPdfFattura(BuildContext context, String indirizzo, String numer
   }
 }
 
-/// Nota 434 V50 V35: «Pagata» verde, «Da pagare» (e «Scaduta») rosso; la nota di credito resta arancione
+/// Nota 434 V50 V35: «Pagata» verde, «Da pagare» (e «Scaduta») arancione dalla V50 V52; la nota di credito resta arancione
 Color _coloreFattura(BuildContext context, Map<String, dynamic> f) => f['stato'] == 'pagata'
     ? ColoriCard.verde(context)
-    : (f['nota_credito'] == true ? _arancio : ColoriCard.rosso(context));
+    : (f['nota_credito'] == true ? _arancio : ColoriCard.daPagare(context));
 
 /// Da pagare: importo in rosso
 bool _daPagare(Map<String, dynamic> f) => f['nota_credito'] != true && f['stato'] != 'pagata';
@@ -438,7 +438,7 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
                                       style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
-                                          color: _daPagare(f) ? ColoriCard.rosso(context) : context.colori.testo)),
+                                          color: _daPagare(f) ? ColoriCard.daPagare(context) : context.colori.testo)),
                                 ]),
                               ]),
                             ),
@@ -575,7 +575,7 @@ class _SchermataFatturaState extends State<SchermataFattura> {
             if (nonImponibile != 0) RigaCard(t.t('fatture_non_imponibile'), _euro(nonImponibile, t)),
           ],
           RigaCard(t.t('totale'), _euro(f['totale'] as num?, t),
-              grande: true, colore: daPagare ? ColoriCard.rosso(context) : null),
+              grande: true, colore: daPagare ? ColoriCard.daPagare(context) : null),
           if (((f['acconti'] as num?) ?? 0) > 0) RigaCard(t.t('acconti'), _euro(f['acconti'] as num?, t)),
           if (((f['da_pagare'] as num?) ?? 0) > 0) RigaCard(t.t('da_pagare'), _euro(f['da_pagare'] as num?, t)),
         ]),

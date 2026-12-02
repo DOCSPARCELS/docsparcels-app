@@ -723,7 +723,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           } catch (_) {}
         },
         // Nota 434 V6: icona della mappa (la «G» di Google come pulsante non va bene per il marchio)
-        child: Icon(Icons.place_outlined, size: 16, color: Stile.verdeTesto),
+        child: Icon(Icons.place, size: 16, color: Stile.verdeTesto),
       ),
     );
   }

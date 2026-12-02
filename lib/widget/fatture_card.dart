@@ -12,6 +12,10 @@ class ColoriCard {
   /// (prima #D32F2F nel chiaro e #E57373 nello scuro, che sembrava arancione)
   static Color rosso(BuildContext c) => Stile.rosso;
 
+  /// Nota 434 V50 V52: «Da pagare» e importo delle fatture da pagare in arancione, lo stesso della
+  /// matita (Stile.matita, #F5A623), in chiaro e in scuro. L'icona PDF resta rossa (V47 V4)
+  static Color daPagare(BuildContext c) => Stile.matita;
+
   /// «Pagata»: verde scuro nel chiaro, verde chiaro nello scuro
   static Color verde(BuildContext c) => c.temaScuro ? Stile.verde : Stile.verdePulsanti;
 }

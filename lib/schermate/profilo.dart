@@ -420,10 +420,11 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+        // Nota 434 V50 V54: stessi margini laterali delle card delle ultime spedizioni (16)
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsets.zero, // nota 434 V50 V54: logo e contatti allineati alle card
             child: Column(children: [
               Row(children: [
                 Image.asset('assets/immagini/logo_scuro.png', height: 48, semanticLabel: "Doc's & Parcels"),
@@ -458,7 +459,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 24), // nota 434 V50 V54: piu' spazio fra campanella e menu (era 16)
                 // tre lineette: aprono quello che apriva l'avatar (Il mio profilo)
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -509,7 +510,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     return ListView(padding: EdgeInsets.zero, children: [
       _testata(t, pulsanti, larga),
       // il box sta sotto la testata (cosi' la sfumatura non cambia): 10 + 4 = 14 dai pulsanti
-      if (box != null) Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: box),
+      if (box != null) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: box), // V50 V54: margini delle card
       if (_ultime.isNotEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -608,15 +609,18 @@ class _UltimaSpedizione extends StatelessWidget {
         : grezzo.length <= 3
             ? grezzo.toUpperCase()
             : Api.nomeProprio(grezzo);
-    String chiDove(dynamic nome, dynamic citta) {
+    // Nota 434 V50 V53: sotto «Da» e «A» due righe, nome (o societa') sopra e citta' sotto,
+    // ognuna con i puntini se e' troppo lunga
+    List<String> chiDove(dynamic nome, dynamic citta) {
       String pulito(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
-      return [pulito(nome), pulito(citta)].where((v) => v.isNotEmpty).join(', ');
+      return [pulito(nome), pulito(citta)].where((v) => v.isNotEmpty).toList();
     }
 
-    Widget colonna(String etichetta, String valore) =>
+    Widget colonna(String etichetta, List<String> righe) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(etichetta, style: TextStyle(fontSize: 10.5, color: tenue)),
-          Text(valore, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: testo)),
+          for (final r in righe)
+            Text(r, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: testo)),
         ]);
 
     return Container(
