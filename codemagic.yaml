@@ -1,30 +1,38 @@
-# Codemagic: compila la versione iPhone di Doc's & Parcels e la manda in TestFlight.
-# Si avvia a mano dal sito di Codemagic («Start new build», flusso «iPhone per TestFlight»).
+# Codemagic: compila Doc's & Parcels per iPhone e Android e la manda agli store.
+# Nota 434 V50 V48: parte DA SOLA a ogni push sul ramo main (tutti e due i flussi), alza da sola
+# il numero di build, carica su App Store Connect e su Google Play (produzione) e manda in revisione.
+# Si possono ancora avviare a mano dal sito («Start new build»).
 #
-# Cose da preparare una volta sola nel sito di Codemagic (vedi LEGGIMI.md):
-#  - Team settings > Integrations > Developer Portal: chiave App Store Connect chiamata
-#    esattamente «DocsParcels App Store» (la usa la riga «app_store_connect» qui sotto);
-#  - nell'app su Codemagic, gruppo di variabili «firebase» con GOOGLE_SERVICE_INFO_PLIST
-#    (il file GoogleService-Info.plist in base64, segnato come «Secure»);
-#  - gruppo di variabili «ios_firma» con CERTIFICATE_PRIVATE_KEY (chiave privata RSA del
-#    certificato di distribuzione, «Secure»): con questa e la chiave API, al primo giro
-#    Codemagic crea da solo certificato e profilo App Store e poi li riusa;
-#  - APP_STORE_APPLE_ID qui sotto: il numero dell'app in App Store Connect (gia' inserito).
+# Versione dell'app (es. 1.0.0): si prende da pubspec.yaml (riga «version:», la parte prima del +).
+# Il numero di build si calcola qui: quello scritto in pubspec dopo il + non conta.
+# ATTENZIONE iPhone: dopo che Apple ha pubblicato una versione (es. 1.0.0), per mandarne un'altra
+# in revisione bisogna alzare la versione in pubspec.yaml (es. 1.0.1), altrimenti Apple la rifiuta.
 #
-# Android (nota 434 V28, flusso «Android per il Play Store»): produce il file .aab da caricare
-# a mano nella Play Console. Da preparare una volta sola:
-#  - Team settings > Code signing identities > Android keystores: caricare il file della chiave
-#    (.jks) con nome di riferimento esattamente «docsparcels_android», con le sue password e alias;
-#  - nel gruppo di variabili «firebase»: GOOGLE_SERVICES_JSON = il file google-services.json
-#    in base64 (variabile «Secure»).
+# Cose da preparare una volta sola nel sito di Codemagic (niente di questo va nel repository):
+#  - Team settings > Integrations > Developer Portal: chiave API di App Store Connect chiamata
+#    esattamente «DocsParcels App Store» (la usa «app_store_connect» qui sotto);
+#  - gruppo di variabili «firebase»: GOOGLE_SERVICE_INFO_PLIST e GOOGLE_SERVICES_JSON (Secure);
+#  - gruppo di variabili «ios_firma»: CERTIFICATE_PRIVATE_KEY (Secure);
+#  - Team settings > Code signing identities > Android keystores: «docsparcels_android»;
+#  - NUOVO (nota 434 V50 V48) gruppo di variabili «google_play»: GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+#    = il contenuto del file JSON dell'account di servizio di Google Play (Secure).
 
 workflows:
   ios-testflight:
-    name: iPhone per TestFlight
+    name: iPhone per App Store
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
       app_store_connect: DocsParcels App Store
+    # Nota 434 V50 V48: parte da sola a ogni push su main; se ne parte un'altra, quella vecchia si ferma
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
     environment:
       flutter: stable
       xcode: latest
@@ -34,7 +42,6 @@ workflows:
         - ios_firma
       vars:
         APP_STORE_APPLE_ID: "6837154046"   # numero dell'app in App Store Connect
-        VERSIONE_APP: "1.0.0"
     scripts:
       - name: File di Firebase (solo durante la compilazione, mai nel repository)
         script: |
@@ -51,9 +58,11 @@ workflows:
           app-store-connect fetch-signing-files "com.docsparcels.app" --type IOS_APP_STORE --create
           keychain add-certificates
           xcode-project use-profiles
-      - name: Compilazione per iPhone (numero di build = ultimo in TestFlight + 1)
+      - name: Compilazione per iPhone (versione da pubspec, numero di build = ultimo in App Store Connect + 1)
         script: |
+          VERSIONE_APP=$(grep '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')
           ULTIMA=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          echo "Versione $VERSIONE_APP, build $((ULTIMA + 1))"
           flutter build ipa --release \
             --build-name="$VERSIONE_APP" \
             --build-number=$((ULTIMA + 1)) \
@@ -65,11 +74,25 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+        # Nota 434 V50 V48: in revisione da sola e pubblicata appena Apple approva.
+        # Se c'e' gia' una revisione in corso, viene annullata e sostituita da questa build.
+        submit_to_app_store: true
+        release_type: AFTER_APPROVAL
+        cancel_previous_submissions: true
 
   android-play-store:
     name: Android per il Play Store
     instance_type: mac_mini_m2
     max_build_duration: 60
+    # Nota 434 V50 V48: parte da sola a ogni push su main; se ne parte un'altra, quella vecchia si ferma
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
     environment:
       flutter: stable
       java: 21   # nota 434 V36: il controllo lint di Android usa List.removeLast(), che c'e' solo da Java 21
@@ -77,8 +100,9 @@ workflows:
         - docsparcels_android
       groups:
         - firebase
+        - google_play
       vars:
-        VERSIONE_APP: "1.0.0"
+        PACCHETTO: "com.docsparcels.app"
     scripts:
       - name: File di Firebase (solo durante la compilazione, mai nel repository)
         script: |
@@ -109,11 +133,22 @@ workflows:
       - name: Prove automatiche
         script: |
           flutter test
-      - name: Compilazione per il Play Store (numero di build = numero della compilazione Codemagic)
+      - name: Compilazione per il Play Store (versione da pubspec, numero di build = ultimo su Google Play + 1)
         script: |
+          VERSIONE_APP=$(grep '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')
+          # Nota 434 V50 V48: il numero piu' alto gia' caricato su Google Play, in qualsiasi traccia
+          ULTIMA=$(google-play get-latest-build-number --package-name "$PACCHETTO" || echo 0)
+          echo "Versione $VERSIONE_APP, build $((ULTIMA + 1))"
           flutter build appbundle --release \
             --build-name="$VERSIONE_APP" \
-            --build-number=$BUILD_NUMBER
+            --build-number=$((ULTIMA + 1))
     artifacts:
       - build/app/outputs/bundle/release/*.aab
       - build/app/outputs/mapping/release/mapping.txt
+    publishing:
+      # Nota 434 V50 V48: caricamento su Google Play in produzione, mandato subito in revisione
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: production
+        submit_as_draft: false
+        changes_not_sent_for_review: false
