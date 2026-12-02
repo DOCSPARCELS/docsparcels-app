@@ -1,0 +1,2 @@
+# nota 434 V50 V51: gli script del Mac devono avere gli a capo di Mac/Linux
+*.sh text eol=lf

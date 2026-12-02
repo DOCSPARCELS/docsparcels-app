@@ -1,5 +1,6 @@
 # Codemagic: compila Doc's & Parcels per iPhone e Android e la manda agli store.
-# Nota 434 V50 V48: parte DA SOLA a ogni push sul ramo main (tutti e due i flussi), alza da sola
+# Nota 434 V50 V51: NESSUN flusso parte piu' da solo. Android si fa dal PC (PUBBLICA_ANDROID.ps1),
+# iPhone dal Mac (AGGIORNA_IPHONE.sh). Qui i flussi restano solo da avviare a mano. Alza da sola
 # il numero di build, carica su App Store Connect e su Google Play (produzione) e manda in revisione.
 # Si possono ancora avviare a mano dal sito («Start new build»).
 #
@@ -24,15 +25,8 @@ workflows:
     max_build_duration: 60
     integrations:
       app_store_connect: codemagic_asc   # nota 434 V50 V49: nome dato da Luca all'integrazione su Codemagic
-    # Nota 434 V50 V48: parte da sola a ogni push su main; se ne parte un'altra, quella vecchia si ferma
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
-      cancel_previous_builds: true
+    # Nota 434 V50 V51: NON parte piu' da sola. L'iPhone si fa dal Mac di Luca con AGGIORNA_IPHONE.sh
+    # (o dal PC con «Aggiorna app» di AVVIA_SERVER.ps1); qui resta solo da avviare a mano.
     environment:
       flutter: stable
       xcode: latest
@@ -84,15 +78,8 @@ workflows:
     name: Android per il Play Store
     instance_type: mac_mini_m2
     max_build_duration: 60
-    # Nota 434 V50 V48: parte da sola a ogni push su main; se ne parte un'altra, quella vecchia si ferma
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
-      cancel_previous_builds: true
+    # Nota 434 V50 V50: NON parte piu' da sola (i minuti gratuiti di Codemagic servono per l'iPhone).
+    # Android si compila e si carica dal PC di Luca con PUBBLICA_ANDROID.ps1; qui resta solo da avviare a mano.
     environment:
       flutter: stable
       java: 21   # nota 434 V36: il controllo lint di Android usa List.removeLast(), che c'e' solo da Java 21

@@ -35,3 +35,7 @@ ios/Flutter/flutter_export_environment.sh
 
 # nota 434 V50 V42 V2: immagini per la scheda di Google Play (si caricano a mano, non nel repository)
 /asset/
+
+# nota 434 V50 V50: pubblicazione Android dal PC di Luca (contiene percorsi privati delle chiavi)
+/PUBBLICA_ANDROID.ps1
+/pubblicazione/
