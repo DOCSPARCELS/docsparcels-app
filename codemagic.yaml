@@ -9,8 +9,8 @@
 # in revisione bisogna alzare la versione in pubspec.yaml (es. 1.0.1), altrimenti Apple la rifiuta.
 #
 # Cose da preparare una volta sola nel sito di Codemagic (niente di questo va nel repository):
-#  - Team settings > Integrations > Developer Portal: chiave API di App Store Connect chiamata
-#    esattamente «DocsParcels App Store» (la usa «app_store_connect» qui sotto);
+#  - Settings > Integrations > App Store Connect: chiave API di App Store Connect chiamata
+#    esattamente «codemagic_asc» (la usa «app_store_connect» qui sotto);
 #  - gruppo di variabili «firebase»: GOOGLE_SERVICE_INFO_PLIST e GOOGLE_SERVICES_JSON (Secure);
 #  - gruppo di variabili «ios_firma»: CERTIFICATE_PRIVATE_KEY (Secure);
 #  - Team settings > Code signing identities > Android keystores: «docsparcels_android»;
@@ -23,7 +23,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
-      app_store_connect: DocsParcels App Store
+      app_store_connect: codemagic_asc   # nota 434 V50 V49: nome dato da Luca all'integrazione su Codemagic
     # Nota 434 V50 V48: parte da sola a ogni push su main; se ne parte un'altra, quella vecchia si ferma
     triggering:
       events:
@@ -137,7 +137,11 @@ workflows:
         script: |
           VERSIONE_APP=$(grep '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')
           # Nota 434 V50 V48: il numero piu' alto gia' caricato su Google Play, in qualsiasi traccia
-          ULTIMA=$(google-play get-latest-build-number --package-name "$PACCHETTO" || echo 0)
+          # Nota 434 V50 V49: il comando cerca da solo GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: gli si dice
+          # di usare la variabile del gruppo google_play. Se non riesce a leggere, la build si ferma qui
+          # (con 0 il numero sarebbe 1 e Google Play rifiuterebbe il file)
+          ULTIMA=$(google-play get-latest-build-number --package-name "$PACCHETTO" --credentials @env:GCLOUD_SERVICE_ACCOUNT_CREDENTIALS)
+          if ! [[ "$ULTIMA" =~ ^[0-9]+$ ]]; then echo "Numero di build di Google Play non letto: $ULTIMA"; exit 1; fi
           echo "Versione $VERSIONE_APP, build $((ULTIMA + 1))"
           flutter build appbundle --release \
             --build-name="$VERSIONE_APP" \
