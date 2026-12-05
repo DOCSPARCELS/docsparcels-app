@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
@@ -75,6 +77,112 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
   final _dogana = DatiDogana();
   bool _azienda = false;
   bool _ritiro = false;
+
+  // Nota 462 V2: servizi con il punto anche senza account (punti Poste, come nel modulo del sito).
+  // [centro del mittente, centro del destinatario], come in servizi_point.py
+  Map<String, dynamic>? _puntoMitt;
+  Map<String, dynamic>? _puntoDest;
+  List<bool> get _centri => switch (widget.tariffa['id']) {
+        14 => [true, true],
+        810 => [true, false],
+        811 || 812 || 813 || 814 => [false, true],
+        _ => [false, false],
+      };
+
+  /// Il ruolo del punto che manca ('mittente' o 'destinazione'), null se non manca niente
+  String? get _puntoMancante {
+    if (_centri[0] && _puntoMitt == null) return 'mittente';
+    if (_centri[1] && _puntoDest == null) return 'destinazione';
+    return null;
+  }
+
+  /// Lista dei punti Poste del CAP del ruolo: il mittente deposita in Punto Poste e locker,
+  /// il destinatario ritira anche in fermo posta (tipi come nel modulo del sito)
+  Future<void> _scegliPunto(String ruolo) async {
+    final t = _t;
+    final cap = (ruolo == 'mittente' ? widget.calcolo['mitt_cap'] : widget.calcolo['dest_cap']).toString().trim();
+    final tipi = ruolo == 'mittente' ? {'RTZ', 'APT'} : {'RTZ', 'APT', 'FMP'};
+    setState(() {
+      _attesa = true;
+      _errore = null;
+    });
+    List<Map<String, dynamic>> punti = [];
+    try {
+      final visti = <String>{};
+      punti = (await Api.puntiPubblici(cap))
+          .where((p) => tipi.contains('${p['type']}') && visti.add('${p['office_code'] ?? p['name']}'))
+          .toList();
+    } on ErroreApi {
+      punti = [];
+    }
+    if (!mounted) return;
+    setState(() => _attesa = false);
+    if (punti.isEmpty) {
+      setState(() => _errore = t.t('nessun_punto'));
+      return;
+    }
+    final scelto = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        builder: (_, scorri) => ListView(controller: scorri, padding: const EdgeInsets.all(16), children: [
+          Text(t.t(ruolo == 'mittente' ? 'punto_partenza' : 'punto_arrivo'),
+              style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 8),
+          for (final p in punti)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.place, color: Stile.verde),
+              title: Text('${p['name'] ?? ''}'),
+              subtitle: Text(_luogoPunto(p)),
+              onTap: () => Navigator.pop(c, p),
+            ),
+        ]),
+      ),
+    );
+    if (scelto == null || !mounted) return;
+    setState(() => ruolo == 'mittente' ? _puntoMitt = scelto : _puntoDest = scelto);
+  }
+
+  static String _luogoPunto(Map<String, dynamic> p) => [
+        '${p['address'] ?? ''}'.trim(),
+        [p['zip_code'], p['city']].where((v) => v != null && '$v'.trim().isNotEmpty).join(' '),
+      ].where((v) => v.isNotEmpty).join(', ');
+
+  /// Riga del punto: senza punto il pulsante per sceglierlo; scelto, nome, indirizzo, «Cambia» e X
+  Widget _rigaPunto(String ruolo) {
+    final t = _t;
+    final punto = ruolo == 'mittente' ? _puntoMitt : _puntoDest;
+    final etichetta = t.t(ruolo == 'mittente' ? 'punto_partenza' : 'punto_arrivo');
+    if (punto == null) {
+      return OutlinedButton.icon(
+        onPressed: _attesa ? null : () => _scegliPunto(ruolo),
+        icon: const Icon(Icons.place),
+        label: Text(etichetta),
+      );
+    }
+    return Row(children: [
+      const Icon(Icons.place, color: Stile.verde, size: 20),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(etichetta, style: TextStyle(color: Stile.grigio, fontSize: 12)),
+          Text('${punto['name'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          Text(_luogoPunto(punto), style: const TextStyle(fontSize: 12)),
+        ]),
+      ),
+      TextButton(onPressed: _attesa ? null : () => _scegliPunto(ruolo), child: Text(t.t('cambia_punto'))),
+      IconButton(
+        tooltip: t.t('togli_punto'),
+        icon: Icon(Icons.close, color: Stile.grigio, size: 18),
+        onPressed: () => setState(() => ruolo == 'mittente' ? _puntoMitt = null : _puntoDest = null),
+      ),
+    ]);
+  }
   String? _giorno;
   final Map<String, String> _orari = {
     'ritiro_ora_mattino_dalle': '09:00',
@@ -101,7 +209,26 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
     _dest.cap.text = '${c['dest_cap'] ?? ''}';
     _dest.citta.text = '${c['dest_citta'] ?? ''}';
     _giorno = _primoGiorno();
+    _caricaFestivi();
   }
+
+  // Nota 436 V5: festivi (AAAA-MM-GG) dalla lista unica del server, senza accesso
+  Set<String> _festivi = {};
+
+  Future<void> _caricaFestivi() async {
+    try {
+      final ue = await Api.nazioniUe(pubblico: true);
+      if (!mounted) return;
+      setState(() {
+        _festivi = ue.festivi;
+        if (_giorno == null || _giorno!.compareTo(_primoGiorno()) < 0 || _festivi.contains(_giorno)) {
+          _giorno = _primoGiorno();
+        }
+      });
+    } catch (_) {}
+  }
+
+  bool _giornoLavorativo(DateTime d) => d.weekday <= 5 && !_festivi.contains(_iso(d));
 
   @override
   void dispose() {
@@ -115,10 +242,10 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
   }
 
   /// Primo giorno lavorativo per il ritiro: dalle 11 si parte dal giorno dopo, come nel gestionale
-  static String _primoGiorno() {
+  String _primoGiorno() {
     var d = DateTime.now();
-    if (d.hour >= 11) d = d.add(const Duration(days: 1));
-    while (d.weekday > 5) {
+    if (d.hour >= 11 && _giornoLavorativo(d)) d = d.add(const Duration(days: 1));
+    while (!_giornoLavorativo(d)) {
       d = d.add(const Duration(days: 1));
     }
     return _iso(d);
@@ -161,7 +288,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
     } else {
       vuoto('nome', _nome);
     }
-    if (_ritiro) {
+    if (_ritiro && !_centri[0]) {
       if (_giorno == null) m.add('giorno');
       vuoto('punto', _punto);
     }
@@ -195,12 +322,15 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
         for (final collo in (c['colli'] as List? ?? []).cast<Map<String, dynamic>>())
           {...collo, 'contenuto': v(_contenuto)}
       ],
-      if (_ritiro) ...{
+      if (_ritiro && !_centri[0]) ...{
         'ritiro_attivo': true,
         'ritiro_data': _giorno,
         ..._orari,
         'ritiro_punto': v(_punto),
       },
+      // Nota 462 V2: punti scelti, come i campi nascosti del modulo del sito
+      if (_centri[0] && _puntoMitt != null) 'agenzia_point_mittente': jsonEncode(_puntoMitt),
+      if (_centri[1] && _puntoDest != null) 'agenzia_point_destinazione': jsonEncode(_puntoDest),
       'metodo_pagamento': 'carta',
       if (widget.fuoriUe) ..._dogana.perServer(),
       'ospite_app': {
@@ -223,6 +353,12 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
 
   Future<void> _paga() async {
     FocusScope.of(context).unfocus();
+    // Nota 462 V2: servizio con il punto ma senza punto scelto: si apre la lista invece dell'errore
+    final manca = _puntoMancante;
+    if (manca != null) {
+      await _scegliPunto(manca);
+      if (!mounted || _puntoMancante != null) return;
+    }
     final mancanti = _controlla();
     setState(() {
       _mancanti = mancanti;
@@ -349,12 +485,17 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
 
   Future<void> _scegliGiorno() async {
     final primo = DateTime.parse(_primoGiorno());
+    var iniziale = DateTime.tryParse(_giorno ?? '') ?? primo;
+    if (iniziale.isBefore(primo)) iniziale = primo;
+    while (!_giornoLavorativo(iniziale)) {
+      iniziale = iniziale.add(const Duration(days: 1));
+    }
     final scelto = await showDatePicker(
       context: context,
-      initialDate: DateTime.tryParse(_giorno ?? '') ?? primo,
+      initialDate: iniziale,
       firstDate: primo,
       lastDate: primo.add(const Duration(days: 60)),
-      selectableDayPredicate: (d) => d.weekday <= 5,
+      selectableDayPredicate: _giornoLavorativo, // nota 436 V5: niente festivi
     );
     if (scelto == null) return;
     setState(() {
@@ -414,6 +555,17 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
               _lato('mitt', _mitt, t.t('mittente'), widget.nazioneMitt, _italia('${c['mitt_codice_nazione']}')),
               const SizedBox(height: 12),
               _lato('dest', _dest, t.t('destinatario'), widget.nazioneDest, _italia('${c['dest_codice_nazione']}')),
+              // Nota 462 V2: servizio con il punto, la scelta del punto (come nel modulo del sito)
+              if (_centri.contains(true)) ...[
+                const SizedBox(height: 12),
+                GruppoCampi(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (_centri[0]) _rigaPunto('mittente'),
+                    if (_centri[0] && _centri[1]) const SizedBox(height: 10),
+                    if (_centri[1]) _rigaPunto('destinazione'),
+                  ]),
+                ),
+              ],
               const SizedBox(height: 12),
               GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -425,6 +577,8 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
                 const SizedBox(height: 12),
                 SezioneDogana(dati: _dogana, motivi: widget.motivi, mancanti: _mancanti, cambiato: () => setState(() {})),
               ],
+              // il pacco lo porta lui al punto di partenza: niente ritiro a domicilio
+              if (!_centri[0]) ...[
               const SizedBox(height: 12),
               GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -459,6 +613,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
                   ],
                 ]),
               ),
+              ],
               const SizedBox(height: 12),
               GruppoCampi(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -467,7 +622,10 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
                   _riga(t.t('mittente'), '${c['mitt_citta'] ?? ''} · ${widget.nazioneMitt}'),
                   _riga(t.t('destinatario'), '${c['dest_citta'] ?? ''} · ${widget.nazioneDest}'),
                   _riga(t.t('colli'), '${colli.length}'),
-                  _riga(t.t('ritiro'), _ritiro ? _dataBreve(_giorno) : t.t('no')),
+                  _riga(t.t('ritiro'), _ritiro && !_centri[0] ? _dataBreve(_giorno) : t.t('no')),
+                  // Nota 462 V2: i punti scelti nel riepilogo
+                  if (_puntoMitt != null) _riga(t.t('punto_partenza'), '${_puntoMitt!['name'] ?? ''}'),
+                  if (_puntoDest != null) _riga(t.t('punto_arrivo'), '${_puntoDest!['name'] ?? ''}'),
                   const Divider(),
                   _riga(t.t('totale'), '€ $totale', forte: true),
                 ]),

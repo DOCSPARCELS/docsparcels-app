@@ -34,11 +34,27 @@ class IndirizzoGoogle extends StatefulWidget {
   State<IndirizzoGoogle> createState() => _IndirizzoGoogleState();
 }
 
+/// Nota 463 V2: Google non conosce il civico: si tiene quello scritto dal cliente, nella posizione
+/// in cui l'ha scritto (davanti in alcuni paesi, dietro in Italia), come nel sito
+/// Nota 463 V6: si guarda la parte prima della prima virgola: in «Via Roma 1, Marina» il civico
+/// non e' in fondo al testo e prima si perdeva. Uguale a civicoScritto() del sito.
+String conCivicoScritto(String indirizzo, String scritto) {
+  if (indirizzo.isEmpty || RegExp(r'\d').hasMatch(indirizzo)) return indirizzo;
+  final parte = scritto.split(',').first.trim().replaceAll(RegExp(r'[\s.;:\-/\\]+$'), '');
+  final davanti = RegExp(r'^(\d+[A-Za-z]?(?:[/\-]\d*[A-Za-z]?)?)\s').firstMatch(parte)?.group(1);
+  if (davanti != null) return '$davanti $indirizzo';
+  final dietro = RegExp(r'\s(\d+(?:\s*[/\-]?\s*[A-Za-z0-9]{1,4})?)$').firstMatch(parte)?.group(1);
+  return dietro != null ? '$indirizzo $dietro' : indirizzo;
+}
+
 class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
   final _focus = FocusNode();
   Timer? _attesa;
   String _sessione = _nuovaSessione();
   String _ultimoScelto = '';
+
+  /// Nota 463 V2: l'ultimo testo scritto dal cliente (la scelta lo sostituisce nel campo)
+  String _scritto = '';
 
   static String _nuovaSessione() {
     final r = Random();
@@ -57,6 +73,7 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
     _attesa?.cancel();
     final nazione = widget.codiceNazione.trim();
     if (testo.trim().length < 3 || nazione.length != 2 || testo == _ultimoScelto) return Future.value(const []);
+    _scritto = testo;
     final esito = Completer<Iterable<Map<String, dynamic>>>();
     _attesa = Timer(const Duration(milliseconds: 400), () async {
       try {
@@ -75,7 +92,11 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
           await Api.dettaglioIndirizzo('${s['id']}', Testi.di(context).lingua, _sessione, pubblico: widget.pubblico);
       _sessione = _nuovaSessione();
       if (dati == null || !mounted) return;
-      _ultimoScelto = '${dati['indirizzo'] ?? ''}';
+      final indirizzo = conCivicoScritto('${dati['indirizzo'] ?? ''}', _scritto);
+      dati['indirizzo'] = indirizzo;
+      // scelto un luogo senza via (es. una citta'): nel campo resta quello scritto
+      if (indirizzo.isEmpty && _scritto.isNotEmpty) widget.controller.text = _scritto;
+      _ultimoScelto = indirizzo;
       widget.scelto(dati);
     } catch (_) {}
   }

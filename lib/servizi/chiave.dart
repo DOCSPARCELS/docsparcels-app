@@ -50,4 +50,11 @@ class ArchivioChiave {
   static Future<String?> accessoCon() => _archivio.read(key: 'accesso_con');
 
   static Future<void> salvaAccessoCon(String come) => _archivio.write(key: 'accesso_con', value: come);
+
+  /// Nota 478 V3: la proposta di collegare Google o Apple si fa una volta sola per ogni login.
+  static Future<bool> propostaCollegamentoFatta(String login) async =>
+      (await _archivio.read(key: 'proposta_collega_${login.trim().toLowerCase()}')) == '1';
+
+  static Future<void> segnaPropostaCollegamento(String login) =>
+      _archivio.write(key: 'proposta_collega_${login.trim().toLowerCase()}', value: '1');
 }

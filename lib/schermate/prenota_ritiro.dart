@@ -52,6 +52,10 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
   List<Map<String, dynamic>> _imballaggi = [];
   List<String> _vettori = [];
   String? _primoGiorno;
+  // Nota 436 V5: festivi (AAAA-MM-GG) che il giorno del ritiro non puo' avere, dal server
+  Set<String> _festivi = {};
+  bool _giornoLavorativo(DateTime d) => d.weekday <= 5 && !_festivi.contains(
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
 
   final _societa = TextEditingController();
   final _contatto = TextEditingController();
@@ -160,6 +164,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       _imballaggi = ((dati['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>();
       _vettori = ((dati['vettori_ritiro'] as List?) ?? []).map((v) => '$v').toList();
       _primoGiorno = '${dati['prima_data_spedizione'] ?? ''}';
+      _festivi = ((dati['festivi'] as List?) ?? []).map((g) => '$g').toSet();
       _giorno = _primoGiorno!.isEmpty ? null : _primoGiorno;
       String v(dynamic x) => x == null ? '' : '$x'.trim();
       final m = (dati['mittente'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -347,12 +352,17 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
 
   Future<void> _scegliGiorno() async {
     final primo = DateTime.tryParse(_primoGiorno ?? '') ?? DateTime.now();
+    var iniziale = DateTime.tryParse(_giorno ?? '') ?? primo;
+    if (iniziale.isBefore(primo)) iniziale = primo;
+    while (!_giornoLavorativo(iniziale)) {
+      iniziale = iniziale.add(const Duration(days: 1));
+    }
     final scelto = await showDatePicker(
       context: context,
-      initialDate: DateTime.tryParse(_giorno ?? '') ?? primo,
+      initialDate: iniziale,
       firstDate: primo,
       lastDate: primo.add(const Duration(days: 60)),
-      selectableDayPredicate: (d) => d.weekday <= 5,
+      selectableDayPredicate: _giornoLavorativo, // nota 436 V5: niente festivi
     );
     if (scelto == null) return;
     setState(() {

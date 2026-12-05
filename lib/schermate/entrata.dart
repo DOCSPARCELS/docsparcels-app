@@ -92,12 +92,14 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
       _errore = null;
     });
     try {
-      await Api.entra(_login.text, _password.text, testi.lingua);
+      final utente = await Api.entra(_login.text, _password.text, testi.lingua);
       try {
         await ArchivioChiave.salvaLogin(_login.text.trim());
       } catch (_) {}
       if (!mounted) return;
       await _proponiBiometria(testi);
+      if (!mounted) return;
+      await _proponiCollegamento(testi, utente);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SchermataProfilo()));
     } on ErroreApi catch (e) {
@@ -127,11 +129,26 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         if (gettone != null) credenziali = {'id_token': gettone};
       }
       if (credenziali == null || !mounted) return;
+      final cred = credenziali;
+      Future<void> chiama({bool nuovo = false}) => fornitore == 'apple'
+          ? Api.entraApple(cred, testi.lingua, nuovo: nuovo)
+          : Api.entraGoogle(cred['id_token'] as String, testi.lingua, nuovo: nuovo);
       try {
-        if (fornitore == 'apple') {
-          await Api.entraApple(credenziali, testi.lingua);
-        } else {
-          await Api.entraGoogle(credenziali['id_token'] as String, testi.lingua);
+        try {
+          await chiama();
+        } on ErroreApi catch (e) {
+          // Nota 478 V3: email di nessun cliente (o nascosta da Apple): prima «Sei già cliente?»
+          if (e.codice != 'gia_cliente' || !mounted) rethrow;
+          final nascosta = ((e.corpo?['data'] as Map?)?['email_nascosta']) == true;
+          final gia = await chiediGiaCliente(context, testi, nascosta);
+          if (gia == null || !mounted) return;
+          if (gia) {
+            final collegato = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                builder: (_) => SchermataCollegaAccount(fornitore: fornitore, credenziali: cred)));
+            if (collegato != true) return;
+          } else {
+            await chiama(nuovo: true);
+          }
         }
       } on ErroreApi catch (e) {
         // Nota 434 V28: nessun cliente con quell'email: l'account e' stato creato, in attesa di
@@ -276,6 +293,43 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
     if (si == true && !usa && Biometria.ultimoErrore != null && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(Biometria.ultimoErrore!, textAlign: TextAlign.center)));
+    }
+  }
+
+  /// Nota 478 V3 (proposta B): dopo il primo accesso con email e password, una volta per login,
+  /// si propone di collegare Google (e Apple sull'iPhone) per entrare con un tocco le volte dopo.
+  Future<void> _proponiCollegamento(Testi testi, Map<String, dynamic> utente) async {
+    final login = _login.text.trim();
+    if (login.isEmpty || utente['collegati'] is! List || (utente['collegati'] as List).isNotEmpty) return;
+    try {
+      if (await ArchivioChiave.propostaCollegamentoFatta(login)) return;
+      await ArchivioChiave.segnaPropostaCollegamento(login);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final fornitore = await chiediCollegamento(context, testi, conApple: AccessoApple.previsto);
+    if (fornitore == null || !mounted) return;
+    String? avviso;
+    try {
+      Map<String, dynamic>? credenziali;
+      if (fornitore == 'apple') {
+        final c = await AccessoApple.credenziali();
+        if (c != null) credenziali = {'id_token': c.gettone, 'codice': c.codice, 'nome': c.nome};
+      } else {
+        final gettone = await AccessoGoogle.gettone();
+        if (gettone != null) credenziali = {'id_token': gettone};
+      }
+      if (credenziali == null) return;
+      await Api.collegaEsterno(fornitore, credenziali);
+      avviso = testi.t('collegamento_fatto');
+    } on ErroreApi catch (e) {
+      avviso = testi.errore(e.codice);
+    } catch (_) {
+      avviso = testi.errore('generico');
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(avviso, textAlign: TextAlign.center)));
     }
   }
 
@@ -563,3 +617,53 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
 /// La usano la schermata di accesso e il preventivo senza account.
 Future<void> apriRegistrazione(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataCompletaRegistrazione()));
+
+/// Nota 478 V3: «Sei già cliente?». true = «Sì, collega», false = «No, sono nuovo», null = chiuso.
+Future<bool?> chiediGiaCliente(BuildContext context, Testi testi, bool emailNascosta) => showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        title: Text(testi.t('gia_cliente_domanda'), textAlign: TextAlign.center),
+        content: Text(testi.t(emailNascosta ? 'gia_cliente_testo_apple' : 'gia_cliente_testo'),
+            textAlign: TextAlign.center),
+        actions: [
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ElevatedButton(onPressed: () => Navigator.pop(c, true), child: Text(testi.t('gia_cliente_si'))),
+            const SizedBox(height: 10),
+            _bottoneBordo(() => Navigator.pop(c, false), testi.t('gia_cliente_no')),
+          ]),
+        ],
+      ),
+    );
+
+/// Nota 478 V3: proposta di collegare Google o Apple. Ritorna 'google', 'apple' o null (no, grazie).
+Future<String?> chiediCollegamento(BuildContext context, Testi testi, {required bool conApple}) =>
+    showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        content: Text(testi.t(conApple ? 'proposta_collega' : 'proposta_collega_google'), textAlign: TextAlign.center),
+        actions: [
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ElevatedButton(onPressed: () => Navigator.pop(c, 'google'), child: Text(testi.t('collega_google'))),
+            if (conApple) ...[
+              const SizedBox(height: 10),
+              ElevatedButton(onPressed: () => Navigator.pop(c, 'apple'), child: Text(testi.t('collega_apple'))),
+            ],
+            const SizedBox(height: 10),
+            _bottoneBordo(() => Navigator.pop(c), testi.t('no_grazie')),
+          ]),
+        ],
+      ),
+    );
+
+Widget _bottoneBordo(VoidCallback onPressed, String testo) => OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Stile.verdeTesto,
+        side: BorderSide(color: Stile.bordoVerde),
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        minimumSize: const Size.fromHeight(48),
+      ),
+      onPressed: onPressed,
+      child: Text(testo),
+    );

@@ -83,14 +83,22 @@ class Testi {
       'privato': 'Un privato',
       'fuori_ue_dal_sito': "Per le spedizioni di merce fuori dall'Unione Europea servono i dati per la dogana: completala dal computer",
       'scegli_servizio': 'Scegli un servizio',
-      'punto_partenza': 'Punto di partenza',
-      'punto_arrivo': 'Punto di consegna',
+      'punto_partenza': 'Centro autorizzato di partenza', // nota 464 V7
+      'punto_arrivo': 'Centro autorizzato di consegna', // nota 464 V7
       'scegli_punto': 'Scegli il punto per questo servizio',
+      'etichetta_home_point': "Consegna in un centro autorizzato", // nota 461 V3
+      'etichetta_domicilio': 'Consegna a domicilio', // nota 464 V7
+      'etichetta_point_home': "Partenza da un centro autorizzato", // nota 461 V3
+      'etichetta_point_point': "Partenza e consegna in un centro autorizzato", // nota 461 V3
+      'togli_punto': "Togli il punto", // nota 461 V3
+      'cambia_punto': "Cambia", // nota 462 V2
+      'punto_non_valido': "Il punto scelto non è più disponibile con questo servizio o con i nuovi dati: scegline un altro.", // nota 461 V3
       'nessun_punto': 'Nessun punto disponibile per questo servizio',
       'data_spedizione': 'Data della spedizione',
       'vuoi_ritiro': 'Vuoi che passiamo a ritirare?',
       'senza_ritiro_testo': 'Porterai tu il pacco al corriere o al punto scelto',
-      'porta_al_punto': 'Porterai il pacco al punto di partenza:',
+      'avviso_ore_11': 'Le richieste dopo le 11 passano al giorno lavorativo successivo', // nota 436 V2
+      'porta_al_punto': 'Porterai il pacco al centro autorizzato di partenza:', // nota 464 V7
       'scegli_ritiro': 'Scegli se vuoi il ritiro',
       'giorno_ritiro': 'Giorno del ritiro',
       'mattino_dalle': 'Mattino dalle',
@@ -151,6 +159,7 @@ class Testi {
       'calcola': 'Calcola',
       'tariffe': 'Tariffe',
       'iva_inclusa': 'IVA incl.',
+      'area_remota': 'Area remota', // nota 457 V3
       'errore_campi_mancanti': 'Completa i campi in rosso',
       'errore_nessuna_tariffa': 'Nessuna tariffa per questa tratta',
       'errore_documenti_oltre_peso': 'I documenti possono pesare al massimo 2,5 kg: scegli Merce',
@@ -433,15 +442,16 @@ class Testi {
       'scegli_documenti_merce': 'Scegli «Documenti» o «Merce»', // nota 434 V21
       'envelope_unico': 'Non puoi spedire due Envelope o un Envelope con altro imballaggio. Per più colli scegli Busta.', // nota 434 V21
       'punti_ordinati': 'Ordinati per distanza dalla posizione scelta', // nota 434 V21
-      'info_home_point': 'Il corriere ritira il pacco al tuo indirizzo e lo consegna in un punto di ritiro (negozio o locker) che scegli tu: il destinatario passa a prenderlo lì.', // nota 434 V21
-      'info_point_home': 'Porti tu il pacco in un punto del corriere che scegli; il corriere lo consegna all’indirizzo del destinatario.', // nota 434 V21
-      'info_point_point': 'Porti tu il pacco in un punto del corriere e il destinatario lo ritira in un altro punto: scegli tu tutti e due.', // nota 434 V21
+      'info_home_point': "Il corriere ritira al tuo indirizzo e lo consegna in un centro autorizzato.", // nota 464 V2
+      'info_point_home': "Porti il pacco in un centro autorizzato e il corriere lo consegna all'indirizzo del destinatario.", // nota 464 V2
+      'info_point_point': "Porti il pacco in un centro autorizzato e il destinatario lo ritira in un centro autorizzato.", // nota 464 V2
       'vedi_punti_vicini': 'Dove posso lasciare il pacco?', // nota 434 V21
       'punti_vicini': 'Punti del corriere vicino a te', // nota 434 V21
       'punti_vicini_nota': 'Solo un aiuto: puoi lasciarlo in qualsiasi punto del corriere.', // nota 434 V21
       'aggiorna_contatto': 'Aggiorna contatto', // nota 434 V21
       'contatto_aggiornato': 'Contatto aggiornato in rubrica', // nota 434 V21
       'email_telefono_obbligatori': 'email e telefono sono obbligatori', // nota 434 V21
+      'email_obbligatoria': "L'email è obbligatoria", // nota 434 V50 V56
       'prezzo_azienda_privato': 'Il prezzo può cambiare fra azienda e privato', // nota 434 V22
       'corriere_non_deciso': 'Il corriere di questo servizio viene scelto quando generiamo la spedizione: i punti dove lasciarlo li vedrai dopo.', // nota 434 V22
       'attenzione': "Attenzione", // nota 434 V26
@@ -471,8 +481,20 @@ class Testi {
       'scegli_come_creare_account': "Scegli qui sotto come creare l'account: Google, Apple o email", // nota 434 V28
       'ospite_fuori_ue': "Senza account fuori dall'Unione Europea si spediscono solo documenti: per la merce servono i dati per la dogana, registrati o entra.", // nota 434 V28
       'completa_dati_titolo': "Completa i tuoi dati", // nota 434 V28
-      'completa_dati_testo': "È il tuo primo accesso: mancano pochi dati. Dopo l'invio l'account resta in attesa di approvazione; intanto puoi spedire senza account.", // nota 434 V28
+      'completa_dati_testo': "È il tuo primo accesso: i dati qui sotto sono facoltativi. Dopo l'invio l'account resta in attesa di approvazione; intanto puoi spedire senza account.", // nota 434 V50 V56
       'errore_in_attesa_approvazione': "Il tuo account è in attesa di approvazione. Intanto puoi spedire senza account", // nota 434 V28
+      'gia_cliente_domanda': "Sei già cliente?", // nota 478 V3
+      'gia_cliente_testo': "Non troviamo un cliente con l'email di questo account. Se sei già cliente, collega il tuo account con email e password; se sei nuovo, prepariamo la tua richiesta di accesso.", // nota 478 V3
+      'gia_cliente_testo_apple': "Hai scelto di nascondere la tua email ad Apple, quindi non possiamo riconoscerti. Se sei già cliente, collega il tuo account con email e password; se sei nuovo, prepariamo la tua richiesta di accesso.", // nota 478 V3
+      'gia_cliente_si': "Sì, collega", // nota 478 V3
+      'gia_cliente_no': "No, sono nuovo", // nota 478 V3
+      'proposta_collega': "Vuoi entrare con un tocco le prossime volte? Collega il tuo account Google o Apple.", // nota 478 V3
+      'proposta_collega_google': "Vuoi entrare con un tocco le prossime volte? Collega il tuo account Google.", // nota 478 V3
+      'collega_google': "Collega Google", // nota 478 V3
+      'collega_apple': "Collega Apple", // nota 478 V3
+      'collegamento_fatto': "Fatto: le prossime volte puoi entrare con un tocco", // nota 478 V3
+      'errore_gia_collegato': "Questo account è già collegato a un altro cliente", // nota 478 V3
+      'errore_gia_in_attesa': "La tua richiesta è già in attesa di approvazione", // nota 478 V3
       'inquadra_codice': "Inquadra il codice", // nota 434 V28
       'inquadra_codice_testo': "Inquadra il QR di Doc's & Parcels o il codice a barre dell'etichetta del corriere", // nota 434 V28
       'fotocamera_negata': "Per leggere il codice consenti l'uso della fotocamera nelle impostazioni del telefono", // nota 434 V28
@@ -500,7 +522,7 @@ class Testi {
       'dogana_origine': "Paese d'origine", // nota 434 V29
       'dogana_aggiungi_articolo': "Aggiungi articolo", // nota 434 V29
       'dogana_totale': "Valore totale", // nota 434 V29
-      'registrazione_testo': "Compila i tuoi dati: esaminiamo la richiesta e ti scriviamo appena l'account è attivo. Intanto puoi spedire con «Spedisci ora».", // nota 434 V30
+      'registrazione_testo': "Per registrarti basta l'email: gli altri dati sono facoltativi. Esaminiamo la richiesta e ti scriviamo appena l'account è attivo. Intanto puoi spedire con «Spedisci ora».", // nota 434 V50 V56
       'prima_documenti_o_merce': "Prima scegli Documenti o Merce", // nota 434 V31
       'errore_generico': 'Qualcosa non è andato, riprova',
     },
@@ -570,14 +592,22 @@ class Testi {
       'privato': 'A private person',
       'fuori_ue_dal_sito': 'Goods shipped outside the European Union need customs data: please complete it from a computer',
       'scegli_servizio': 'Choose a service',
-      'punto_partenza': 'Drop-off point',
-      'punto_arrivo': 'Delivery point',
+      'punto_partenza': 'Authorised drop-off centre', // nota 464 V7
+      'punto_arrivo': 'Authorised delivery centre', // nota 464 V7
       'scegli_punto': 'Choose the point for this service',
+      'etichetta_home_point': "Delivery to an authorised centre", // nota 461 V3
+      'etichetta_domicilio': 'Home delivery', // nota 464 V7
+      'etichetta_point_home': "Drop-off at an authorised centre", // nota 461 V3
+      'etichetta_point_point': "Drop-off and delivery at an authorised centre", // nota 461 V3
+      'togli_punto': "Remove the point", // nota 461 V3
+      'cambia_punto': "Change", // nota 462 V2
+      'punto_non_valido': "The chosen point is no longer available with this service or with the new details: choose another one.", // nota 461 V3
       'nessun_punto': 'No points available for this service',
       'data_spedizione': 'Shipping date',
       'vuoi_ritiro': 'Do you want us to pick it up?',
       'senza_ritiro_testo': 'You will take the parcel to the courier or to the chosen point',
-      'porta_al_punto': 'You will take the parcel to the drop-off point:',
+      'avviso_ore_11': 'Requests after 11 am move to the next working day', // nota 436 V2
+      'porta_al_punto': 'You will take the parcel to the authorised drop-off centre:', // nota 464 V7
       'scegli_ritiro': 'Choose whether you want a pickup',
       'giorno_ritiro': 'Pickup day',
       'mattino_dalle': 'Morning from',
@@ -638,6 +668,7 @@ class Testi {
       'calcola': 'Calculate',
       'tariffe': 'Rates',
       'iva_inclusa': 'VAT incl.',
+      'area_remota': 'Remote area', // nota 457 V3
       'errore_campi_mancanti': 'Fill in the fields in red',
       'errore_nessuna_tariffa': 'No rates for this route',
       'errore_documenti_oltre_peso': 'Documents can weigh up to 2.5 kg: choose Goods',
@@ -911,15 +942,16 @@ class Testi {
       'scegli_documenti_merce': 'Choose «Documents» or «Goods»', // nota 434 V21
       'envelope_unico': 'You cannot ship two Envelopes or an Envelope with other packaging. For more parcels choose Bag.', // nota 434 V21
       'punti_ordinati': 'Sorted by distance from the chosen location', // nota 434 V21
-      'info_home_point': 'The courier collects the parcel at your address and delivers it to a pickup point (shop or locker) you choose: the recipient collects it there.', // nota 434 V21
-      'info_point_home': 'You drop the parcel at a courier point you choose; the courier delivers it to the recipient’s address.', // nota 434 V21
-      'info_point_point': 'You drop the parcel at a courier point and the recipient collects it at another point: you choose both.', // nota 434 V21
+      'info_home_point': "The courier collects the parcel at your address and delivers it to an authorised centre.", // nota 464 V2
+      'info_point_home': "You drop the parcel at an authorised centre and the courier delivers it to the recipient's address.", // nota 464 V2
+      'info_point_point': "You drop the parcel at an authorised centre and the recipient collects it at an authorised centre.", // nota 464 V2
       'vedi_punti_vicini': 'Where can I drop off the parcel?', // nota 434 V21
       'punti_vicini': 'Courier points near you', // nota 434 V21
       'punti_vicini_nota': 'Just a help: you can drop it at any point of the courier.', // nota 434 V21
       'aggiorna_contatto': 'Update contact', // nota 434 V21
       'contatto_aggiornato': 'Contact updated in the address book', // nota 434 V21
       'email_telefono_obbligatori': 'email and phone are required', // nota 434 V21
+      'email_obbligatoria': "email is required", // nota 434 V50 V56
       'prezzo_azienda_privato': 'The price may differ between business and private', // nota 434 V22
       'corriere_non_deciso': 'The courier for this service is chosen when we create the shipment: you will see the drop-off points afterwards.', // nota 434 V22
       'attenzione': "Please note", // nota 434 V26
@@ -949,8 +981,20 @@ class Testi {
       'scegli_come_creare_account': "Choose below how to create your account: Google, Apple or email", // nota 434 V28
       'ospite_fuori_ue': "Without an account only documents can be shipped outside the European Union: goods need customs data, so register or sign in.", // nota 434 V28
       'completa_dati_titolo': "Complete your details", // nota 434 V28
-      'completa_dati_testo': "This is your first sign-in: just a few details are missing. After sending, your account waits for approval; meanwhile you can ship without an account.", // nota 434 V28
+      'completa_dati_testo': "This is your first sign-in: the details below are optional. After sending, your account waits for approval; meanwhile you can ship without an account.", // nota 434 V50 V56
       'errore_in_attesa_approvazione': "Your account is waiting for approval. Meanwhile you can ship without an account", // nota 434 V28
+      'gia_cliente_domanda': "Are you already a customer?", // nota 478 V3
+      'gia_cliente_testo': "We can't find a customer with this account's email. If you are already a customer, link your account with email and password; if you are new, we will prepare your access request.", // nota 478 V3
+      'gia_cliente_testo_apple': "You chose to hide your email from Apple, so we can't recognise you. If you are already a customer, link your account with email and password; if you are new, we will prepare your access request.", // nota 478 V3
+      'gia_cliente_si': "Yes, link", // nota 478 V3
+      'gia_cliente_no': "No, I'm new", // nota 478 V3
+      'proposta_collega': "Do you want to sign in with one tap next time? Link your Google or Apple account.", // nota 478 V3
+      'proposta_collega_google': "Do you want to sign in with one tap next time? Link your Google account.", // nota 478 V3
+      'collega_google': "Link Google", // nota 478 V3
+      'collega_apple': "Link Apple", // nota 478 V3
+      'collegamento_fatto': "Done: next time you can sign in with one tap", // nota 478 V3
+      'errore_gia_collegato': "This account is already linked to another customer", // nota 478 V3
+      'errore_gia_in_attesa': "Your request is already waiting for approval", // nota 478 V3
       'inquadra_codice': "Scan the code", // nota 434 V28
       'inquadra_codice_testo': "Point the camera at the Doc's & Parcels QR code or the barcode on the carrier label", // nota 434 V28
       'fotocamera_negata': "To scan the code, allow camera access in your phone settings", // nota 434 V28
@@ -978,7 +1022,7 @@ class Testi {
       'dogana_origine': "Country of origin", // nota 434 V29
       'dogana_aggiungi_articolo': "Add item", // nota 434 V29
       'dogana_totale': "Total value", // nota 434 V29
-      'registrazione_testo': "Fill in your details: we review the request and email you as soon as your account is active. Meanwhile you can ship with «Ship now».", // nota 434 V30
+      'registrazione_testo': "To sign up you only need your email: the other details are optional. We review the request and email you as soon as your account is active. Meanwhile you can ship with «Ship now».", // nota 434 V50 V56
       'prima_documenti_o_merce': "First choose Documents or Goods", // nota 434 V31
       'errore_generico': 'Something went wrong, try again',
     },
@@ -1048,14 +1092,22 @@ class Testi {
       'privato': 'Un particular',
       'fuori_ue_dal_sito': 'Los envíos de mercancía fuera de la Unión Europea necesitan los datos de aduana: complétalo desde el ordenador',
       'scegli_servizio': 'Elige un servicio',
-      'punto_partenza': 'Punto de entrega del remitente',
-      'punto_arrivo': 'Punto de entrega',
+      'punto_partenza': 'Centro autorizado de salida', // nota 464 V7
+      'punto_arrivo': 'Centro autorizado de entrega', // nota 464 V7
       'scegli_punto': 'Elige el punto para este servicio',
+      'etichetta_home_point': "Entrega en un centro autorizado", // nota 461 V3
+      'etichetta_domicilio': 'Entrega a domicilio', // nota 464 V7
+      'etichetta_point_home': "Salida desde un centro autorizado", // nota 461 V3
+      'etichetta_point_point': "Salida y entrega en un centro autorizado", // nota 461 V3
+      'togli_punto': "Quitar el punto", // nota 461 V3
+      'cambia_punto': "Cambiar", // nota 462 V2
+      'punto_non_valido': "El punto elegido ya no está disponible con este servicio o con los nuevos datos: elige otro.", // nota 461 V3
       'nessun_punto': 'Ningún punto disponible para este servicio',
       'data_spedizione': 'Fecha del envío',
       'vuoi_ritiro': '¿Quieres que pasemos a recogerlo?',
       'senza_ritiro_testo': 'Llevarás el paquete al mensajero o al punto elegido',
-      'porta_al_punto': 'Llevarás el paquete al punto de entrega:',
+      'avviso_ore_11': 'Las solicitudes después de las 11 pasan al siguiente día laborable', // nota 436 V2
+      'porta_al_punto': 'Llevarás el paquete al centro autorizado de salida:', // nota 464 V7
       'scegli_ritiro': 'Elige si quieres la recogida',
       'giorno_ritiro': 'Día de recogida',
       'mattino_dalle': 'Mañana desde',
@@ -1116,6 +1168,7 @@ class Testi {
       'calcola': 'Calcular',
       'tariffe': 'Tarifas',
       'iva_inclusa': 'IVA incl.',
+      'area_remota': 'Zona remota', // nota 457 V3
       'errore_campi_mancanti': 'Completa los campos en rojo',
       'errore_nessuna_tariffa': 'No hay tarifas para este trayecto',
       'errore_documenti_oltre_peso': 'Los documentos pueden pesar como máximo 2,5 kg: elige Mercancía',
@@ -1389,15 +1442,16 @@ class Testi {
       'scegli_documenti_merce': 'Elige «Documentos» o «Mercancía»', // nota 434 V21
       'envelope_unico': 'No puedes enviar dos Envelope o un Envelope con otro embalaje. Para más bultos elige Sobre.', // nota 434 V21
       'punti_ordinati': 'Ordenados por distancia desde la ubicación elegida', // nota 434 V21
-      'info_home_point': 'El mensajero recoge el paquete en tu dirección y lo entrega en un punto de recogida (tienda o taquilla) que eliges tú: el destinatario lo recoge allí.', // nota 434 V21
-      'info_point_home': 'Llevas tú el paquete a un punto del mensajero que eliges; el mensajero lo entrega en la dirección del destinatario.', // nota 434 V21
-      'info_point_point': 'Llevas tú el paquete a un punto del mensajero y el destinatario lo recoge en otro punto: eliges tú los dos.', // nota 434 V21
+      'info_home_point': "El mensajero recoge el paquete en tu dirección y lo entrega en un centro autorizado.", // nota 464 V2
+      'info_point_home': "Llevas el paquete a un centro autorizado y el mensajero lo entrega en la dirección del destinatario.", // nota 464 V2
+      'info_point_point': "Llevas el paquete a un centro autorizado y el destinatario lo recoge en un centro autorizado.", // nota 464 V2
       'vedi_punti_vicini': '¿Dónde puedo dejar el paquete?', // nota 434 V21
       'punti_vicini': 'Puntos del mensajero cerca de ti', // nota 434 V21
       'punti_vicini_nota': 'Solo una ayuda: puedes dejarlo en cualquier punto del mensajero.', // nota 434 V21
       'aggiorna_contatto': 'Actualizar contacto', // nota 434 V21
       'contatto_aggiornato': 'Contacto actualizado en la agenda', // nota 434 V21
       'email_telefono_obbligatori': 'El email y el teléfono son obligatorios', // nota 434 V21
+      'email_obbligatoria': "El email es obligatorio", // nota 434 V50 V56
       'prezzo_azienda_privato': 'El precio puede cambiar entre empresa y particular', // nota 434 V22
       'corriere_non_deciso': 'El mensajero de este servicio se elige al generar el envío: verás los puntos de entrega después.', // nota 434 V22
       'attenzione': "Atención", // nota 434 V26
@@ -1427,8 +1481,20 @@ class Testi {
       'scegli_come_creare_account': "Elige abajo cómo crear la cuenta: Google, Apple o email", // nota 434 V28
       'ospite_fuori_ue': "Sin cuenta, fuera de la Unión Europea solo se envían documentos: la mercancía necesita datos de aduana, regístrate o entra.", // nota 434 V28
       'completa_dati_titolo': "Completa tus datos", // nota 434 V28
-      'completa_dati_testo': "Es tu primer acceso: faltan pocos datos. Tras el envío la cuenta queda pendiente de aprobación; mientras tanto puedes enviar sin cuenta.", // nota 434 V28
+      'completa_dati_testo': "Es tu primer acceso: los datos de abajo son opcionales. Tras el envío la cuenta queda pendiente de aprobación; mientras tanto puedes enviar sin cuenta.", // nota 434 V50 V56
       'errore_in_attesa_approvazione': "Tu cuenta está pendiente de aprobación. Mientras tanto puedes enviar sin cuenta", // nota 434 V28
+      'gia_cliente_domanda': "¿Ya eres cliente?", // nota 478 V3
+      'gia_cliente_testo': "No encontramos ningún cliente con el email de esta cuenta. Si ya eres cliente, vincula tu cuenta con email y contraseña; si eres nuevo, preparamos tu solicitud de acceso.", // nota 478 V3
+      'gia_cliente_testo_apple': "Has elegido ocultar tu email a Apple, así que no podemos reconocerte. Si ya eres cliente, vincula tu cuenta con email y contraseña; si eres nuevo, preparamos tu solicitud de acceso.", // nota 478 V3
+      'gia_cliente_si': "Sí, vincular", // nota 478 V3
+      'gia_cliente_no': "No, soy nuevo", // nota 478 V3
+      'proposta_collega': "¿Quieres entrar con un toque la próxima vez? Vincula tu cuenta de Google o Apple.", // nota 478 V3
+      'proposta_collega_google': "¿Quieres entrar con un toque la próxima vez? Vincula tu cuenta de Google.", // nota 478 V3
+      'collega_google': "Vincular Google", // nota 478 V3
+      'collega_apple': "Vincular Apple", // nota 478 V3
+      'collegamento_fatto': "Hecho: la próxima vez puedes entrar con un toque", // nota 478 V3
+      'errore_gia_collegato': "Esta cuenta ya está vinculada a otro cliente", // nota 478 V3
+      'errore_gia_in_attesa': "Tu solicitud ya está pendiente de aprobación", // nota 478 V3
       'inquadra_codice': "Escanea el código", // nota 434 V28
       'inquadra_codice_testo': "Encuadra el QR de Doc's & Parcels o el código de barras de la etiqueta del transportista", // nota 434 V28
       'fotocamera_negata': "Para leer el código permite el uso de la cámara en los ajustes del teléfono", // nota 434 V28
@@ -1456,7 +1522,7 @@ class Testi {
       'dogana_origine': "País de origen", // nota 434 V29
       'dogana_aggiungi_articolo': "Añadir artículo", // nota 434 V29
       'dogana_totale': "Valor total", // nota 434 V29
-      'registrazione_testo': "Completa tus datos: revisamos la solicitud y te escribimos en cuanto la cuenta esté activa. Mientras tanto puedes enviar con «Enviar ahora».", // nota 434 V30
+      'registrazione_testo': "Para registrarte basta el email: los demás datos son opcionales. Revisamos la solicitud y te escribimos en cuanto la cuenta esté activa. Mientras tanto puedes enviar con «Enviar ahora».", // nota 434 V50 V56
       'prima_documenti_o_merce': "Primero elige Documentos o Mercancía", // nota 434 V31
       'errore_generico': 'Algo ha fallado, inténtalo de nuevo',
     },
@@ -1526,14 +1592,22 @@ class Testi {
       'privato': 'Un particulier',
       'fuori_ue_dal_sito': "Les envois de marchandises hors de l'Union européenne nécessitent les données douanières : complétez-le depuis l'ordinateur",
       'scegli_servizio': "Choisissez un service",
-      'punto_partenza': 'Point de dépôt',
-      'punto_arrivo': 'Point de livraison',
+      'punto_partenza': 'Centre agréé de départ', // nota 464 V7
+      'punto_arrivo': 'Centre agréé de livraison', // nota 464 V7
       'scegli_punto': "Choisissez le point pour ce service",
+      'etichetta_home_point': "Livraison dans un centre agréé", // nota 461 V3
+      'etichetta_domicilio': 'Livraison à domicile', // nota 464 V7
+      'etichetta_point_home': "Départ depuis un centre agréé", // nota 461 V3
+      'etichetta_point_point': "Départ et livraison dans un centre agréé", // nota 461 V3
+      'togli_punto': "Retirer le point", // nota 461 V3
+      'cambia_punto': "Modifier", // nota 462 V2
+      'punto_non_valido': "Le point choisi n'est plus disponible avec ce service ou avec les nouvelles données : choisissez-en un autre.", // nota 461 V3
       'nessun_punto': 'Aucun point disponible pour ce service',
       'data_spedizione': "Date d'envoi",
       'vuoi_ritiro': "Voulez-vous que nous passions l'enlever ?",
       'senza_ritiro_testo': "Vous apporterez le colis au transporteur ou au point choisi",
-      'porta_al_punto': "Vous apporterez le colis au point de dépôt :",
+      'avviso_ore_11': "Les demandes après 11 h passent au jour ouvrable suivant", // nota 436 V2
+      'porta_al_punto': "Vous apporterez le colis au centre agréé de départ :", // nota 464 V7
       'scegli_ritiro': "Choisissez si vous voulez l'enlèvement",
       'giorno_ritiro': "Jour d'enlèvement",
       'mattino_dalle': 'Matin de',
@@ -1594,6 +1668,7 @@ class Testi {
       'calcola': 'Calculer',
       'tariffe': 'Tarifs',
       'iva_inclusa': 'TVA incl.',
+      'area_remota': 'Zone éloignée', // nota 457 V3
       'errore_campi_mancanti': "Remplissez les champs en rouge",
       'errore_nessuna_tariffa': 'Aucun tarif pour ce trajet',
       'errore_documenti_oltre_peso': 'Les documents pèsent au maximum 2,5 kg : choisissez Marchandise',
@@ -1867,15 +1942,16 @@ class Testi {
       'scegli_documenti_merce': 'Choisissez «Documents» ou «Marchandise»', // nota 434 V21
       'envelope_unico': 'Vous ne pouvez pas envoyer deux Envelope ou un Envelope avec un autre emballage. Pour plusieurs colis choisissez Pochette.', // nota 434 V21
       'punti_ordinati': "Triés par distance depuis l'adresse choisie", // nota 434 V21
-      'info_home_point': 'Le transporteur enlève le colis à votre adresse et le livre dans un point relais (magasin ou consigne) que vous choisissez : le destinataire le retire là-bas.', // nota 434 V21
-      'info_point_home': 'Vous déposez le colis dans un point du transporteur que vous choisissez ; le transporteur le livre à l’adresse du destinataire.', // nota 434 V21
-      'info_point_point': 'Vous déposez le colis dans un point du transporteur et le destinataire le retire dans un autre point : vous choisissez les deux.', // nota 434 V21
+      'info_home_point': "Le transporteur enlève le colis à votre adresse et le livre dans un centre agréé.", // nota 464 V2
+      'info_point_home': "Vous déposez le colis dans un centre agréé et le transporteur le livre à l'adresse du destinataire.", // nota 464 V2
+      'info_point_point': "Vous déposez le colis dans un centre agréé et le destinataire le retire dans un centre agréé.", // nota 464 V2
       'vedi_punti_vicini': 'Où puis-je déposer le colis ?', // nota 434 V21
       'punti_vicini': 'Points du transporteur près de vous', // nota 434 V21
       'punti_vicini_nota': "Simple aide : vous pouvez le déposer dans n'importe quel point du transporteur.", // nota 434 V21
       'aggiorna_contatto': 'Mettre à jour le contact', // nota 434 V21
       'contatto_aggiornato': "Contact mis à jour dans le carnet d'adresses", // nota 434 V21
       'email_telefono_obbligatori': "L'e-mail et le téléphone sont obligatoires", // nota 434 V21
+      'email_obbligatoria': "L'e-mail est obligatoire", // nota 434 V50 V56
       'prezzo_azienda_privato': 'Le prix peut varier entre entreprise et particulier', // nota 434 V22
       'corriere_non_deciso': "Le transporteur de ce service est choisi à la création de l'envoi : vous verrez les points de dépôt ensuite.", // nota 434 V22
       'attenzione': "Attention", // nota 434 V26
@@ -1905,8 +1981,20 @@ class Testi {
       'scegli_come_creare_account': "Choisissez ci-dessous comment créer le compte : Google, Apple ou email", // nota 434 V28
       'ospite_fuori_ue': "Sans compte, hors de l'Union européenne on n'expédie que des documents : la marchandise demande des données douanières, inscrivez-vous ou connectez-vous.", // nota 434 V28
       'completa_dati_titolo': "Complétez vos données", // nota 434 V28
-      'completa_dati_testo': "C'est votre premier accès : il manque quelques données. Après l'envoi, le compte attend l'approbation ; en attendant vous pouvez expédier sans compte.", // nota 434 V28
+      'completa_dati_testo': "C'est votre premier accès : les données ci-dessous sont facultatives. Après l'envoi, le compte attend l'approbation ; en attendant vous pouvez expédier sans compte.", // nota 434 V50 V56
       'errore_in_attesa_approvazione': "Votre compte est en attente d'approbation. En attendant vous pouvez expédier sans compte", // nota 434 V28
+      'gia_cliente_domanda': "Êtes-vous déjà client ?", // nota 478 V3
+      'gia_cliente_testo': "Nous ne trouvons aucun client avec l'email de ce compte. Si vous êtes déjà client, associez votre compte avec email et mot de passe ; si vous êtes nouveau, nous préparons votre demande d'accès.", // nota 478 V3
+      'gia_cliente_testo_apple': "Vous avez choisi de masquer votre email à Apple, nous ne pouvons donc pas vous reconnaître. Si vous êtes déjà client, associez votre compte avec email et mot de passe ; si vous êtes nouveau, nous préparons votre demande d'accès.", // nota 478 V3
+      'gia_cliente_si': "Oui, associer", // nota 478 V3
+      'gia_cliente_no': "Non, je suis nouveau", // nota 478 V3
+      'proposta_collega': "Voulez-vous vous connecter d'un geste la prochaine fois ? Associez votre compte Google ou Apple.", // nota 478 V3
+      'proposta_collega_google': "Voulez-vous vous connecter d'un geste la prochaine fois ? Associez votre compte Google.", // nota 478 V3
+      'collega_google': "Associer Google", // nota 478 V3
+      'collega_apple': "Associer Apple", // nota 478 V3
+      'collegamento_fatto': "C'est fait : la prochaine fois vous pourrez vous connecter d'un geste", // nota 478 V3
+      'errore_gia_collegato': "Ce compte est déjà associé à un autre client", // nota 478 V3
+      'errore_gia_in_attesa': "Votre demande est déjà en attente d'approbation", // nota 478 V3
       'inquadra_codice': "Scannez le code", // nota 434 V28
       'inquadra_codice_testo': "Cadrez le QR de Doc's & Parcels ou le code-barres de l'étiquette du transporteur", // nota 434 V28
       'fotocamera_negata': "Pour lire le code, autorisez l'appareil photo dans les réglages du téléphone", // nota 434 V28
@@ -1934,7 +2022,7 @@ class Testi {
       'dogana_origine': "Pays d'origine", // nota 434 V29
       'dogana_aggiungi_articolo': "Ajouter un article", // nota 434 V29
       'dogana_totale': "Valeur totale", // nota 434 V29
-      'registrazione_testo': "Remplissez vos données : nous examinons la demande et vous écrivons dès que le compte est actif. En attendant vous pouvez expédier avec «Expédier maintenant».", // nota 434 V30
+      'registrazione_testo': "Pour vous inscrire, l'e-mail suffit : les autres données sont facultatives. Nous examinons la demande et vous écrivons dès que le compte est actif. En attendant vous pouvez expédier avec «Expédier maintenant».", // nota 434 V50 V56
       'prima_documenti_o_merce': "Choisissez d'abord Documents ou Marchandise", // nota 434 V31
       'errore_generico': "Une erreur s'est produite, réessayez",
     },
@@ -2004,14 +2092,22 @@ class Testi {
       'privato': 'Eine Privatperson',
       'fuori_ue_dal_sito': 'Warensendungen außerhalb der Europäischen Union brauchen Zolldaten: bitte am Computer abschließen',
       'scegli_servizio': "Wählen Sie einen Service",
-      'punto_partenza': 'Abgabestelle',
-      'punto_arrivo': 'Zustellstelle',
+      'punto_partenza': 'Autorisierte Abgabestelle', // nota 464 V7
+      'punto_arrivo': 'Autorisierte Zustellstelle', // nota 464 V7
       'scegli_punto': "Wählen Sie die Stelle für diesen Service",
+      'etichetta_home_point': "Zustellung an eine autorisierte Stelle", // nota 461 V3
+      'etichetta_domicilio': 'Zustellung an die Haustür', // nota 464 V7
+      'etichetta_point_home': "Abgabe an einer autorisierten Stelle", // nota 461 V3
+      'etichetta_point_point': "Abgabe und Zustellung an einer autorisierten Stelle", // nota 461 V3
+      'togli_punto': "Punkt entfernen", // nota 461 V3
+      'cambia_punto': "Ändern", // nota 462 V2
+      'punto_non_valido': "Der gewählte Punkt ist mit diesem Service oder den neuen Daten nicht mehr verfügbar: Wählen Sie einen anderen.", // nota 461 V3
       'nessun_punto': 'Keine Stelle für diesen Service verfügbar',
       'data_spedizione': 'Versanddatum',
       'vuoi_ritiro': "Möchten Sie, dass wir das Paket abholen?",
       'senza_ritiro_testo': "Sie bringen das Paket zum Kurier oder zur gewählten Stelle",
-      'porta_al_punto': "Sie bringen das Paket zur Abgabestelle:",
+      'avviso_ore_11': "Anfragen nach 11 Uhr gehen auf den nächsten Werktag über", // nota 436 V2
+      'porta_al_punto': "Sie bringen das Paket zur autorisierten Abgabestelle:", // nota 464 V7
       'scegli_ritiro': "Wählen Sie, ob Sie eine Abholung möchten",
       'giorno_ritiro': 'Abholtag',
       'mattino_dalle': 'Vormittag von',
@@ -2072,6 +2168,7 @@ class Testi {
       'calcola': 'Berechnen',
       'tariffe': 'Tarife',
       'iva_inclusa': 'inkl. MwSt.',
+      'area_remota': 'Abgelegenes Gebiet', // nota 457 V3
       'errore_campi_mancanti': "Füllen Sie die rot markierten Felder aus",
       'errore_nessuna_tariffa': 'Keine Tarife für diese Strecke',
       'errore_documenti_oltre_peso': 'Dokumente dürfen höchstens 2,5 kg wiegen: wählen Sie Ware',
@@ -2345,15 +2442,16 @@ class Testi {
       'scegli_documenti_merce': 'Wählen Sie «Dokumente» oder «Ware»', // nota 434 V21
       'envelope_unico': 'Sie können nicht zwei Envelope oder ein Envelope mit anderer Verpackung versenden. Für mehrere Pakete wählen Sie Beutel.', // nota 434 V21
       'punti_ordinati': 'Nach Entfernung vom gewählten Ort sortiert', // nota 434 V21
-      'info_home_point': 'Der Kurier holt das Paket an Ihrer Adresse ab und liefert es an einen von Ihnen gewählten Abholpunkt (Shop oder Locker): Der Empfänger holt es dort ab.', // nota 434 V21
-      'info_point_home': 'Sie bringen das Paket zu einem von Ihnen gewählten Kurierpunkt; der Kurier stellt es an der Adresse des Empfängers zu.', // nota 434 V21
-      'info_point_point': 'Sie bringen das Paket zu einem Kurierpunkt und der Empfänger holt es an einem anderen Punkt ab: Sie wählen beide.', // nota 434 V21
+      'info_home_point': "Der Kurier holt das Paket an Ihrer Adresse ab und liefert es an eine autorisierte Stelle.", // nota 464 V2
+      'info_point_home': "Sie bringen das Paket zu einer autorisierten Stelle und der Kurier stellt es an der Adresse des Empfängers zu.", // nota 464 V2
+      'info_point_point': "Sie bringen das Paket zu einer autorisierten Stelle und der Empfänger holt es an einer autorisierten Stelle ab.", // nota 464 V2
       'vedi_punti_vicini': 'Wo kann ich das Paket abgeben?', // nota 434 V21
       'punti_vicini': 'Kurierpunkte in Ihrer Nähe', // nota 434 V21
       'punti_vicini_nota': 'Nur eine Hilfe: Sie können es an jedem Punkt des Kuriers abgeben.', // nota 434 V21
       'aggiorna_contatto': 'Kontakt aktualisieren', // nota 434 V21
       'contatto_aggiornato': 'Kontakt im Adressbuch aktualisiert', // nota 434 V21
       'email_telefono_obbligatori': 'E-Mail und Telefon sind Pflichtfelder', // nota 434 V21
+      'email_obbligatoria': "Die E-Mail ist ein Pflichtfeld", // nota 434 V50 V56
       'prezzo_azienda_privato': 'Der Preis kann sich zwischen Firma und Privat unterscheiden', // nota 434 V22
       'corriere_non_deciso': 'Der Kurier dieses Dienstes wird beim Erstellen der Sendung gewählt: Die Abgabepunkte sehen Sie danach.', // nota 434 V22
       'attenzione': "Achtung", // nota 434 V26
@@ -2383,8 +2481,20 @@ class Testi {
       'scegli_come_creare_account': "Wählen Sie unten, wie Sie das Konto erstellen: Google, Apple oder email", // nota 434 V28
       'ospite_fuori_ue': "Ohne Konto werden außerhalb der Europäischen Union nur Dokumente versendet: Waren brauchen Zolldaten, bitte registrieren oder anmelden.", // nota 434 V28
       'completa_dati_titolo': "Daten vervollständigen", // nota 434 V28
-      'completa_dati_testo': "Dies ist Ihre erste Anmeldung: Es fehlen nur wenige Daten. Danach wartet das Konto auf Freigabe; bis dahin können Sie ohne Konto versenden.", // nota 434 V28
+      'completa_dati_testo': "Dies ist Ihre erste Anmeldung: Die Daten unten sind freiwillig. Danach wartet das Konto auf Freigabe; bis dahin können Sie ohne Konto versenden.", // nota 434 V50 V56
       'errore_in_attesa_approvazione': "Ihr Konto wartet auf Freigabe. Bis dahin können Sie ohne Konto versenden", // nota 434 V28
+      'gia_cliente_domanda': "Sind Sie bereits Kunde?", // nota 478 V3
+      'gia_cliente_testo': "Wir finden keinen Kunden mit der E-Mail dieses Kontos. Wenn Sie bereits Kunde sind, verknüpfen Sie Ihr Konto mit E-Mail und Passwort; wenn Sie neu sind, bereiten wir Ihre Zugangsanfrage vor.", // nota 478 V3
+      'gia_cliente_testo_apple': "Sie haben Ihre E-Mail vor Apple verborgen, daher können wir Sie nicht erkennen. Wenn Sie bereits Kunde sind, verknüpfen Sie Ihr Konto mit E-Mail und Passwort; wenn Sie neu sind, bereiten wir Ihre Zugangsanfrage vor.", // nota 478 V3
+      'gia_cliente_si': "Ja, verknüpfen", // nota 478 V3
+      'gia_cliente_no': "Nein, ich bin neu", // nota 478 V3
+      'proposta_collega': "Möchten Sie sich beim nächsten Mal mit einem Tippen anmelden? Verknüpfen Sie Ihr Google- oder Apple-Konto.", // nota 478 V3
+      'proposta_collega_google': "Möchten Sie sich beim nächsten Mal mit einem Tippen anmelden? Verknüpfen Sie Ihr Google-Konto.", // nota 478 V3
+      'collega_google': "Google verknüpfen", // nota 478 V3
+      'collega_apple': "Apple verknüpfen", // nota 478 V3
+      'collegamento_fatto': "Erledigt: beim nächsten Mal können Sie sich mit einem Tippen anmelden", // nota 478 V3
+      'errore_gia_collegato': "Dieses Konto ist bereits mit einem anderen Kunden verknüpft", // nota 478 V3
+      'errore_gia_in_attesa': "Ihre Anfrage wartet bereits auf Freigabe", // nota 478 V3
       'inquadra_codice': "Code scannen", // nota 434 V28
       'inquadra_codice_testo': "Richten Sie die Kamera auf den Doc's & Parcels QR-Code oder den Barcode des Kurieretiketts", // nota 434 V28
       'fotocamera_negata': "Erlauben Sie zum Scannen den Kamerazugriff in den Telefoneinstellungen", // nota 434 V28
@@ -2412,7 +2522,7 @@ class Testi {
       'dogana_origine': "Ursprungsland", // nota 434 V29
       'dogana_aggiungi_articolo': "Artikel hinzufügen", // nota 434 V29
       'dogana_totale': "Gesamtwert", // nota 434 V29
-      'registrazione_testo': "Füllen Sie Ihre Daten aus: Wir prüfen die Anfrage und schreiben Ihnen, sobald das Konto aktiv ist. Bis dahin können Sie mit «Jetzt versenden» versenden.", // nota 434 V30
+      'registrazione_testo': "Für die Registrierung genügt Ihre E-Mail: Die übrigen Daten sind freiwillig. Wir prüfen die Anfrage und schreiben Ihnen, sobald das Konto aktiv ist. Bis dahin können Sie mit «Jetzt versenden» versenden.", // nota 434 V50 V56
       'prima_documenti_o_merce': "Wählen Sie zuerst Dokumente oder Ware", // nota 434 V31
       'errore_generico': 'Etwas ist schiefgelaufen, bitte erneut versuchen',
     },

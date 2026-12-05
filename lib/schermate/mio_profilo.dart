@@ -1094,8 +1094,13 @@ class _SchermataContattoState extends State<SchermataContatto> {
       ..['provincia_op'] = _campi['provincia_op']!.text.trim().toUpperCase()
       ..['nazione_op'] = _nazione
       ..['codice_nazione_op'] = _codiceNazione;
-    // Nota 434 V21: email e telefono obbligatori (lo controlla anche il server)
-    if (valori['telefono_op']!.isEmpty || valori['email_op']!.isEmpty) {
+    // Nota 434 V21: email e telefono obbligatori (lo controlla anche il server).
+    // Nota 434 V50 V56: nella propria scheda il telefono e' facoltativo, resta solo l'email
+    if (widget.propria && valori['email_op']!.isEmpty) {
+      _avviso(context, t.t('email_obbligatoria'));
+      return;
+    }
+    if (!widget.propria && (valori['telefono_op']!.isEmpty || valori['email_op']!.isEmpty)) {
       _avviso(context, t.t('email_telefono_obbligatori'));
       return;
     }

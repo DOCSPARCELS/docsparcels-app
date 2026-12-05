@@ -300,8 +300,13 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           ? await Api.preventivoPubblico({...dati, 'tipologia': '$_tipologiaDaUsare'})
           : await Api.calcola(dati);
       if (!mounted) return;
+      // Nota 461 V3: prima i servizi a domicilio, poi quelli con il punto (come nella nuova spedizione)
+      const point = {14, 810, 811, 812, 813, 814};
       setState(() {
-        _tariffe = tariffe;
+        _tariffe = [
+          ...tariffe.where((s) => !point.contains(s['id'])),
+          ...tariffe.where((s) => point.contains(s['id'])),
+        ];
         if (tariffe.isEmpty) _errore = testi.t('errore_nessuna_tariffa');
       });
       if (tariffe.isNotEmpty) {
@@ -655,9 +660,13 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       colore: StrisciaServizio.daTesto(t['colore']),
       prezzo: SchermataProfiloState.euro((t['totale'] as num?) ?? 0, testi.lingua),
       testoIva: t['iva_inclusa'] == true ? testi.t('iva_inclusa') : null,
+      areaRemota: scrittaAreaRemota(t, testi.t),
       scelto: scelta,
       onTap: () => setState(() => _tariffaScelta = scelta ? null : t['id'] as int?),
       testoSpedisci: testi.t('spedisci'),
+      // Nota 464 V7: scritta sotto il nome e tempo di consegna, decisi dal server
+      sottotitolo: scrittaServizio(t, testi.t),
+      tempo: t['tempo_consegna'] as String?,
       // Nota 434 V28: senza account si spedisce e si paga con la carta
       onSpedisci: () => widget.pubblico ? _spedisciOspite(t) : _spedisci(t),
     );

@@ -131,6 +131,7 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
   Widget _riga(Map<String, dynamic> n) {
     final letta = _letta(n);
     final messaggio = '${n['messaggio'] ?? ''}'.trim();
+    final rotta = '${n['rotta'] ?? ''}'.trim();
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -160,6 +161,11 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
                           fontSize: 14,
                           fontWeight: letta ? FontWeight.w400 : FontWeight.w600,
                           color: context.colori.testo)),
+                  // Nota 456: sotto il titolo mittente e destinatario della spedizione
+                  if (rotta.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(rotta, style: TextStyle(fontSize: 13, color: context.colori.grigioLeggero)),
+                  ],
                   if (messaggio.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(messaggio, style: TextStyle(fontSize: 13, color: context.colori.grigioLeggero)),

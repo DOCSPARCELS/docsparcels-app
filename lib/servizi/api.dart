@@ -98,12 +98,23 @@ class Api {
 
   /// POST /app/api/entra-google (nota 373 V41): entrata con il gettone di Google.
   /// Se l'account Google non e' ancora di un cliente: ErroreApi con codice «da_collegare».
-  static Future<Map<String, dynamic>> entraGoogle(String gettone, String lingua) =>
-      _entraEsterno('/app/api/entra-google', {'id_token': gettone, 'lingua': lingua});
+  /// Nota 478 V3: email di nessun cliente = codice «gia_cliente»; [nuovo] = «No, sono nuovo».
+  static Future<Map<String, dynamic>> entraGoogle(String gettone, String lingua, {bool nuovo = false}) =>
+      _entraEsterno('/app/api/entra-google', {'id_token': gettone, 'lingua': lingua, if (nuovo) 'nuovo': true});
 
   /// POST /app/api/entra-apple (nota 373 V43, solo iPhone): gettone, codice e nome di Apple.
-  static Future<Map<String, dynamic>> entraApple(Map<String, dynamic> credenziali, String lingua) =>
-      _entraEsterno('/app/api/entra-apple', {...credenziali, 'lingua': lingua});
+  static Future<Map<String, dynamic>> entraApple(Map<String, dynamic> credenziali, String lingua,
+          {bool nuovo = false}) =>
+      _entraEsterno('/app/api/entra-apple', {...credenziali, 'lingua': lingua, if (nuovo) 'nuovo': true});
+
+  /// Nota 478 V3: POST /app/api/collega-esterno, gia' entrati: collega Google o Apple per le volte dopo.
+  static Future<void> collegaEsterno(String fornitore, Map<String, dynamic> credenziali) async {
+    _risposta(await _manda(() async => http.post(
+          _url('/app/api/collega-esterno'),
+          headers: await _intestazioni(),
+          body: jsonEncode({...credenziali, 'fornitore': fornitore}),
+        )));
+  }
 
   /// POST /app/api/collega-<fornitore> (google o apple): collega l'account con email e password, ed entra.
   static Future<Map<String, dynamic>> collega(
@@ -158,13 +169,16 @@ class Api {
 
   /// GET /api/nazioni/ue: codici delle nazioni UE (fuori UE con un pacco serve la dogana) e territori
   /// che si riconoscono dal CAP ({'ES': {'35': 'IC'}}: le Canarie sono fuori UE, nota 373 V22).
-  static Future<({Set<String> codici, Map<String, dynamic> territori})> nazioniUe({bool pubblico = false}) async {
+  /// Nota 436 V5: anche i festivi (AAAA-MM-GG), dalla lista unica del server.
+  static Future<({Set<String> codici, Map<String, dynamic> territori, Set<String> festivi})> nazioniUe(
+      {bool pubblico = false}) async {
     final corpo = _corpo(await _manda(() async =>
         http.get(_url('/api/nazioni/ue'), headers: await _intestazioni(conChiave: !pubblico))));
     final dati = (corpo['data'] as Map?) ?? {};
     return (
       codici: ((dati['codici'] as List?) ?? []).map((c) => '$c'.toUpperCase()).toSet(),
       territori: ((dati['territori_da_cap'] as Map?) ?? {}).cast<String, dynamic>(),
+      festivi: ((dati['festivi'] as List?) ?? []).map((g) => '$g').toSet(),
     );
   }
 
@@ -367,6 +381,16 @@ class Api {
   static Future<List<Map<String, dynamic>>> puntiServizio(Map<String, dynamic> dati) async {
     final corpo = await _postCorpo('/cliente/api/punti_servizio', dati, tempo: const Duration(seconds: 40));
     return ((corpo['punti'] as List?) ?? []).cast<Map<String, dynamic>>();
+  }
+
+  /// Nota 462 V2: punti Poste di un CAP italiano per chi spedisce senza account, gli stessi del
+  /// modulo del sito (GET /api/sda/delivery-points/all, senza chiave)
+  static Future<List<Map<String, dynamic>>> puntiPubblici(String cap) async {
+    final corpo = _corpo(await _manda(() async => http.get(
+          _url('/api/sda/delivery-points/all?cap=${Uri.encodeQueryComponent(cap)}'),
+          headers: await _intestazioni(conChiave: false),
+        ), tempo: const Duration(seconds: 40)));
+    return ((corpo['delivery_points'] as List?) ?? []).cast<Map<String, dynamic>>();
   }
 
   /// Crea o aggiorna la bozza: {spedizione_id, mos, prezzo}. Il prezzo lo rifa' il server.

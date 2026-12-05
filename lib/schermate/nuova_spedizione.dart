@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
@@ -178,7 +179,16 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   /// Nota 434 V24: bozza inviata o aperta dall'ufficio: solo da guardare, con la scritta del sito
   String? _solaLettura;
   int? _residenziale; // 0 azienda, 1 privato
-  String? _dataSpedizione; // AAAA-MM-GG
+  // Nota 436 V3: la data della spedizione non si sceglie e non dipende dal ritiro. E' il primo
+  // giorno utile calcolato dal server con la regola del gestionale (prima_data_lavorativa:
+  // oggi, dalle 11 il giorno lavorativo dopo, mai sabato o domenica)
+  String? _primaData; // AAAA-MM-GG
+  // Nota 436 V5: festivi (AAAA-MM-GG) che il giorno del ritiro non puo' avere, dal server
+  Set<String> _festivi = {};
+  bool _giornoLavorativo(DateTime d) => d.weekday <= 5 && !_festivi.contains(_iso(d));
+  static String _iso(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  String? get _dataSpedizione => _primaData;
 
   List<Map<String, dynamic>>? _servizi;
   Map<String, dynamic>? _servizio;
@@ -233,14 +243,23 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       if (!mounted) return;
       _dati = risultati[0] as Map<String, dynamic>;
       _nazioni = risultati[1] as List<Map<String, dynamic>>;
-      final ue = risultati[2] as ({Set<String> codici, Map<String, dynamic> territori});
+      final ue = risultati[2] as ({Set<String> codici, Map<String, dynamic> territori, Set<String> festivi});
       _ue = ue.codici;
       _territori = ue.territori;
       final m = (_dati['mittente'] as Map?)?.cast<String, dynamic>() ?? {};
       _mitt.compila(m, _nazione('${m['codice_nazione'] ?? ''}'));
       _mitt.codiceRubrica = '${_dati['codice_cliente'] ?? ''}';
       _dest.nazione = _nazione('IT');
-      _dataSpedizione = '${_dati['prima_data_spedizione'] ?? ''}';
+      _primaData = '${_dati['prima_data_spedizione'] ?? ''}';
+      _festivi = ((_dati['festivi'] as List?) ?? []).map((g) => '$g').toSet();
+      // Nota 452: orari e punto di ritiro della scheda del cliente, come nell'area admin
+      // (una bozza ripresa li sovrascrive con i suoi, se li ha)
+      final abituale = (_dati['ritiro_abituale'] as Map?)?.cast<String, dynamic>() ?? {};
+      for (final chiave in _orari.keys.toList()) {
+        final ora = '${abituale[chiave] ?? ''}';
+        if (RegExp(r'^\d{2}:\d{2}').hasMatch(ora)) _orari[chiave] = ora.substring(0, 5);
+      }
+      if ('${abituale['ritiro_punto'] ?? ''}'.trim().isNotEmpty) _puntoRitiro.text = '${abituale['ritiro_punto']}'.trim();
       // Nota 434 V21: nessun imballaggio gia' scelto
       if (widget.daPreventivo != null) {
         _compilaDaPreventivo(widget.daPreventivo!);
@@ -282,9 +301,6 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     // la scelta azienda/privato sta in residenziale_radio; «residenziale» e' l'importo
     final res = int.tryParse(v('residenziale_radio'));
     _residenziale = res == null ? null : (res == 1 ? 1 : 0);
-    if (v('data_spedizione').length >= 10 && v('data_spedizione').compareTo(_dataSpedizione ?? '') > 0) {
-      _dataSpedizione = v('data_spedizione').substring(0, 10);
-    }
     final colli = ((dati['colli'] as List?) ?? []).cast<Map<String, dynamic>>();
     if (colli.isNotEmpty) {
       final docs = _tipologia('DOCS');
@@ -314,13 +330,13 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     if (scelta == 'si' || scelta == 'no') _ritiro = scelta == 'si';
     if (v('ritiro_data').length >= 10) _ritiroData = v('ritiro_data').substring(0, 10);
     // Nota 434 V6: data di ritiro ormai passata nella bozza: si propone la prima data valida
-    if (_ritiroData != null && _dataSpedizione != null && _ritiroData!.compareTo(_dataSpedizione!) < 0) {
-      _ritiroData = _dataSpedizione;
+    if (_ritiroData != null && _primaData != null && _ritiroData!.compareTo(_primaData!) < 0) {
+      _ritiroData = _primaData;
     }
     for (final chiave in _orari.keys.toList()) {
       if (RegExp(r'^\d{2}:\d{2}').hasMatch(v(chiave))) _orari[chiave] = v(chiave).substring(0, 5);
     }
-    _puntoRitiro.text = v('ritiro_punto');
+    if (v('ritiro_punto').isNotEmpty) _puntoRitiro.text = v('ritiro_punto'); // nota 452: se vuoto resta quello della scheda
     _noteRitiro.text = v('ritiro_istruzioni_note');
   }
 
@@ -423,6 +439,17 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     c.lunghezza.text = n(dati['lunghezza']);
     c.larghezza.text = n(dati['larghezza']);
     c.altezza.text = n(dati['altezza']);
+    _descrizioneImballaggi('${dati['descrizione_contenuto'] ?? ''}'.trim());
+  }
+
+  /// Nota 470 V2: scelto un imballaggio con la descrizione del contenuto (es. «Libri»), la
+  /// descrizione della spedizione la prende (regola in [descrizioneDaImballaggi]).
+  void _descrizioneImballaggi(String ultima) {
+    final testo = descrizioneDaImballaggi(
+        [for (final c in _colli) c.imballaggio], ((_dati['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>(), ultima);
+    if (testo == null) return;
+    _descrizione.text = testo;
+    _mancanti.remove('descrizione');
   }
 
   int? _tipologia(String tipo) => ((_dati['tipologie'] as List?) ?? [])
@@ -572,7 +599,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           for (var i = 0; i < _colli.length; i++)
             if (_numero(_colli[i].peso) <= 0) 'peso_$i',
           if (_descrizione.text.trim().isEmpty) 'descrizione',
-          if (_residenziale == null) 'residenziale',
+          if (_residenziale == null && _puntoDestinazione == null) 'residenziale', // nota 453
         };
         if (_mancanti.contains('tipologia')) return t.t('scegli_documenti_merce');
         if (_mancanti.isNotEmpty) return t.t('errore_campi_mancanti');
@@ -637,6 +664,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   Future<void> _avanti() async {
     FocusScope.of(context).unfocus();
+    // Nota 461 V3: servizio con il punto ma senza punto scelto: si apre la lista invece dell'errore
+    if (_passo == 3 && _servizio != null && _ruoloPuntoMancante() != null) {
+      await _apriPuntoMancante();
+      if (!mounted || _ruoloPuntoMancante() != null) return;
+    }
     final errore = _controllaPasso();
     setState(() => _errore = errore);
     if (errore != null) {
@@ -656,10 +688,25 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     }
     if (_passo == 0 || _passo == 1) await _salvaInRubricaSeServe(_passo == 0 ? _mitt : _dest);
     if (_passo == 2) {
+      // Nota 461 V3: la tariffa si ricalcola sempre. Se tratta e colli sono quelli di prima e il
+      // servizio c'e' ancora, servizio e punti restano; se no si tolgono e, se c'era un punto,
+      // un messaggio spiega perche' (mai in silenzio)
+      final servizioPrima = _servizio?['id'];
+      final mittPrima = _puntoMittente;
+      final destPrima = _puntoDestinazione;
+      final stessiDati = _chiavePunti == _chiaveDatiPunti();
       _servizio = null;
       _puntoMittente = null;
       _puntoDestinazione = null;
       await _calcola();
+      final ancora = (_servizi ?? []).where((s) => s['id'] == servizioPrima).firstOrNull;
+      if (stessiDati && ancora != null) {
+        _servizio = ancora;
+        _puntoMittente = mittPrima;
+        _puntoDestinazione = destPrima;
+      } else if ((mittPrima != null || destPrima != null) && mounted) {
+        await _avvisoRubrica(_t.t('punto_non_valido'));
+      }
     }
     if (_passo == 4) await _caricaPagamento();
     if (!mounted) return;
@@ -738,7 +785,13 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         'assicurazione': _assicurazionePerServer, // nota 434 V6
         'colli': _colliPerServer,
       });
-      _servizi = servizi;
+      // Nota 461 V3: prima i servizi a domicilio, poi quelli con il punto (nei due gruppi
+      // resta l'ordine del server, dal piu' economico)
+      final ordinati = [
+        ...servizi.where((s) => !_serviziPoint.contains(s['id'])),
+        ...servizi.where((s) => _serviziPoint.contains(s['id'])),
+      ];
+      _servizi = ordinati;
       if (servizi.isEmpty) _errore = _t.t('errore_nessuna_tariffa');
       if (_servizioVoluto != null) {
         _servizio = servizi.where((x) => x['id'] == _servizioVoluto).firstOrNull ?? _servizio;
@@ -804,9 +857,37 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         // il listino e' cambiato: si rilegge il prezzo e si chiede di rivedere il riepilogo
         await _salvaBozza();
       }
+      if (e.corpo?['data_non_valida'] == true || e.corpo?['ritiro_incompleto'] == true) {
+        await _dataNonPiuValida(ritiro: e.corpo?['ritiro_incompleto'] == true);
+      }
       await _gestisciErrore(e);
     } finally {
       if (mounted) setState(() => _attesa = false);
+    }
+  }
+
+  /// Nota 436 V2/V3: il server ha rifiutato la data della spedizione (dalle 11 si parte dal giorno
+  /// lavorativo dopo) o il ritiro. Si rilegge il primo giorno utile: la data della spedizione si
+  /// aggiorna da sola; se il problema e' il ritiro si torna al giorno del ritiro, evidenziato.
+  Future<void> _dataNonPiuValida({bool ritiro = false}) async {
+    try {
+      final dati = await Api.datiNuovaSpedizione();
+      final prima = '${dati['prima_data_spedizione'] ?? ''}';
+      if (prima.length >= 10) _primaData = prima.substring(0, 10);
+    } catch (_) {}
+    if (!mounted) return;
+    final ritiroIndietro = _ritiro == true &&
+        (ritiro || (_ritiroData != null && _primaData != null && _ritiroData!.compareTo(_primaData!) < 0));
+    if (ritiroIndietro) {
+      setState(() {
+        if (_ritiroData != null && _primaData != null && _ritiroData!.compareTo(_primaData!) < 0) {
+          _ritiroData = _primaData;
+        }
+        _mancanti = {'ritiro_data'};
+        _passo = 4;
+      });
+    } else {
+      await _salvaBozza();
     }
   }
 
@@ -1022,7 +1103,35 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       } else {
         _puntoDestinazione = scelto;
       }
+      _chiavePunti = _chiaveDatiPunti();
     });
+  }
+
+  /// Nota 461 V3: tratta e colli su cui e' stato scelto il punto (se cambiano, il punto va rivisto)
+  String? _chiavePunti;
+  String _chiaveDatiPunti() => [
+        _mitt.nazione?['codice'], _mitt.citta.text.trim(), _mitt.cap.text.trim(),
+        _dest.nazione?['codice'], _dest.citta.text.trim(), _dest.cap.text.trim(),
+        jsonEncode(_colliPerServer),
+      ].join('|');
+
+  /// Nota 461 V3: il ruolo del punto che il servizio scelto vuole e non c'e' ancora (null se nessuno)
+  String? _ruoloPuntoMancante() {
+    final id = _servizio?['id'];
+    if ((id == 14 || id == 810) && _puntoMittente == null) return 'mittente';
+    if ({14, 811, 812, 813, 814}.contains(id) && _puntoDestinazione == null) return 'destinazione';
+    return null;
+  }
+
+  /// Nota 461 V3: apre la lista dei punti che mancano (con Point to Point prima la partenza, poi
+  /// l'arrivo); se il cliente chiude senza scegliere ci si ferma
+  Future<void> _apriPuntoMancante() async {
+    final ruolo = _ruoloPuntoMancante();
+    if (ruolo == null) return;
+    await _scegliPunto(ruolo);
+    if (!mounted) return;
+    final scelto = ruolo == 'mittente' ? _puntoMittente : _puntoDestinazione;
+    if (scelto != null && _ruoloPuntoMancante() != null) await _apriPuntoMancante();
   }
 
   // ------------------------------------------------------------------ interfaccia
@@ -1336,9 +1445,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           value: _coperturaDocumenti,
           title: Text(t.t('copertura_documenti'),
               style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w600, fontSize: 16)),
-          // Nota 434 V29: costo fisso del gestionale (Servizi accessori), fuori dall'Unione Europea.
-          // Nota 434 V50 V35: tolta la scritta «Solo per le spedizioni fuori dall'Unione Europea»
-          subtitle: _destFuoriUe && ((_dati['copertura_documenti'] as Map?)?['costo'] as num?) != null
+          // Nota 435 V2: si paga per qualsiasi destinazione, con le condizioni del cliente
+          // (il server manda il costo giusto: minimo del contatto o card standard)
+          subtitle: ((_dati['copertura_documenti'] as Map?)?['costo'] as num?) != null
               ? Text(SchermataProfiloState.euro((_dati['copertura_documenti'] as Map)['costo'] as num, t.lingua),
                   style: TextStyle(color: Stile.grigio, fontSize: 12))
               : null,
@@ -1371,6 +1480,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             child: Text(_testoAssicurazione(t)!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
           ),
       ],
+      // Nota 453: con la consegna in un centro autorizzato gia' scelta la domanda non serve e si
+      // nasconde (resta il valore scelto); tolto il centro ricompare
+      if (_puntoDestinazione == null) ...[
       const SizedBox(height: 12),
       Text(t.t('destinatario_e'),
           style: TextStyle(color: _mancanti.contains('residenziale') ? Stile.rosso : Stile.grigio, fontSize: 13)),
@@ -1390,6 +1502,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       ]),
       // Nota 434 V22 (proposta V16)
       Text(t.t('prezzo_azienda_privato'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
+      ],
       if (_fuoriUe) ...[
         const SizedBox(height: 16),
         SezioneDogana(
@@ -1410,6 +1523,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         _ => null,
       };
 
+  /// Nota 461 V3: scritta sotto il nome dei servizi con il punto (null per gli altri)
   Future<void> _spiegaPoint(Map<String, dynamic> s) => showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
@@ -1437,28 +1551,67 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           colore: StrisciaServizio.daTesto(s['colore']),
           prezzo: _euro(s['totale'] as num?),
           testoIva: s['iva_inclusa'] == true ? t.t('iva_inclusa') : null,
+          areaRemota: scrittaAreaRemota(s, t.t),
           scelto: s['id'] == id,
-          onTap: () => setState(() {
-            _servizio = s;
-            _puntoMittente = null;
-            _puntoDestinazione = null;
-            _errore = null;
-          }),
+          // Nota 461 V3: un'altra card toglie i punti scelti (anche verso il domicilio); con una
+          // card con il punto si apre subito la lista
+          onTap: () {
+            final altra = s['id'] != id;
+            setState(() {
+              _servizio = s;
+              if (altra) {
+                _puntoMittente = null;
+                _puntoDestinazione = null;
+              }
+              _errore = null;
+            });
+            if (_serviziPoint.contains(s['id'])) _apriPuntoMancante();
+          },
           onInfo: _infoPoint(s['id']) != null ? () => _spiegaPoint(s) : null,
+          // Nota 464 V7: scritta sotto il nome e tempo di consegna, decisi dal server
+          sottotitolo: scrittaServizio(s, _t.t),
+          tempo: s['tempo_consegna'] as String?,
           testoSpedisci: t.t('spedisci'),
           onSpedisci: _attesa ? null : _avanti,
         ),
       if (id != null && _serviziPoint.contains(id)) ...[
         const SizedBox(height: 8),
-        if (id == 14 || id == 810) _rigaPunto(t.t('punto_partenza'), _puntoMittente, () => _scegliPunto('mittente')),
-        if (id != 810) _rigaPunto(t.t('punto_arrivo'), _puntoDestinazione, () => _scegliPunto('destinazione')),
+        if (id == 14 || id == 810)
+          _rigaPunto(t.t('punto_partenza'), _puntoMittente, () => _scegliPunto('mittente'), _togliPunti),
+        if (id != 810)
+          _rigaPunto(t.t('punto_arrivo'), _puntoDestinazione, () => _scegliPunto('destinazione'), _togliPunti),
       ],
     ]);
   }
 
   /// Senza point: il pulsante per sceglierlo. Con il point scelto (nota 373 V9): bannerino viola
   /// leggerissimo, come gli altri bannerini; toccandolo si cambia.
-  Widget _rigaPunto(String etichetta, Map<String, dynamic>? punto, VoidCallback scegli) {
+  /// Nota 461 V3: la X del punto. Come nel sito: il punto e la scelta della card si tolgono, cosi'
+  /// il cliente puo' scegliere un altro servizio (anche a domicilio); le card restano tutte
+  void _togliPunti() => setState(() {
+        _puntoMittente = null;
+        _puntoDestinazione = null;
+        _servizio = null;
+      });
+
+  /// Nota 461 V3: logo della rete del punto (non sempre Poste), dal server come le altre immagini
+  static const _loghiReti = {
+    'dhl': 'dhl.png', 'fedex': 'fedex.png', 'ups': 'ups.png', 'poste-intplus': 'poste_italiane.png',
+    'sda': 'poste_italiane.png', 'spediamopro-brt': 'brt.png', 'spediamopro-inpost': 'inpost.png',
+    'spediamopro-sda': 'poste_italiane.png',
+  };
+
+  Widget _logoRete(Map<String, dynamic> punto) {
+    final file = _loghiReti['${punto['rete'] ?? ''}'];
+    if (file == null) return const Icon(Icons.place, color: Color(0xFF8E7CC3), size: 20);
+    return Image.network('${Config.indirizzo}/static/img/corrieri/$file',
+        height: 18,
+        width: 28,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => const Icon(Icons.place, color: Color(0xFF8E7CC3), size: 20));
+  }
+
+  Widget _rigaPunto(String etichetta, Map<String, dynamic>? punto, VoidCallback scegli, VoidCallback togli) {
     if (punto == null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -1481,7 +1634,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             borderRadius: Stile.angoli,
           ),
           child: Row(children: [
-            const Icon(Icons.place, color: viola, size: 20),
+            _logoRete(punto),
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1491,6 +1644,13 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               ]),
             ),
             const Icon(Icons.edit_outlined, color: viola, size: 18),
+            // Nota 461 V3: la X per togliere il punto
+            IconButton(
+              tooltip: _t.t('togli_punto'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.close, color: Stile.grigio, size: 18),
+              onPressed: _attesa ? null : togli,
+            ),
           ]),
         ),
       ),
@@ -1498,13 +1658,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   }
 
   Future<void> _scegliData(void Function(String) imposta, String? attuale) async {
-    final primo = DateTime.tryParse(_dataSpedizione ?? '') ?? DateTime.now();
+    // Nota 436 V2: il calendario parte sempre dal primo giorno utile del server
+    final primo = DateTime.tryParse(_primaData ?? '') ?? DateTime.now();
     final ultimo = primo.add(const Duration(days: 60));
     // Nota 434 V6: una data fuori dal calendario (es. ritiro passato in una bozza) non deve
-    // impedirgli di aprirsi: si parte dal primo giorno valido, mai sabato o domenica
+    // impedirgli di aprirsi: si parte dal primo giorno valido, mai sabato, domenica o festivo
     var iniziale = DateTime.tryParse(attuale ?? '') ?? primo;
     if (iniziale.isBefore(primo) || iniziale.isAfter(ultimo)) iniziale = primo;
-    while (iniziale.weekday > 5) {
+    while (!_giornoLavorativo(iniziale)) {
       iniziale = iniziale.add(const Duration(days: 1));
     }
     final scelto = await showDatePicker(
@@ -1512,7 +1673,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       initialDate: iniziale,
       firstDate: primo,
       lastDate: ultimo.isBefore(iniziale) ? iniziale : ultimo,
-      selectableDayPredicate: (d) => d.weekday <= 5,
+      selectableDayPredicate: _giornoLavorativo, // nota 436 V5: niente festivi
     );
     if (scelto == null) return;
     final iso = '${scelto.year}-${scelto.month.toString().padLeft(2, '0')}-${scelto.day.toString().padLeft(2, '0')}';
@@ -1558,22 +1719,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   Widget _passoRitiro() {
     final t = _t;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // Nota 434 V50 V35: il campo «Data della spedizione» resta (toglierlo bloccherebbe il cliente
-      // dopo le 11 e non farebbe scegliere una data piu' avanti); solo la grafica nuova
-      InkWell(
-        onTap: () => _scegliData((v) {
-          _dataSpedizione = v;
-          if (_ritiroData != null && _ritiroData!.compareTo(v) < 0) _ritiroData = v;
-        }, _dataSpedizione),
-        child: InputDecorator(
-          decoration: InputDecoration(
-              labelText: t.t('data_spedizione'),
-              isDense: true,
-              suffixIcon: Icon(Icons.calendar_today_outlined, size: 20, color: Stile.grigio)),
-          child: Text(_data(_dataSpedizione), style: Theme.of(context).textTheme.bodyLarge),
-        ),
-      ),
-      const SizedBox(height: 16),
+      // Nota 436 V2: niente «Data della spedizione»: la mette il programma (vedi _dataSpedizione)
       if (_portaAlPunto)
         Text('${t.t('porta_al_punto')} ${_puntoMittente?['name'] ?? ''}, ${_puntoMittente?['address'] ?? ''}',
             style: const TextStyle(fontSize: 14)),
@@ -1588,7 +1734,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           testo: t.t('si'),
           onChanged: (v) => setState(() {
             _ritiro = v;
-            _ritiroData ??= _dataSpedizione;
+            _ritiroData ??= _primaData;
           }),
         ),
         const SizedBox(width: 64),
@@ -1615,6 +1761,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             child: Text(_data(_ritiroData), style: Theme.of(context).textTheme.bodyLarge),
           ),
         ),
+        // Nota 436 V2: le richieste dopo le 11 passano al giorno lavorativo successivo
+        const SizedBox(height: 6),
+        Text(t.t('avviso_ore_11'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
         const SizedBox(height: 16),
         Row(children: [
           _riquadroOra(t.t('mattino_dalle'), 'ritiro_ora_mattino_dalle'),
@@ -2134,4 +2283,20 @@ class _SceltaPunto extends StatelessWidget {
     final testo = km.toStringAsFixed(1);
     return '${lingua == 'en' ? testo : testo.replaceAll('.', ',')} km';
   }
+}
+
+/// Nota 470 V2: descrizione del contenuto dagli imballaggi dei colli, come il form del sito
+/// (custom-form-colli.js): descrizioni senza doppioni unite da «, » nell'ordine dei colli; se non
+/// stanno nei 15 caratteri vale [ultima] (quella dell'imballaggio appena scelto). Imballaggio
+/// senza descrizione ([ultima] vuota): null, il campo non cambia.
+String? descrizioneDaImballaggi(List<int?> colli, List<Map<String, dynamic>> imballaggi, String ultima) {
+  if (ultima.isEmpty) return null;
+  final elenco = <String>[];
+  for (final id in colli) {
+    final d = '${imballaggi.where((i) => i['id'] == id).firstOrNull?['descrizione_contenuto'] ?? ''}'.trim();
+    if (d.isNotEmpty && !elenco.contains(d)) elenco.add(d);
+  }
+  var testo = elenco.join(', ');
+  if (testo.isEmpty || testo.length > 15) testo = ultima;
+  return testo.length > 15 ? testo.substring(0, 15) : testo;
 }

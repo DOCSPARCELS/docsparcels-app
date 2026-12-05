@@ -79,27 +79,11 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
 
   bool get _italia => '${_nazione?['codice'] ?? ''}'.toUpperCase() == 'IT';
 
+  // nota 434 V50 V56 (Apple 5.1.1): obbligatoria solo l'email, piu' i consensi; gli altri dati
+  // sono facoltativi (indirizzo, citta' e CAP si chiedono nella spedizione)
   Set<String> _controlla() {
     final m = <String>{};
-    void vuoto(String chiave, TextEditingController c) {
-      if (c.text.trim().isEmpty) m.add(chiave);
-    }
-
-    vuoto('nome', _nome);
-    vuoto('cognome', _cognome);
     if (_registrazione && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_email.text.trim())) m.add('email');
-    vuoto('telefono', _telefono);
-    vuoto('indirizzo', _indirizzo);
-    vuoto('cap', _cap);
-    vuoto('citta', _citta);
-    if (_italia) vuoto('provincia', _provincia);
-    if (_nazione == null) m.add('nazione');
-    if (_azienda) {
-      vuoto('societa', _societa);
-      vuoto('partita_iva', _partitaIva);
-    } else {
-      vuoto('codice_fiscale', _codiceFiscale);
-    }
     if (!_privacy) m.add('privacy');
     if (!_condizioni) m.add('condizioni');
     return m;
@@ -153,7 +137,8 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
       );
       if (mounted) Navigator.of(context).pop(true);
     } on ErroreApi catch (e) {
-      if (mounted) setState(() => _errore = e.messaggio ?? _t.errore(e.codice));
+      // nota 478 V3: «gia' in attesa» nella lingua dell'app
+      if (mounted) setState(() => _errore = e.codice == 'gia_in_attesa' ? _t.errore(e.codice) : (e.messaggio ?? _t.errore(e.codice)));
     } finally {
       if (mounted) setState(() => _attesa = false);
     }

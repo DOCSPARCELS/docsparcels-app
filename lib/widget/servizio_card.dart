@@ -4,10 +4,10 @@ import '../stile.dart';
 import 'pulsanti.dart';
 
 /// Nota 434 V50 V35: card di un servizio, la stessa per le tariffe del preventivo e per i servizi
-/// della nuova spedizione. A sinistra la barretta larga (36 px) del colore del servizio, sfumata
-/// verso la card; nome (14 px), a destra il prezzo verde e «IVA incl.». Toccata: bordo di 2 px
+/// della nuova spedizione. Nota 464 V7: a sinistra la riga piena (7 px) del colore del servizio e la
+/// sfumatura dello stesso colore fino a circa l'80% della card; sotto il nome la scritta con il tempo
+/// di consegna; a destra il prezzo verde e sotto «IVA incl.». Toccata: bordo di 2 px
 /// del colore del servizio e in basso a destra «Spedisci» col fondo del colore, in rilievo.
-/// Niente riga «Consegna in …» (decisione V21).
 class ServizioCard extends StatelessWidget {
   const ServizioCard({
     super.key,
@@ -20,7 +20,21 @@ class ServizioCard extends StatelessWidget {
     this.testoIva,
     this.onSpedisci,
     this.onInfo,
+    this.sottotitolo,
+    this.tempo,
+    this.areaRemota,
   });
+
+  /// Nota 461 V3 / 464 V7: scritta sotto il nome («Consegna a domicilio», «Consegna in un centro
+  /// autorizzato»...)
+  final String? sottotitolo;
+
+  /// Nota 464 V7: tempo di consegna («1/2 gg»), in grassetto dopo la scritta
+  final String? tempo;
+
+  /// Nota 457 V3: «Area remota» in arancione sotto l'importo, quando il prezzo comprende il
+  /// supplemento; null = non si mostra
+  final String? areaRemota;
 
   final String nome;
   final Color colore;
@@ -41,6 +55,10 @@ class ServizioCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tenue = context.temaScuro ? const Color(0xFFD0D3D8) : const Color(0xFF6B6F78);
+    // Nota 464 V7: scritta sotto il nome nera in tema chiaro, chiara in tema scuro
+    final coloreScritta = context.temaScuro ? Colors.white : Colors.black;
+    final conScritta = sottotitolo != null && sottotitolo!.isNotEmpty;
+    final conTempo = tempo != null && tempo!.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -52,66 +70,103 @@ class ServizioCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // barretta del colore, piena a sinistra e sfumata verso la card, alta quanto la card
-              Container(
-                width: 36,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [colore, colore, colore.withValues(alpha: 0)],
-                    stops: const [0, 0.45, 1],
-                  ),
-                ),
+          // Nota 464 V7: sfumatura del colore del servizio fino a circa l'80% della card
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [colore.withValues(alpha: 0.38), colore.withValues(alpha: 0)],
+                stops: const [0, 0.8],
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                      Expanded(
-                        child: Row(children: [
-                          Flexible(
-                            child: Text(nome,
-                                // nota 434 V50 V36: nome e prezzo grandi come la scritta di «Calcola»
-                                style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w600, color: context.colori.testo)),
+            ),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // riga piena del colore del servizio
+                Container(width: 7, color: colore),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      // tutte le card alte uguali, con o senza scritta: il nome resta centrato
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 59),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Row(children: [
+                                    Flexible(
+                                      child: Text(nome,
+                                          // nota 434 V50 V36: nome e prezzo grandi come la scritta di «Calcola»
+                                          style: TextStyle(
+                                              fontSize: 16, fontWeight: FontWeight.w600, color: context.colori.testo)),
+                                    ),
+                                    if (onInfo != null)
+                                      InkWell(
+                                        onTap: onInfo,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          child: Icon(Icons.info_outline, size: 17, color: Stile.verdeTesto),
+                                        ),
+                                      ),
+                                  ]),
+                                  if (conScritta) ...[
+                                    const SizedBox(height: 2),
+                                    Text.rich(
+                                      TextSpan(text: sottotitolo, children: [
+                                        // il tempo non va mai a capo da solo: spazi non divisibili
+                                        if (conTempo) ...[
+                                          const TextSpan(text: ' \u00B7\u00A0'),
+                                          TextSpan(
+                                              text: tempo!.replaceAll(' ', '\u00A0'),
+                                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                                        ],
+                                      ]),
+                                      style: TextStyle(color: coloreScritta, fontSize: 12),
+                                    ),
+                                  ],
+                                ]),
                           ),
-                          if (onInfo != null)
-                            InkWell(
-                              onTap: onInfo,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                child: Icon(Icons.info_outline, size: 17, color: Stile.verdeTesto),
-                              ),
-                            ),
+                          const SizedBox(width: 8),
+                          // Nota 464 V7: «IVA incl.» sotto l'importo, allineato a destra
+                          Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(prezzo,
+                                    style: TextStyle(
+                                        color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
+                                if (areaRemota != null)
+                                  Text(areaRemota!,
+                                      style: TextStyle(
+                                          color: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFE65100),
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 12)),
+                                if (testoIva != null) Text(testoIva!, style: TextStyle(color: tenue, fontSize: 12)),
+                              ]),
                         ]),
                       ),
-                      const SizedBox(width: 8),
-                      Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                        Text(prezzo,
-                            style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
-                        if (testoIva != null) Text(testoIva!, style: TextStyle(color: tenue, fontSize: 12)),
-                      ]),
-                    ]),
-                    if (scelto) ...[
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: PulsanteInRilievo(
-                          onPressed: onSpedisci,
-                          colore: colore,
-                          altezza: 38,
-                          larghezza: 112,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(testoSpedisci, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      if (scelto) ...[
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: PulsanteInRilievo(
+                            onPressed: onSpedisci,
+                            colore: colore,
+                            altezza: 38,
+                            larghezza: 112,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child:
+                                Text(testoSpedisci, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          ),
                         ),
-                      ),
-                    ],
-                  ]),
+                      ],
+                    ]),
+                  ),
                 ),
-              ),
-            ]),
+              ]),
+            ),
           ),
         ),
       ),
@@ -262,3 +317,32 @@ class ServizioRadio<T> extends StatelessWidget {
 /// piu' stretti, cosi' l'etichetta («Lung. cm») sul bordo non si taglia
 InputDecoration servizioDecorazioneMisura(InputDecoration base) =>
     base.copyWith(contentPadding: const EdgeInsets.fromLTRB(8, 14, 4, 12));
+
+/// Nota 464 V7: scritta sotto il nome della card. Quale scritta la decide il server
+/// (etichetta_consegna: home_point / point_home / point_point / domicilio); senza il campo
+/// (server non ancora aggiornato) valgono i servizi con il punto, come prima.
+String? scrittaServizio(Map<String, dynamic> s, String Function(String) t) {
+  final chiave = s.containsKey('etichetta_consegna')
+      ? s['etichetta_consegna']
+      : switch (s['id']) {
+          810 => 'point_home',
+          14 => 'point_point',
+          811 || 812 || 813 || 814 => 'home_point',
+          _ => null,
+        };
+  return switch (chiave) {
+    'point_home' => t('etichetta_point_home'),
+    'point_point' => t('etichetta_point_point'),
+    'home_point' => t('etichetta_home_point'),
+    'domicilio' => t('etichetta_domicilio'),
+    _ => null,
+  };
+}
+
+/// Nota 457 V3: scritta «Area remota» quando il prezzo del servizio comprende il supplemento
+/// (campo area_remota del server, uguale a quello del sito); altrimenti null.
+String? scrittaAreaRemota(Map<String, dynamic> s, String Function(String) t) {
+  final v = s['area_remota'];
+  final importo = v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
+  return importo > 0 ? t('area_remota') : null;
+}
