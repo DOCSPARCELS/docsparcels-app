@@ -182,6 +182,65 @@ class Api {
     );
   }
 
+  /// Nota 468: CAP e citta' corrispondono? Regola del gestionale (GET /api/nazioni/cap-citta, solo Italia).
+  /// true anche se il server non risponde: il calcolo e la generazione lo ricontrollano comunque.
+  static Future<bool> capCittaOk(String citta, String cap, String nazione) async {
+    try {
+      final corpo = _corpo(await _manda(() async => http.get(
+            _url('/api/nazioni/cap-citta?citta=${Uri.encodeQueryComponent(citta)}'
+                '&cap=${Uri.encodeQueryComponent(cap)}&nazione=${Uri.encodeQueryComponent(nazione)}'),
+            headers: await _intestazioni(conChiave: false),
+          )));
+      return ((corpo['data'] as Map?) ?? {})['ok'] != false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Nota 486 V10: consegna al punto, i telefoni che devono essere cellulari e non lo sono.
+  /// Regola del gestionale (GET /api/nazioni/cellulari). Ogni voce: {ruolo, sezione ('mitt'/'dest'), bordo, avviso},
+  /// testi gia' nella lingua dell'app. Lista vuota anche se il server non risponde: la generazione lo ricontrolla.
+  /// Nota 486 V13: in coda anche i cellulari di 9 cifre, con 'solo_avviso': true (avvertenza che non blocca).
+  static Future<List<Map<String, dynamic>>> cellulariMancanti({
+    required dynamic servizioId,
+    required String mittTelefono,
+    required String mittNazione,
+    required String destTelefono,
+    required String destNazione,
+    required String lingua,
+  }) async {
+    try {
+      final q = {
+        'servizio_id': '${servizioId ?? ''}',
+        'mitt_telefono': mittTelefono,
+        'mitt_nazione': mittNazione,
+        'dest_telefono': destTelefono,
+        'dest_nazione': destNazione,
+        'lingua': lingua,
+      }.entries.map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}').join('&');
+      final corpo = _corpo(await _manda(() async => http.get(
+            _url('/api/nazioni/cellulari?$q'),
+            headers: await _intestazioni(conChiave: false),
+          )));
+      final dati = (corpo['data'] as Map?) ?? {};
+      final lista = (dati['mancanti'] as List?) ?? [];
+      final avvertenze = (dati['avvertenze'] as List?) ?? [];
+      // Nota 488: testi dei pulsanti «Si', e' questo» / «No, correggo» nella lingua dell'app
+      final pulsanti = ((dati['pulsanti_nove_cifre'] as Map?) ?? {}).cast<String, dynamic>();
+      return [
+        ...lista.whereType<Map>().map((m) => m.cast<String, dynamic>()),
+        ...avvertenze.whereType<Map>().map((m) => {
+              ...m.cast<String, dynamic>(),
+              'solo_avviso': true,
+              'si': pulsanti['si'],
+              'no': pulsanti['no'],
+            }),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
   /// true se la destinazione e' fuori dall'UE, con la regola del gestionale (nazioni_service.codice_fiscale):
   /// nazione fuori elenco, oppure territorio fuori UE indicato dal CAP.
   static bool fuoriUe(String nazione, String cap, Set<String> codici, Map<String, dynamic> territori) {

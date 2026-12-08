@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
+import '../widget/avviso_cellulare.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
@@ -53,6 +54,8 @@ class _Lato {
   final provincia = TextEditingController();
   final telefono = TextEditingController();
   final email = TextEditingController();
+  /// Nota 488: «No, correggo» delle 9 cifre riporta qui il cursore
+  final focusTelefono = FocusNode();
 
   List<TextEditingController> get tutti => [societa, contatto, indirizzo, cap, citta, provincia, telefono, email];
 
@@ -60,10 +63,14 @@ class _Lato {
     for (final c in tutti) {
       c.dispose();
     }
+    focusTelefono.dispose();
   }
 }
 
 class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
+  /// Nota 486 V13: cellulari di 9 cifre gia' segnalati (sezione|numero)
+  final Set<String> _cellulariAvvertiti = {};
+
   final _mitt = _Lato();
   final _dest = _Lato();
   final _contenuto = TextEditingController();
@@ -360,9 +367,52 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
       if (!mounted || _puntoMancante != null) return;
     }
     final mancanti = _controlla();
+    // Nota 468: CAP di un'altra provincia rispetto alla citta' (Roma con 90121): bordo rosso e stop
+    String? capSbagliato;
+    if (mancanti.isEmpty) {
+      for (final (p, l) in [('mitt', _mitt), ('dest', _dest)]) {
+        final citta = l.citta.text.trim(), cap = l.cap.text.trim();
+        if (!await Api.capCittaOk(citta, cap, '${widget.calcolo['${p}_codice_nazione'] ?? ''}')) {
+          mancanti.addAll({'${p}_cap', '${p}_citta'});
+          capSbagliato ??= _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
+        }
+      }
+      if (!mounted) return;
+    }
+    // Nota 486 V10: consegna al punto, servono i cellulari (regola del gestionale): avviso e bordo rosso
+    if (mancanti.isEmpty) {
+      final voci = await Api.cellulariMancanti(
+        servizioId: widget.tariffa['id'],
+        mittTelefono: _mitt.telefono.text.trim(),
+        mittNazione: '${widget.calcolo['mitt_codice_nazione'] ?? 'IT'}',
+        destTelefono: _dest.telefono.text.trim(),
+        destNazione: '${widget.calcolo['dest_codice_nazione'] ?? 'IT'}',
+        lingua: _t.lingua,
+      );
+      if (!mounted) return;
+      final cellulari = cellulariBloccanti(voci);
+      // Nota 486 V13 / 488: cellulare di 9 cifre, «Si', e' questo» va avanti, «No, correggo» torna sul telefono
+      final avvertenze = avvertenzeNuove(voci, _cellulariAvvertiti);
+      if (cellulari.isEmpty && avvertenze.isNotEmpty) {
+        final si = await confermaNoveCifre(context, avvertenze, titolo: _t.t('attenzione'));
+        if (!mounted) return;
+        if (!si) {
+          (avvertenze.first['sezione'] == 'mitt' ? _mitt : _dest).focusTelefono.requestFocus();
+          return;
+        }
+        segnaAvvertiti(avvertenze, _cellulariAvvertiti);
+      }
+      if (cellulari.isNotEmpty) {
+        mancanti.addAll(cellulari.map((m) => '${m['sezione']}_telefono'));
+        capSbagliato = '${cellulari.first['bordo']}';
+        // Nota 486 V11: avvertenza arancione col numero scritto
+        await mostraAvvisoCellulari(context, cellulari, titolo: _t.t('attenzione'), ok: _t.t('ok'));
+        if (!mounted) return;
+      }
+    }
     setState(() {
       _mancanti = mancanti;
-      _errore = mancanti.isEmpty ? null : _t.t('errore_campi_mancanti');
+      _errore = mancanti.isEmpty ? null : capSbagliato ?? _t.t('errore_campi_mancanti');
     });
     if (mancanti.isNotEmpty) {
       mostraPrimoMancante(context);
@@ -433,11 +483,12 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
       );
 
   Widget _campo(TextEditingController c, String etichetta, String chiave,
-          {TextInputType? tastiera, int? massimo, bool maiuscole = false}) =>
+          {TextInputType? tastiera, int? massimo, bool maiuscole = false, FocusNode? focus}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: c,
+          focusNode: focus,
           keyboardType: tastiera,
           maxLength: massimo,
           textCapitalization: maiuscole ? TextCapitalization.characters : TextCapitalization.none,
@@ -477,7 +528,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
             Expanded(child: _campo(l.provincia, t.t('provincia'), '${p}_provincia', massimo: 2, maiuscole: true)),
           ],
         ]),
-        _campo(l.telefono, t.t('telefono'), '${p}_telefono', tastiera: TextInputType.phone),
+        _campo(l.telefono, t.t('telefono'), '${p}_telefono', tastiera: TextInputType.phone, focus: l.focusTelefono),
         _campo(l.email, t.t('email_campo'), '${p}_email', tastiera: TextInputType.emailAddress),
       ]),
     );
