@@ -502,8 +502,8 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       const SizedBox(height: 4),
       _Riga(t.t('partita_iva'), _testo(fisc['partita_iva']), stretta: true),
       _Riga(t.t('codice_fiscale'), _testo(fisc['codice_fiscale']), stretta: true),
-      // Nota 434 V50 V35: riga nuova. Oggi il server non manda il codice IVA (contatti.codice_iva): resta «–»
-      _Riga(t.t('codice_iva'), '', stretta: true),
+      // Nota 460: il codice IVA come nella scheda admin («descrizione - codice»), mandato dal server dalla nota 437
+      _Riga(t.t('codice_iva'), _testo(fisc['codice_iva']), stretta: true),
       _Riga('PEC', _testo(fisc['pec']).toLowerCase(), stretta: true),
       _Riga('SDI', _testo(fisc['codice_univoco']), stretta: true),
       // Nota 373 V24: come nella scheda admin, 1 = attivo, tutto il resto non attivo
@@ -513,14 +513,15 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       else
         _Riga('EORI IT', t.t('eori_non_attivo'),
             colore: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00), stretta: true),
-      // Oggi il server non manda l'EORI GB (contatti.eori_gb): resta «–» finche' non arriva
+      // Nota 437: l'EORI GB arriva dal server; «–» solo se nel gestionale manca
       _Riga('EORI GB', _testo(fisc['eori_gb']).toUpperCase(), stretta: true),
       _Sottotitolo(t.t('condizioni')),
       _Riga(t.t('termini_pagamento'), _testo(cond['termini']), stretta: true),
       _Riga(t.t('assicurazione'), _percentuale(cond['assicurazione'], t), stretta: true),
       _Riga(t.t('contrassegno'), _percentuale(cond['contrassegno'], t), stretta: true),
+      // Nota 460: anche zero e' un dato vero («€ 0,00»); «–» solo se nel gestionale manca
       _Riga(t.t('supplemento_residenziale'),
-          cond['residenziale'] is num && (cond['residenziale'] as num) > 0 ? SchermataProfiloState.euro(cond['residenziale'] as num, t.lingua) : '',
+          cond['residenziale'] is num ? SchermataProfiloState.euro(cond['residenziale'] as num, t.lingua) : '',
           stretta: true),
       _Riga(t.t('supplemento_carburante'), cond['carburante'] is num ? '${_numero(cond['carburante'] as num, t)}%' : '',
           stretta: true),

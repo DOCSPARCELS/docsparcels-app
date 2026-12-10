@@ -464,6 +464,10 @@ class Testi {
       'contenuto_cosa': "Cosa c'è dentro", // nota 434 V28
       'ritiro_domicilio': "Vuoi il ritiro a domicilio?", // nota 434 V28
       'colli': "Colli", // nota 434 V28
+      'intestata_a': "Intestata a", // nota 460
+      'spedizioni_della_fattura': "Spedizioni della fattura", // nota 460
+      'una_spedizione': "1 spedizione", // nota 460
+      'n_spedizioni': "{n} spedizioni", // nota 460
       'i_tuoi_dati': "I tuoi dati", // nota 434 V28
       'i_tuoi_dati_testo': "Per la ricevuta o la fattura. email e telefono sono quelli del mittente.", // nota 434 V28
       'codice_sdi': "Codice SDI", // nota 434 V28
@@ -964,6 +968,10 @@ class Testi {
       'contenuto_cosa': "What is inside", // nota 434 V28
       'ritiro_domicilio': "Do you want a home pickup?", // nota 434 V28
       'colli': "Parcels", // nota 434 V28
+      'intestata_a': "Billed to", // nota 460
+      'spedizioni_della_fattura': "Shipments on this invoice", // nota 460
+      'una_spedizione': "1 shipment", // nota 460
+      'n_spedizioni': "{n} shipments", // nota 460
       'i_tuoi_dati': "Your details", // nota 434 V28
       'i_tuoi_dati_testo': "For the receipt or invoice. email and phone are the sender's.", // nota 434 V28
       'codice_sdi': "SDI code", // nota 434 V28
@@ -1464,6 +1472,10 @@ class Testi {
       'contenuto_cosa': "Qué hay dentro", // nota 434 V28
       'ritiro_domicilio': "¿Quieres la recogida a domicilio?", // nota 434 V28
       'colli': "Bultos", // nota 434 V28
+      'intestata_a': "Facturada a", // nota 460
+      'spedizioni_della_fattura': "Envíos de la factura", // nota 460
+      'una_spedizione': "1 envío", // nota 460
+      'n_spedizioni': "{n} envíos", // nota 460
       'i_tuoi_dati': "Tus datos", // nota 434 V28
       'i_tuoi_dati_testo': "Para el recibo o la factura. email y teléfono son los del remitente.", // nota 434 V28
       'codice_sdi': "Código SDI", // nota 434 V28
@@ -1964,6 +1976,10 @@ class Testi {
       'contenuto_cosa': "Ce qu'il y a dedans", // nota 434 V28
       'ritiro_domicilio': "Voulez-vous un enlèvement à domicile ?", // nota 434 V28
       'colli': "Colis", // nota 434 V28
+      'intestata_a': "Facturée à", // nota 460
+      'spedizioni_della_fattura': "Envois de la facture", // nota 460
+      'una_spedizione': "1 envoi", // nota 460
+      'n_spedizioni': "{n} envois", // nota 460
       'i_tuoi_dati': "Vos coordonnées", // nota 434 V28
       'i_tuoi_dati_testo': "Pour le reçu ou la facture. email et téléphone sont ceux de l'expéditeur.", // nota 434 V28
       'codice_sdi': "Code SDI", // nota 434 V28
@@ -2464,6 +2480,10 @@ class Testi {
       'contenuto_cosa': "Was ist drin", // nota 434 V28
       'ritiro_domicilio': "Möchten Sie eine Abholung?", // nota 434 V28
       'colli': "Packstücke", // nota 434 V28
+      'intestata_a': "Rechnung an", // nota 460
+      'spedizioni_della_fattura': "Sendungen der Rechnung", // nota 460
+      'una_spedizione': "1 Sendung", // nota 460
+      'n_spedizioni': "{n} Sendungen", // nota 460
       'i_tuoi_dati': "Ihre Daten", // nota 434 V28
       'i_tuoi_dati_testo': "Für Beleg oder Rechnung. email und Telefon sind die des Absenders.", // nota 434 V28
       'codice_sdi': "SDI-Code", // nota 434 V28

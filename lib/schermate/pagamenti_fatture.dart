@@ -148,6 +148,12 @@ String _numeroFattura(Map<String, dynamic> f, Testi t) {
   return f['nota_credito'] == true || numero.startsWith('NC') ? numero : '${t.t('fattura')} $numero';
 }
 
+/// Nota 460: «1 spedizione» / «103 spedizioni»; vuoto se la fattura non ha spedizioni (es. una ricarica)
+String _numeroSpedizioni(Map<String, dynamic> f, Testi t) {
+  final n = (f['numero_spedizioni'] as num?)?.toInt() ?? 0;
+  return n <= 0 ? '' : (n == 1 ? t.t('una_spedizione') : t.t('n_spedizioni').replaceAll('{n}', '$n'));
+}
+
 String _statoFattura(Map<String, dynamic> f, Testi t) => f['nota_credito'] == true
     ? t.t('nota_credito')
     : f['stato'] == 'pagata'
@@ -380,7 +386,8 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
 
                           // Nota 434 V50 V35 (card_le_mie_fatture): in alto data, numero e stato; al centro
                           // scadenza o data di pagamento; in basso l'icona PDF e l'importo, rosso se da pagare.
-                          // Il numero delle spedizioni non arriva dal server: non si mostra.
+                          // Nota 460: accanto al PDF il numero delle spedizioni (dalla nota 437 lo manda il server).
+                          final spedizioni = _numeroSpedizioni(f, t);
                           final pagamento = f['stato'] == 'pagata'
                               ? (f['pagata_il'] != null ? '${t.t('pagata_il')} ${_data(f['pagata_il'])}' : '')
                               : (f['scadenza'] != null ? '${t.t('scadenza')} ${_data(f['scadenza'])}' : '');
@@ -433,6 +440,10 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
                                             : Tooltip(message: t.t('apri_pdf'), child: const IconaPdf(altezza: 26)),
                                       ),
                                     ),
+                                  if (spedizioni.isNotEmpty) ...[
+                                    if (f['pdf'] != null) const SizedBox(width: 12),
+                                    Text(spedizioni, style: TextStyle(fontSize: 13, color: ColoriCard.tenue(context))),
+                                  ],
                                   const Spacer(),
                                   Text(_euro(f['totale'] as num?, t),
                                       style: TextStyle(
@@ -530,10 +541,17 @@ class _SchermataFatturaState extends State<SchermataFattura> {
 
   /// Nota 434 V50 V35 (dettaglio_fattura): card con data e stato e scadenza; card importi
   /// (imponibile, IVA, totale rosso se da pagare); «Scarica PDF» grigio a tutta larghezza; righe.
-  /// «Intestata a» e le spedizioni (data · MOS · importo) non arrivano dal server: restano le righe
-  /// della fattura com'erano. Il pulsante «Paga» c'era gia' e resta (da confermare con Luca).
+  /// Nota 460: «Intestata a» (nome, partita IVA / codice fiscale, indirizzo) e, in fondo, l'elenco delle
+  /// spedizioni della fattura (data · MOS · importo), mandati dal server dalla nota 437.
+  /// Il pulsante «Paga» c'era gia' e resta (da confermare con Luca).
   Widget _corpo(BuildContext context, Testi t, Map<String, dynamic> f) {
     final righe = ((f['righe'] as List?) ?? []).cast<Map<String, dynamic>>();
+    final spedizioni = ((f['spedizioni_fattura'] as List?) ?? []).whereType<Map>().toList();
+    final intestatario = (f['intestatario'] as Map?) ?? {};
+    final intestata = [intestatario['nome'], intestatario['partita_iva'], intestatario['indirizzo']]
+        .map((v) => v == null ? '' : '$v'.trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
     // Nota 434 V50 V46: come il riepilogo del gestionale (per aliquota, regola dello SdI) le righe
     // con aliquota 0 sono il non imponibile; l'imponibile e' solo quello delle righe con IVA.
     // I valori sono quelli delle righe mandate dal server, solo raggruppati
@@ -563,6 +581,10 @@ class _SchermataFatturaState extends State<SchermataFattura> {
           if (f['causale'] != null) ...[
             if (colonne.isNotEmpty) const SizedBox(height: 10),
             EtichettaValore(t.t('causale'), ['${f['causale']}']),
+          ],
+          if (intestata.isNotEmpty) ...[
+            if (colonne.isNotEmpty || f['causale'] != null) const SizedBox(height: 10),
+            EtichettaValore(t.t('intestata_a'), intestata),
           ],
         ]),
       ),
@@ -627,6 +649,35 @@ class _SchermataFatturaState extends State<SchermataFattura> {
                   ),
                   const SizedBox(width: 12),
                   Text(_euro(r['importo'] as num?, t), style: TextStyle(fontSize: 13, color: context.colori.testo)),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+      if (spedizioni.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        RiquadroCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('${t.t('spedizioni_della_fattura')} (${spedizioni.length})',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ColoriCard.tenue(context))),
+            ),
+            // Nota 460: una riga per spedizione, data · MOS a sinistra e importo a destra
+            for (final sp in spedizioni)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: context.colori.bordo))),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(
+                        [_data(sp['data']), sp['mos'] == null ? '' : 'MOS ${sp['mos']}']
+                            .where((v) => v.isNotEmpty)
+                            .join(' · '),
+                        style: TextStyle(fontSize: 13, color: context.colori.testo)),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(_euro(sp['importo'] as num?, t), style: TextStyle(fontSize: 13, color: context.colori.testo)),
                 ]),
               ),
           ]),
