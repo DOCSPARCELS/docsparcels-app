@@ -3,7 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../widget/barra.dart';
 import 'testi_admin.dart';
-import 'trova.dart';
+import '../schermate/le_mie_spedizioni.dart';
 
 /// Nota 510 V3: barra delle schermate di admin e operatori. E' la barra dell'app dei clienti
 /// ([barraApp]) con in piu' la lente Trova, in tutte le schermate dello staff.
@@ -19,6 +19,7 @@ class LenteTrova extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
         tooltip: TestiAdmin.t('trova'),
         icon: const Icon(Symbols.search),
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataTrova())),
+        onPressed: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const SchermataLeMieSpedizioni(modo: ModoElenco.trova))),
       );
 }

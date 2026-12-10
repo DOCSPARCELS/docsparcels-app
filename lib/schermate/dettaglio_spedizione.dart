@@ -18,13 +18,19 @@ import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/pulsanti.dart';
 import '../widget/spedizioni_card.dart';
+import '../admin/barra_staff.dart';
+import '../admin/fornitori.dart';
+import '../admin/testi_admin.dart';
 
 /// Dettaglio di una spedizione (nota 368): stato, percorso, colli, totale, passaggi del
 /// tracciamento e documenti. Si apre dall'elenco e toccando una notifica.
 class SchermataDettaglioSpedizione extends StatefulWidget {
-  const SchermataDettaglioSpedizione({super.key, required this.id, this.vecchia = false});
+  const SchermataDettaglioSpedizione({super.key, required this.id, this.vecchia = false, this.richiesta = false});
 
   final int id;
+
+  /// Nota 510 V8: solo staff, richiesta dal modulo pubblico (non e' ancora una spedizione)
+  final bool richiesta;
 
   /// Spedizione del gestionale precedente: niente tracciamento ne' documenti dal nuovo
   final bool vecchia;
@@ -46,7 +52,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     super.initState();
     _carica();
     // Nota 392 V2: aprendo la spedizione le sue notifiche diventano lette, anche sul sito
-    if (!widget.vecchia) Notifiche.segnaLette(spedizioneId: widget.id);
+    if (!widget.vecchia && !Api.staff) Notifiche.segnaLette(spedizioneId: widget.id);
   }
 
   Testi get _t => Testi.di(context);
@@ -57,10 +63,10 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
       _errore = null;
     });
     try {
-      final sped = await Api.spedizione(widget.id, vecchia: widget.vecchia);
+      final sped = await Api.spedizione(widget.id, vecchia: widget.vecchia, richiesta: widget.richiesta);
       var passaggi = <Map<String, String>>[];
       var documenti = <Map<String, String>>[];
-      if (!widget.vecchia) {
+      if (!widget.vecchia && !widget.richiesta) {
         // tracciamento e documenti non devono far sparire il resto se non rispondono
         try {
           passaggi = await Api.tracciamento(widget.id);
@@ -76,7 +82,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
       if (passaggi.isEmpty) passaggi = _dalloStorico(sped['storico']);
       // Nota 434 V6: spedizione in attesa di pagamento, come nell'elenco (stessa lettura)
       Map<String, dynamic>? daPagare;
-      if (!widget.vecchia) {
+      // i pagamenti aperti sono del cliente: lo staff non li legge
+      if (!widget.vecchia && !Api.staff) {
         try {
           final aperti = await Api.pagamentiAperti();
           daPagare = ((aperti['spedizioni'] as List?) ?? [])
@@ -304,7 +311,10 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
       child: Scaffold(
       // Nota 434 V50 V35: numero nel titolo, «Spedizione 555 6017»
       // Nota 434 V50 V36: tolto «Aggiorna» (tagliava il titolo); si aggiorna tirando giu' la pagina
-      appBar: barraApp(context, titolo: '${t.t('home_spedizione')} ${_mosGruppi(widget.id)}'),
+      appBar: barraApp(context,
+          titolo: '${t.t('home_spedizione')} ${_mosGruppi(widget.id)}',
+          // Nota 510 V3: la lente Trova in tutte le schermate dello staff
+          azioni: Api.staff ? const [LenteTrova()] : null),
       body: SafeArea(
         child: _attesa
             ? const Center(child: CircularProgressIndicator())
@@ -500,6 +510,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                           grassetto: true,
                           aDestra: true,
                         )),
+              // Nota 510 V9: lo staff tocca qui per le card dei fornitori del box del servizio (il cliente no)
+              if (s['staff'] is Map && !widget.richiesta) _rigaFornitori(s),
               _riga(t.t('lettera_vettura'), '${s['awb'] ?? ''}'),
               _riga(t.t('contenuto'), Api.frase('${s['descrizione'] ?? ''}'.trim())),
               _riga(t.t('colli_titolo'), colli.isEmpty ? '' : '${colli.length}'),
@@ -662,6 +674,25 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
         ? v.toStringAsFixed(0)
         : v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '');
     return lingua == 'en' ? testo : testo.replaceAll('.', ',');
+  }
+
+  /// Nota 510 V9: riga «Fornitori» (fornitore scelto) che apre le card dei fornitori, solo per lo staff
+  Widget _rigaFornitori(Map<String, dynamic> s) {
+    final staff = (s['staff'] as Map).cast<String, dynamic>();
+    final scelto = '${staff['fornitore'] ?? ''}'.trim();
+    return InkWell(
+      onTap: () async {
+        final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
+            builder: (_) => SchermataFornitori(spedizioneId: widget.id, generata: s['generata'] == true)));
+        if (cambiata == true && mounted) _carica();
+      },
+      child: _voce(
+          TestiAdmin.t('fornitori'),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Flexible(child: _valore(scelto.isEmpty ? TestiAdmin.t('scegli') : scelto)),
+            Icon(Icons.chevron_right, color: Stile.verde, size: 20),
+          ])),
+    );
   }
 
   Widget _titolo(String testo) => Padding(

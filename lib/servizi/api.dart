@@ -32,6 +32,11 @@ class ErroreApi implements Exception {
 class Api {
   static const _tempo = Duration(seconds: 20);
 
+  /// Nota 510 V9: admin o operatore. Le schermate sono quelle dei clienti; con [staff] le stesse
+  /// chiamate vanno agli indirizzi dello staff (/app/api/admin/...), che rispondono nella stessa
+  /// forma. Lo accende la home dello staff, lo spegne l'uscita.
+  static bool staff = false;
+
   static Uri _url(String percorso) => Uri.parse('${Config.indirizzo}$percorso');
 
   static Future<Map<String, String>> _intestazioni({bool conChiave = true}) async {
@@ -438,7 +443,23 @@ class Api {
   /// Elenco come nel sito: stato '' (tutte), 'transito', 'consegnate', 'bozze'.
   /// {spedizioni: [...], pagina, pagine, totale}
   static Future<Map<String, dynamic>> leMieSpedizioni(
-      {String stato = '', String cerca = '', int pagina = 1, String? dataDa, String? dataA}) async {
+      {String stato = '', String cerca = '', int pagina = 1, String? dataDa, String? dataA,
+      Map<String, String> filtriStaff = const {}, bool daConfermare = false}) async {
+    if (staff) {
+      // Nota 510 V8: stessi filtri della ricerca spedizioni del gestionale; Da confermare tutto insieme
+      if (daConfermare) {
+        return ((await _getCorpo('/app/api/admin/da-confermare'))['data'] as Map<String, dynamic>?) ?? {};
+      }
+      final q = Uri(queryParameters: {
+        'search': cerca,
+        'page': '$pagina',
+        'page_size': '25',
+        if (dataDa != null) 'data_da': dataDa,
+        if (dataA != null) 'data_a': dataA,
+        ...filtriStaff,
+      }).query;
+      return ((await _getCorpo('/app/api/admin/spedizioni?$q'))['data'] as Map<String, dynamic>?) ?? {};
+    }
     final parametri = Uri(queryParameters: {
       'stato': stato,
       'search': cerca,
@@ -453,9 +474,17 @@ class Api {
 
   /// Riepilogo della spedizione (stato, servizio, colli, mittente, destinatario, totale).
   /// [vecchia] = spedizione del gestionale precedente.
-  static Future<Map<String, dynamic>> spedizione(int id, {bool vecchia = false}) async =>
-      ((await _getCorpo(vecchia ? '/cliente/api/anteprima-vecchia/$id' : '/cliente/api/anteprima/$id'))['data']
-          as Map<String, dynamic>?) ??
+  static Future<Map<String, dynamic>> spedizione(int id, {bool vecchia = false, bool richiesta = false}) async =>
+      ((await _getCorpo(staff
+              // Nota 510 V9: la stessa scheda per lo staff, di qualsiasi spedizione (o richiesta dal modulo)
+              ? (richiesta
+                  ? '/app/api/admin/richiesta/$id'
+                  : vecchia
+                      ? '/app/api/admin/anteprima-vecchia/$id'
+                      : '/app/api/admin/anteprima/$id')
+              : vecchia
+                  ? '/cliente/api/anteprima-vecchia/$id'
+                  : '/cliente/api/anteprima/$id'))['data'] as Map<String, dynamic>?) ??
       {};
 
   /// Passaggi del tracciamento, dal piu' recente: {data, ora, testo, luogo}.
@@ -711,14 +740,66 @@ class Api {
       _url('/api/trova_spedizione?q=${Uri.encodeQueryComponent(testo.trim())}'),
       headers: await _intestazioni())));
 
-  /// GET /api/spedizione/<id>/popup: dati principali di una spedizione del gestionale nuovo.
-  static Future<Map<String, dynamic>> spedizioneBreve(int id) async {
-    final corpo = _corpo(await _manda(
-        () async => http.get(_url('/api/spedizione/$id/popup'), headers: await _intestazioni())));
-    return (corpo['spedizione'] as Map<String, dynamic>?) ?? {};
+  /// GET /app/api/admin/spedizioni/filtri: voci delle tendine (vettori, termini di pagamento).
+  static Future<Map<String, dynamic>> filtriSpedizioniStaff() async =>
+      ((await _getCorpo('/app/api/admin/spedizioni/filtri'))['data'] as Map<String, dynamic>?) ?? {};
+
+  /// GET /api/indirizzi/suggerimenti: clienti per il filtro Cliente (come nel gestionale).
+  static Future<List<Map<String, dynamic>>> suggerimentiClienti(String testo) async {
+    final corpo = await _getCorpoLibero('/api/indirizzi/suggerimenti?q=${Uri.encodeQueryComponent(testo)}');
+    final elenco = corpo['risultati'] ?? corpo['suggerimenti'] ?? corpo['data'] ?? corpo['items'];
+    return elenco is List ? elenco.cast<Map<String, dynamic>>() : [];
+  }
+
+  /// GET /api/spedizione/quotazioni_fornitori/<id>: card dei fornitori salvate (come nel gestionale).
+  static Future<Map<String, dynamic>> quotazioniFornitori(int id) async =>
+      _corpo(await _manda(() async =>
+          http.get(_url('/api/spedizione/quotazioni_fornitori/$id'), headers: await _intestazioni())));
+
+  /// Nota 510 V8: Conferma dalle card dei fornitori, con le stesse chiamate del gestionale:
+  /// PATCH /api/spedizioni/<id>/set-fornitore (fornitore, servizio e vendita della card), poi
+  /// POST /api/genera-spedizione-fornitore. ATTENZIONE: genera la spedizione vera col corriere.
+  static Future<Map<String, dynamic>> confermaFornitore(int id, String servizioId, Map<String, dynamic> card) async {
+    _corpo(await _manda(() async => http.patch(_url('/api/spedizioni/$id/set-fornitore'),
+        headers: await _intestazioni(),
+        body: jsonEncode({
+          'fornitore': card['corriere'],
+          'fornitore_service_code': card['fornitore_service_code'],
+          'quotazione_id': card['quotazione_id'],
+          'tariffa_base': card['tariffa_vendita'],
+          'servizio': card['servizio_interno'],
+        }))));
+    return _corpo(await _manda(
+        () async => http.post(_url('/api/genera-spedizione-fornitore'),
+            headers: await _intestazioni(),
+            body: jsonEncode({
+              'spedizione_id': id,
+              'corriere': card['corriere'],
+              'servizio_fornitore': card['servizio'],
+              'servizio_id': int.tryParse(servizioId),
+              'fornitore_service_code': card['fornitore_service_code'],
+              'quotazione_id': card['quotazione_id'],
+              'packaging_note': card['packaging_note'],
+              'prezzo': card['prezzo'],
+              'label_format': 'pdf_a4',
+              // Nota 258: il server ricontrolla la vendita salvata prima di generare
+              'controllo_vendita': true,
+              'tariffa_vendita_attesa': card['tariffa_vendita'],
+            })),
+        tempo: const Duration(seconds: 120)));
+  }
+
+  /// Corpo di un indirizzo del gestionale che non manda sempre «success» (es. i suggerimenti).
+  static Future<Map<String, dynamic>> _getCorpoLibero(String percorso) async {
+    final r = await _manda(() async => http.get(_url(percorso), headers: await _intestazioni()));
+    if (r.statusCode == 401) throw ErroreApi('chiave_non_valida', 401);
+    if (r.statusCode >= 400) throw ErroreApi('generico', r.statusCode);
+    final corpo = jsonDecode(utf8.decode(r.bodyBytes));
+    return corpo is Map<String, dynamic> ? corpo : {'data': corpo};
   }
 
   static Future<void> esci() async {
+    staff = false;
     await Notifiche.disattiva();
     await Biometria.dimentica();
     try {

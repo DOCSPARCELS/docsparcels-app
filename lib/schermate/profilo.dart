@@ -22,12 +22,20 @@ import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/elimina_spedizione.dart';
 import '../widget/menu_ospite.dart';
+import '../admin/home_staff.dart';
+import '../admin/testi_admin.dart';
 
 /// Pagina principale (nota 434 V50 V33, home della V50 V32): testata sfumata con logo, telefono ed email,
 /// saluto e codice cliente, campanella e tre lineette («Il mio profilo»); campo Traccia; quattro pulsanti
 /// verdi; un solo box (credito per i prepagati, altrimenti le fatture da pagare); ultime spedizioni.
+///
+/// Nota 510 V9: con [staff] e' anche la home di admin e operatori, con gli stessi componenti: cambiano
+/// il sottotitolo (il ruolo), i pulsanti e il box (Da confermare), secondo i permessi del gestionale.
+/// Per i clienti non cambia niente.
 class SchermataProfilo extends StatefulWidget {
-  const SchermataProfilo({super.key});
+  const SchermataProfilo({super.key, this.staff = false});
+
+  final bool staff;
 
   @override
   State<SchermataProfilo> createState() => SchermataProfiloState();
@@ -50,10 +58,28 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   String? _errore;
   bool _attesa = true;
 
+  /// Nota 510 V9: numeri del box Da confermare dello staff
+  Map<String, dynamic>? _daConfermare;
+
+  /// Card dello staff permesse dal gestionale (spedizioni, nuova_spedizione, contatti, fatture...)
+  Map<String, dynamic> get _card => ((_io?['card'] as Map?) ?? {}).cast<String, dynamic>();
+
   @override
   void initState() {
     super.initState();
+    if (widget.staff) HomeStaff.avvia();
     _carica();
+  }
+
+  /// Nota 510 V9: la home dello staff legge permessi, numero Da confermare e ultime spedizioni
+  Future<void> _caricaStaff() async {
+    final dati = await HomeStaff.carica();
+    if (!mounted) return;
+    setState(() {
+      _io = dati.permessi;
+      _daConfermare = dati.daConfermare;
+      _ultime = dati.ultime;
+    });
   }
 
   Future<void> _carica() async {
@@ -62,6 +88,10 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       _errore = null;
     });
     try {
+      if (widget.staff) {
+        await _caricaStaff();
+        return;
+      }
       // Nota 434 V6: le letture partono tutte insieme; una che non riesce non ferma le altre
       // (solo la chiave non valida riporta all'entrata). Il credito senza i movimenti.
       Future<Map<String, dynamic>?> facoltativa(Future<Map<String, dynamic>> chiamata) async {
@@ -117,6 +147,11 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       Notifiche.profiloPronto();
       Notifiche.aggiornaNumero();
     } on ErroreApi catch (e) {
+      if (widget.staff && (e.codice == 'chiave_non_valida' || e.codice == 'solo_staff')) {
+        // chiave scaduta (7 giorni senza uso) o utente non piu' dello staff: si rientra
+        if (mounted) await esciStaff(context, conferma: false);
+        return;
+      }
       if (e.codice == 'chiave_non_valida') {
         await Api.esci();
         if (!mounted) return;
@@ -185,6 +220,14 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
 
   /// Il campo «Traccia una spedizione» apre il tracciamento col numero scritto (come l'entrata)
   void _cercaTraccia() {
+    if (widget.staff) {
+      // Nota 510 V9: per lo staff il campo e' Trova (MOS, AWB, telefono o societa'), come la lente
+      final testo = _traccia.text.trim();
+      if (testo.isEmpty) return;
+      FocusScope.of(context).unfocus();
+      _apri(SchermataLeMieSpedizioni(modo: ModoElenco.trova, testo: testo));
+      return;
+    }
     final numero = _traccia.text.replaceAll(' ', '').trim();
     if (numero.isEmpty) return;
     FocusScope.of(context).unfocus();
@@ -239,6 +282,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
           apri: (schermata) => _apri(schermata),
           fatture: _sezionePagamenti,
           codiceCliente: '${_io?['codice'] ?? ''}',
+          cardStaff: widget.staff ? _card : null,
         ),
       ),
     );
@@ -308,6 +352,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   /// Il box sotto i pulsanti: credito per i prepagati, altrimenti le fatture da pagare. Mai tutti e due,
   /// nessun collegamento dentro: toccandolo si apre la scheda Credito o Fatture
   Widget? _box(Testi t) {
+    if (widget.staff) return _boxStaff();
     const bianco = TextStyle(color: Colors.white);
     final tenue = bianco.copyWith(fontSize: 12, color: Colors.white.withValues(alpha: 0.85));
     Widget box(IconData icona, String titolo, Widget dato, VoidCallback onTap) => _verdeInRilievo(
@@ -351,6 +396,38 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     return null;
   }
 
+  /// Nota 510 V9: il box dello staff e' Da confermare, nello stesso riquadro del credito o delle fatture
+  Widget? _boxStaff() {
+    if (_card['da_confermare'] != true) return null;
+    const bianco = TextStyle(color: Colors.white);
+    final tenue = bianco.copyWith(fontSize: 12, color: Colors.white.withValues(alpha: 0.85));
+    final totale = (_daConfermare?['totale'] as num?)?.toInt();
+    final richieste = (_daConfermare?['richieste'] as num?)?.toInt() ?? 0;
+    final incomplete = (_daConfermare?['incomplete'] as num?)?.toInt() ?? 0;
+    return _verdeInRilievo(
+      altezza: 64,
+      lato: 14,
+      onTap: () => _apri(const SchermataLeMieSpedizioni(modo: ModoElenco.daConfermare)),
+      child: Row(children: [
+        const Icon(Symbols.pending_actions, color: Colors.white, size: 24),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(TestiAdmin.t('da_confermare'), style: tenue),
+            Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: totale == null ? '–  ' : '$totale  ', style: bianco.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+                  TextSpan(
+                      text: '$richieste ${TestiAdmin.t('richieste_modulo')} · $incomplete ${TestiAdmin.t('incomplete')}',
+                      style: bianco.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
+                ]),
+                style: const TextStyle(height: 1.15)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   /// Campo Traccia: trasparente, solo il bordo verde sotto; lente, scritta e QR bianchi
   Widget _campoTraccia(Testi t) {
     final chiaro = Colors.white.withValues(alpha: 0.85);
@@ -374,7 +451,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
             // stessa scritta delle altre della home (il campo userebbe quella piu' spaziata del tema)
             style: scritta.copyWith(color: Colors.white),
             decoration: InputDecoration(
-              hintText: t.t('traccia_spedizione'),
+              hintText: widget.staff ? TestiAdmin.t('trova_suggerimento') : t.t('traccia_spedizione'),
               hintStyle: scritta,
               filled: false,
               isCollapsed: true,
@@ -441,11 +518,15 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${t.t('ciao')} $nome',
                         style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
-                    Text('${t.t('codice_cliente')} ${codice.isEmpty ? '-' : codice}',
+                    Text(
+                        widget.staff
+                            // Nota 510 V9: per lo staff il ruolo al posto del codice cliente
+                            ? TestiAdmin.t(_io?['ruolo'] == 'admin' ? 'ruolo_admin' : 'ruolo_operatore')
+                            : '${t.t('codice_cliente')} ${codice.isEmpty ? '-' : codice}',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                   ]),
                 ),
-                ValueListenableBuilder<int>(
+                if (!widget.staff) ValueListenableBuilder<int>(
                   valueListenable: Notifiche.nonLette,
                   builder: (context, numero, _) => GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -463,7 +544,12 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                 // tre lineette: aprono quello che apriva l'avatar (Il mio profilo)
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _io == null ? null : () => _apri(const SchermataMioProfilo()),
+                  // Nota 510 V9: per lo staff le lineette aprono tema ed Esci
+                  onTap: _io == null
+                      ? null
+                      : widget.staff
+                          ? () => menuStaff(context)
+                          : () => _apri(const SchermataMioProfilo()),
                   child: const Icon(Symbols.menu, color: Stile.verde, size: 28), // nota 434 V50 V35: lineette verdi
                 ),
               ]),
@@ -494,7 +580,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   }
 
   Widget _contenuto(Testi t) {
-    final voci = [
+    // Nota 510 V9: i pulsanti dello staff, secondo i permessi del gestionale
+    final voci = widget.staff ? HomeStaff.voci(_card) : [
       (const Icon(Symbols.package_2) as Widget, t.t('home_spedizione'), const SchermataNuovaSpedizione() as Widget),
       (const Icon(Symbols.calculate), t.t('home_preventivo'), const SchermataPreventivo() as Widget),
       // nota 434 V29: «Ritiri» apre l'elenco, con «Prenota un nuovo ritiro» in alto
@@ -505,6 +592,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     final larga = MediaQuery.of(context).size.width >= 700;
     final pulsanti = [
       for (final (icona, testo, schermata) in voci) _pulsanteVerde(icona, testo, () => _apri(schermata)),
+      // lo staff puo' averne meno di quattro: i posti vuoti restano vuoti
+      for (var i = voci.length; i < 4; i++) const SizedBox.shrink(),
     ];
     final box = _box(t);
     return ListView(padding: EdgeInsets.zero, children: [
@@ -738,7 +827,7 @@ class CardApp extends StatelessWidget {
 /// Il profilo si apre dall'avatar in alto, i ritiri da «Prenota ritiro».
 class BarraInBasso extends StatelessWidget {
   const BarraInBasso(
-      {super.key, required this.attiva, required this.apri, required this.fatture, this.codiceCliente = ''});
+      {super.key, required this.attiva, required this.apri, required this.fatture, this.codiceCliente = '', this.cardStaff});
 
   /// Per togliere dalla rubrica la propria scheda
   final String codiceCliente;
@@ -749,33 +838,50 @@ class BarraInBasso extends StatelessWidget {
   /// La sezione fatture e credito, con le sole schede che il cliente ha
   final Widget Function() fatture;
 
+  /// Nota 510 V9: card permesse allo staff (stessa barra; Fatture solo con il permesso). null = cliente
+  final Map<String, dynamic>? cardStaff;
+
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
+    final staff = cardStaff;
+    // (voce, schermata da aprire): per il cliente le cinque di sempre
+    final voci = <(NavigationDestination, Widget Function()?)>[
+      (
+        NavigationDestination(
+            icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.t('home')),
+        null
+      ),
+      if (staff == null || staff['spedizioni'] == true)
+        (
+          NavigationDestination(icon: const Icon(Symbols.list), label: t.t('spedizioni')),
+          staff == null ? () => const SchermataLeMieSpedizioni() : () => const SchermataLeMieSpedizioni(modo: ModoElenco.spedizioni)
+        ),
+      if (staff == null || staff['nuova_spedizione'] == true)
+        (
+          NavigationDestination(icon: const Icon(Symbols.add_circle), label: t.t('nav_nuova')),
+          staff == null ? () => const SchermataNuovaSpedizione() : () => HomeStaff.nuovaSpedizione()
+        ),
+      if (staff == null || staff['fatture'] == true)
+        (
+          NavigationDestination(icon: const Icon(Symbols.credit_card), label: t.t('fatture')),
+          staff == null ? fatture : () => HomeStaff.fatture()
+        ),
+      if (staff == null || staff['contatti'] == true)
+        (
+          NavigationDestination(icon: const Icon(Icons.people), label: t.t('contatti')),
+          staff == null ? () => SchermataRubrica(codiceCliente: codiceCliente) : () => HomeStaff.contatti()
+        ),
+    ];
     return BordoMenu(
       child: NavigationBar(
         selectedIndex: attiva,
         onDestinationSelected: (i) {
           if (i == attiva) return;
-          switch (i) {
-            case 1:
-              apri(const SchermataLeMieSpedizioni());
-            case 2:
-              apri(const SchermataNuovaSpedizione());
-            case 3:
-              apri(fatture());
-            case 4:
-              apri(SchermataRubrica(codiceCliente: codiceCliente));
-          }
+          final schermata = voci[i].$2;
+          if (schermata != null) apri(schermata());
         },
-        destinations: [
-          NavigationDestination(
-              icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: t.t('home')),
-          NavigationDestination(icon: const Icon(Symbols.list), label: t.t('spedizioni')),
-          NavigationDestination(icon: const Icon(Symbols.add_circle), label: t.t('nav_nuova')),
-          NavigationDestination(icon: const Icon(Symbols.credit_card), label: t.t('fatture')),
-          NavigationDestination(icon: const Icon(Icons.people), label: t.t('contatti')),
-        ],
+        destinations: [for (final v in voci) v.$1],
       ),
     );
   }

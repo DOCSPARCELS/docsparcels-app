@@ -14,10 +14,26 @@ import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/elimina_spedizione.dart';
 import '../widget/spedizioni_card.dart';
+import '../admin/barra_staff.dart';
+import '../admin/filtri_spedizioni.dart';
+import '../admin/testi_admin.dart';
 
 /// Le mie spedizioni (nota 368): le stesse righe e gli stessi filtri dell'elenco del sito.
+///
+/// Nota 510 V9: lo stesso elenco serve allo staff (admin e operatori), con [modo]:
+/// - spedizioni: tutte, dalla piu' recente, con i filtri della ricerca spedizioni del gestionale;
+/// - daConfermare: richieste dal modulo e Incomplete, dalla piu' vecchia, con la provenienza;
+/// - trova: la ricerca della lente del gestionale (MOS, AWB, telefono, societa') per [testo].
+/// Per i clienti (modo cliente) non cambia niente.
+enum ModoElenco { cliente, spedizioni, daConfermare, trova }
+
 class SchermataLeMieSpedizioni extends StatefulWidget {
-  const SchermataLeMieSpedizioni({super.key});
+  const SchermataLeMieSpedizioni({super.key, this.modo = ModoElenco.cliente, this.testo = ''});
+
+  final ModoElenco modo;
+
+  /// Per Trova: il testo da cercare subito
+  final String testo;
 
   @override
   State<SchermataLeMieSpedizioni> createState() => _SchermataLeMieSpedizioniState();
@@ -52,7 +68,12 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   /// Nota 406: testi del sito per conferma, richiesta inviata e richiesta in corso, nella lingua del cliente
   Map<String, dynamic> _testiElim = {};
 
-  bool get _bozze => _filtri[_schede.index] == 'bozze';
+  bool get _bozze => !_staff && _filtri[_schede.index] == 'bozze';
+
+  bool get _staff => widget.modo != ModoElenco.cliente;
+
+  /// Nota 510 V8: filtri della ricerca spedizioni del gestionale scelti (vettore, cliente, stato...)
+  Map<String, String> _filtriStaff = {};
 
   @override
   void initState() {
@@ -64,6 +85,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     _schede.addListener(() {
       if (!_schede.indexIsChanging) _ricarica();
     });
+    _cerca.text = widget.testo;
     _ricarica();
   }
 
@@ -88,7 +110,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
       _errore = null;
       _daPagare = [];
     });
-    if (_bozze || _filtri[_schede.index] == '') _caricaDaPagare(_giro);
+    if (!_staff && (_bozze || _filtri[_schede.index] == '')) _caricaDaPagare(_giro);
     await _caricaAltre();
   }
 
@@ -133,12 +155,18 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     _giroInCorso = giro;
     setState(() => _attesa = true);
     try {
+      if (widget.modo == ModoElenco.trova) {
+        await _caricaTrova(giro);
+        return;
+      }
       final r = await Api.leMieSpedizioni(
-          stato: _filtri[_schede.index],
+          stato: _staff ? '' : _filtri[_schede.index],
           cerca: _cerca.text.trim(),
           pagina: _pagina + 1,
           dataDa: _periodo == null ? null : _iso(_periodo!.start),
-          dataA: _periodo == null ? null : _iso(_periodo!.end));
+          dataA: _periodo == null ? null : _iso(_periodo!.end),
+          filtriStaff: _filtriStaff,
+          daConfermare: widget.modo == ModoElenco.daConfermare);
       if (!mounted || giro != _giro) return;
       setState(() {
         _righe.addAll(((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>());
@@ -160,6 +188,53 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     } finally {
       if (mounted && giro == _giro) setState(() => _attesa = false);
     }
+  }
+
+  /// Nota 510 V9: Trova, come la lente del gestionale. Un solo risultato apre subito la scheda.
+  Future<void> _caricaTrova(int giro) async {
+    final testo = _cerca.text.trim();
+    var righe = <Map<String, dynamic>>[];
+    String? avviso;
+    if (testo.isNotEmpty) {
+      try {
+        final r = await Api.trova(testo);
+        String tipo(dynamic fonte) => '$fonte' == 'VECCHIO' ? 'vecchia' : '$fonte' == 'BOZZA' ? 'bozza_cliente' : 'spedizione';
+        if (r['spedizione_id'] != null) {
+          righe = [
+            {'id': int.tryParse('${r['spedizione_id']}'), 'mos': r['spedizione_id'], 'tipo': tipo(r['db_source'])}
+          ];
+        } else if (r['bozza_cliente'] != null) {
+          avviso = TestiAdmin.t('bozza_testo');
+        } else {
+          righe = [
+            for (final x in ((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>())
+              {...x, 'tipo': tipo(x['db_source'])}
+          ];
+        }
+      } on ErroreApi catch (e) {
+        if (e.stato != 404) rethrow;
+      }
+    }
+    if (!mounted || giro != _giro) return;
+    setState(() {
+      _righe.addAll(righe);
+      _pagina = 1;
+      _pagine = 1;
+      _totale = righe.length;
+      _errore = avviso;
+    });
+    if (righe.length == 1 && righe.first['tipo'] != 'bozza_cliente') _apri(righe.first);
+  }
+
+  /// Nota 510 V8: i filtri della ricerca spedizioni del gestionale (Anno e Mese diventano il periodo)
+  Future<void> _scegliFiltriStaff() async {
+    final scelta = await FiltriSpedizioni.apri(context, _filtriStaff);
+    if (scelta == null || !mounted) return;
+    setState(() {
+      _filtriStaff = scelta.filtri;
+      if (scelta.periodo != null) _periodo = scelta.periodo;
+    });
+    _ricarica();
   }
 
   /// Nota 434 V6: data della spedizione (YYYY-MM-DD... o gg.mm.aa) dentro il periodo scelto
@@ -216,6 +291,8 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   }
 
   void _cercaCambiata(String _) {
+    // Trova cerca solo con «Cerca» sulla tastiera, come la lente del gestionale
+    if (widget.modo == ModoElenco.trova) return;
     _ritardo?.cancel();
     _ritardo = Timer(const Duration(milliseconds: 500), _ricarica);
   }
@@ -228,6 +305,15 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
       await Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => SchermataNuovaSpedizione(bozzaId: id)));
       if (mounted) _ricarica();
+      return;
+    }
+    if (_staff) {
+      // Nota 510 V9: lo staff apre la stessa scheda dei clienti (con i fornitori); la bozza del cliente no
+      if (tipo == 'bozza_cliente') return;
+      final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
+          builder: (_) =>
+              SchermataDettaglioSpedizione(id: id, vecchia: tipo == 'vecchia', richiesta: tipo == 'richiesta')));
+      if (cambiata == true && mounted) _ricarica();
       return;
     }
     if (tipo == 'da_completare') {
@@ -263,8 +349,15 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           : null,
       appBar: barraApp(
         context,
-        titolo: t.t('le_mie_spedizioni'),
-        sotto: TabBar(
+        titolo: switch (widget.modo) {
+          ModoElenco.cliente => t.t('le_mie_spedizioni'),
+          ModoElenco.spedizioni => TestiAdmin.t('spedizioni'),
+          ModoElenco.daConfermare => TestiAdmin.t('da_confermare'),
+          ModoElenco.trova => TestiAdmin.t('trova'),
+        },
+        // Nota 510 V3: la lente Trova in tutte le schermate dello staff
+        azioni: _staff && widget.modo != ModoElenco.trova ? const [LenteTrova()] : null,
+        sotto: _staff ? null : TabBar(
           controller: _schede,
           // nota 373 V23: quattro schede su tutta la larghezza
           labelPadding: const EdgeInsets.symmetric(horizontal: 3),
@@ -280,18 +373,19 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
+            if (widget.modo != ModoElenco.daConfermare) Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Row(children: [
                 Expanded(child: TextField(
                 controller: _cerca,
+                autofocus: widget.modo == ModoElenco.trova && widget.testo.isEmpty,
                 onChanged: _cercaCambiata,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _ricarica(),
                 decoration: InputDecoration(
                   isDense: true,
                   prefixIcon: const Icon(Icons.search),
-                  hintText: t.t('cerca_spedizione'),
+                  hintText: widget.modo == ModoElenco.trova ? TestiAdmin.t('trova_suggerimento') : t.t('cerca_spedizione'),
                   // nota 434 V50 V36: la scritta intera, anche su due righe (prima era tagliata)
                   hintMaxLines: 2,
                   hintStyle: TextStyle(fontSize: 13, color: Stile.grigio),
@@ -307,11 +401,18 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                 ),
               )),
                 // Nota 434: calendario accanto alla ricerca, verde quando c'e' un periodo
-                IconButton(
+                if (widget.modo != ModoElenco.trova) IconButton(
                   tooltip: t.t('filtro_data'),
                   onPressed: _scegliPeriodo,
                   icon: Icon(Icons.date_range, color: _periodo == null ? Stile.grigio : Stile.verde),
                 ),
+                // Nota 510 V8: gli altri filtri della ricerca spedizioni del gestionale, verdi se scelti
+                if (widget.modo == ModoElenco.spedizioni)
+                  IconButton(
+                    tooltip: TestiAdmin.t('filtri'),
+                    onPressed: _scegliFiltriStaff,
+                    icon: Icon(Icons.tune, color: _filtriStaff.isEmpty ? Stile.grigio : Stile.verde),
+                  ),
               ]),
             ),
             if (_periodo != null)
@@ -465,12 +566,14 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     final lavorazione = _inLavorazione(r);
     final bozza = _bozza(r);
     final totale = r['totale'] as num?;
-    final stato = lavorazione
+    // Nota 510 V8: in Da confermare dello staff lo stato e' la provenienza (Dal modulo, Incompleta)
+    final provenienza = r['provenienza'] as String?;
+    final stato = provenienza ?? (lavorazione
         ? t.t('in_lavorazione')
         : bozza
             ? t.t('stato_bozza')
-            : '${r['stato'] ?? ''}'.trim();
-    final coloreStato = (lavorazione || bozza)
+            : '${r['stato'] ?? ''}'.trim());
+    final coloreStato = (lavorazione || bozza || provenienza != null)
         ? _scuro(_arancio)
         : spedizioniColore(r['colore']) ?? (r['consegnata'] == true ? Stile.verdeTesto : spedizioniTenue(context));
     String pulito(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
