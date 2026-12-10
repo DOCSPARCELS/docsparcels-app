@@ -80,6 +80,10 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       _daConfermare = dati.daConfermare;
       _ultime = dati.ultime;
     });
+    // Nota 510 V8: il telefono dello staff riceve gli avvisi delle richieste da confermare;
+    // la campanella dei clienti resta nascosta
+    Notifiche.attiva(Testi.di(context).lingua);
+    Notifiche.profiloPronto();
   }
 
   Future<void> _carica() async {

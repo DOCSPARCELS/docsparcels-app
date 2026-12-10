@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../schermate/dettaglio_spedizione.dart';
+import '../schermate/le_mie_spedizioni.dart';
 import 'api.dart';
 
 /// Notifiche sul telefono con Firebase: permesso, codice del telefono registrato sul
@@ -23,14 +24,27 @@ class Notifiche {
   static int? _daAprire;
   static bool _profiloPronto = false;
 
+  /// Nota 510 V8: avviso allo staff di una richiesta da confermare: si apre «Da confermare»
+  static const _urlDaConfermare = '/app/admin/da-confermare';
+  static bool _apriDaConfermare = false;
+
+  static bool _perDaConfermare(RemoteMessage? messaggio) =>
+      '${messaggio?.data['url'] ?? ''}'.startsWith(_urlDaConfermare);
+
   /// All'avvio: la notifica che ha aperto l'app e quelle toccate con l'app in secondo piano.
   static Future<void> ascoltaTocchi() async {
     try {
       final iniziale = await FirebaseMessaging.instance.getInitialMessage();
       _daAprire = _spedizioneDi(iniziale) ?? _daAprire;
+      _apriDaConfermare = _apriDaConfermare || _perDaConfermare(iniziale);
       // una notifica arrivata con l'app aperta: la campanella si aggiorna (nota 392 V2)
       FirebaseMessaging.onMessage.listen((_) => aggiornaNumero());
       FirebaseMessaging.onMessageOpenedApp.listen((messaggio) {
+        if (_perDaConfermare(messaggio)) {
+          _apriDaConfermare = true;
+          apriInAttesa();
+          return;
+        }
         final id = _spedizioneDi(messaggio);
         if (id == null) return;
         _daAprire = id;
@@ -84,6 +98,11 @@ class Notifiche {
   static void apriInAttesa() {
     final id = _daAprire;
     final nav = navigatore.currentState;
+    if (_apriDaConfermare && nav != null && _profiloPronto && Api.staff) {
+      _apriDaConfermare = false;
+      nav.push(MaterialPageRoute(builder: (_) => const SchermataLeMieSpedizioni(modo: ModoElenco.daConfermare)));
+      return;
+    }
     if (id == null || nav == null || !_profiloPronto) return;
     _daAprire = null;
     nav.push(MaterialPageRoute(builder: (_) => SchermataDettaglioSpedizione(id: id)));
@@ -128,6 +147,7 @@ class Notifiche {
     _profiloPronto = false;
     _registratoPer = null; // nota 434 V6: al prossimo accesso si registra di nuovo
     _daAprire = null;
+    _apriDaConfermare = false;
     mostraNumero(0);
     final codice = _codice ?? await _codiceAttuale();
     if (codice == null) return;
