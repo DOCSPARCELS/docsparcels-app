@@ -20,6 +20,7 @@ import '../widget/pulsanti.dart';
 import '../widget/spedizioni_card.dart';
 import '../admin/barra_staff.dart';
 import '../admin/fornitori.dart';
+import '../admin/pagamento_staff.dart';
 import '../admin/testi_admin.dart';
 
 /// Dettaglio di una spedizione (nota 368): stato, percorso, colli, totale, passaggi del
@@ -549,6 +550,9 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
             ],
           ]),
         ],
+        // Nota 510 V10: staff, spedizione non generata: richiesta di pagamento al cliente
+        if (s['staff'] is Map && !widget.richiesta && s['generata'] == false)
+          RichiestaPagamentoStaff(spedizioneId: widget.id),
         // gli altri documenti (proforma, reso, allegati) come prima
         if (!widget.vecchia && (altri.isNotEmpty || etichetta == null)) ...[
           const SizedBox(height: 16),

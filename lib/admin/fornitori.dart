@@ -6,6 +6,7 @@ import '../stile.dart';
 import '../widget/barra.dart';
 import '../widget/spedizioni_card.dart';
 import '../widget/striscia_servizio.dart';
+import 'home_staff.dart';
 import 'testi_admin.dart';
 
 /// Nota 510 V8/V9: le card dei fornitori del box del servizio, come nel gestionale (solo staff).
@@ -125,7 +126,7 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: barraApp(context, titolo: TestiAdmin.t('fornitori')),
-        bottomNavigationBar: widget.generata || _card.isEmpty
+        bottomNavigationBar: widget.generata || _card.isEmpty || !HomeStaff.puoGenerare
             ? null
             : SafeArea(
                 child: Padding(
@@ -178,7 +179,7 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
       decoration: BoxDecoration(
           borderRadius: Stile.angoli, border: Border.all(color: scelta ? Stile.verde : Colors.transparent, width: 2)),
       child: SpedizioniCard(
-        onTap: widget.generata ? null : () => setState(() => _scelta = c),
+        onTap: widget.generata || !HomeStaff.puoGenerare ? null : () => setState(() => _scelta = c),
         fascia: SpedizioniFascia(data: '${c['corriere'] ?? c['vettore'] ?? ''}', numero: scelta ? TestiAdmin.t('scelta') : null),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

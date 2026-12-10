@@ -625,6 +625,15 @@ class Api {
           as Map<String, dynamic>?) ??
       {};
 
+  /// Nota 510 V10: come puo' essere pagata una spedizione non generata (popup di Genera del gestionale)
+  static Future<Map<String, dynamic>> opzioniPagamentoStaff(int id) async =>
+      ((await _getCorpo('/api/spedizione/$id/opzioni-pagamento'))['data'] as Map<String, dynamic>?) ?? {};
+
+  /// Nota 510 V10: manda al cliente la richiesta di pagamento (carta o bonifico), la stessa del
+  /// gestionale: il collegamento arriva all'email del cliente.
+  static Future<Map<String, dynamic>> richiediPagamentoStaff(int id, String metodo) async =>
+      _postCorpo('/api/spedizione/$id/richiedi-pagamento', {'metodo': metodo}, tempo: const Duration(seconds: 60));
+
   /// Nota 510 V8, Invia fattura per email (staff): la manda davvero, come il gestionale.
   static Future<Map<String, dynamic>> inviaFatturaEmail(int id, String email) async =>
       _postCorpo('/api/fatture/invia_email', {'fatture': [id], 'emails': [email]}, tempo: const Duration(seconds: 60));

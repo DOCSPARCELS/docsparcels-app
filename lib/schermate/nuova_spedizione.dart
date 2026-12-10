@@ -709,7 +709,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         await _avvisoRubrica(_t.t('punto_non_valido'));
       }
     }
-    if (_passo == 4) await _caricaPagamento();
+    // Nota 510 V10: lo staff non paga per il cliente: niente passo del pagamento
+    if (_passo == 4 && !Api.staff) await _caricaPagamento();
     if (!mounted) return;
     setState(() {
       _attesa = false;
@@ -822,7 +823,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   /// Servizi in cui il cliente porta il pacco al punto di partenza: il ritiro non c'e'
   bool get _portaAlPunto => {14, 810}.contains(_servizio?['id']);
 
-  bool get _servePagamento => _pagamento?['prepagato'] == true || _pagamento?['rimessa'] == true;
+  /// Nota 510 V10: per lo staff mai (la spedizione resta da pagare; la richiesta al cliente si
+  /// manda dal dettaglio, con «Richiedi pagamento»)
+  bool get _servePagamento =>
+      !Api.staff && (_pagamento?['prepagato'] == true || _pagamento?['rimessa'] == true);
 
   // ------------------------------------------------------------------ invio
 

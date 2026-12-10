@@ -85,7 +85,9 @@ class Notifiche {
   /// Solo le notifiche che portano alla scheda di una spedizione (non eliminate o annullate).
   static int? _spedizioneDi(RemoteMessage? messaggio) {
     final dati = messaggio?.data ?? const {};
-    if (!'${dati['url'] ?? ''}'.startsWith('/cliente/spedizione/')) return null;
+    final url = '${dati['url'] ?? ''}';
+    // Nota 510 V10: allo staff il pagamento di un cliente apre quella spedizione
+    if (!url.startsWith('/cliente/spedizione/') && !url.startsWith('/app/admin/spedizione/')) return null;
     return int.tryParse('${dati['spedizione_id'] ?? ''}');
   }
 
