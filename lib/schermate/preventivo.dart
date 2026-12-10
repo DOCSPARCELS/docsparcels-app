@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../admin/per_cliente.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
@@ -687,6 +688,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // Nota 510 V8: staff, il cliente per cui si fa il preventivo
+            const RigaSocietaStaff(),
             _titolo(testi.t('partenza'), rubrica: widget.pubblico ? null : () => _dallaRubrica(_partenza)),
             _luogo(testi, _partenza, 'p'),
             // Nota 373 V18: inverte partenza e arrivo

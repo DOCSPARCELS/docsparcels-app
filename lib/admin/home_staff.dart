@@ -3,6 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../schermate/entrata.dart';
 import '../schermate/le_mie_spedizioni.dart';
+import '../schermate/nuova_spedizione.dart' show SchermataNuovaSpedizione;
+import '../schermate/preventivo.dart' show SchermataPreventivo;
 import '../schermate/pagamenti_fatture.dart' show SchermataPagamentiFatture;
 import '../schermate/mio_profilo.dart' show SchermataRubrica;
 import '../schermate/profilo.dart';
@@ -10,7 +12,7 @@ import '../servizi/api.dart';
 import '../stile.dart';
 import '../widget/scelta_tema.dart';
 import 'blocco_staff.dart';
-import 'in_arrivo.dart';
+import 'per_cliente.dart';
 import 'testi_admin.dart';
 
 /// Nota 510 V3, rifatta con la nota 510 V9: la home di admin e operatori e' la home dei clienti
@@ -70,9 +72,10 @@ class HomeStaff {
 
   // Le sezioni dei passi successivi della nota 510 V8: finche' non ci sono, «In arrivo»
   /// [cliente]: contatto gia' scelto come Societa' (pulsanti della scheda del contatto)
-  static Widget nuovaSpedizione({Map<String, dynamic>? cliente}) =>
-      SchermataInArrivo(titolo: TestiAdmin.t('nuova_spedizione'));
-  static Widget preventivo({Map<String, dynamic>? cliente}) => SchermataInArrivo(titolo: TestiAdmin.t('preventivo'));
+  static Widget nuovaSpedizione({Map<String, dynamic>? cliente}) => SchermataSceltaCliente(
+      titolo: TestiAdmin.t('nuova_spedizione'), cliente: cliente, poi: () => const SchermataNuovaSpedizione());
+  static Widget preventivo({Map<String, dynamic>? cliente}) => SchermataSceltaCliente(
+      titolo: TestiAdmin.t('preventivo'), cliente: cliente, poi: () => const SchermataPreventivo());
   static Widget contatti() => const SchermataRubrica(codiceCliente: '', staff: true);
   static Widget fatture() => const SchermataPagamentiFatture(conCredito: false);
 }

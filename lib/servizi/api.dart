@@ -37,7 +37,17 @@ class Api {
   /// forma. Lo accende la home dello staff, lo spegne l'uscita.
   static bool staff = false;
 
-  static Uri _url(String percorso) => Uri.parse('${Config.indirizzo}$percorso');
+  /// Nota 510 V8/V9: staff in Nuova spedizione o Preventivo per conto di un cliente (codice):
+  /// le chiamate dell'area cliente vanno a /app/api/admin/per-cliente/<codice>/...
+  static String? perCliente;
+  static String? nomePerCliente;
+
+  static Uri _url(String percorso) {
+    if (staff && perCliente != null && percorso.startsWith('/cliente/api/')) {
+      percorso = '/app/api/admin/per-cliente/${Uri.encodeComponent(perCliente!)}/${percorso.substring(9)}';
+    }
+    return Uri.parse('${Config.indirizzo}$percorso');
+  }
 
   static Future<Map<String, String>> _intestazioni({bool conChiave = true}) async {
     final intestazioni = {'Content-Type': 'application/json', 'Accept': 'application/json'};
@@ -827,6 +837,8 @@ class Api {
 
   static Future<void> esci() async {
     staff = false;
+    perCliente = null;
+    nomePerCliente = null;
     await Notifiche.disattiva();
     await Biometria.dimentica();
     try {

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
+import '../admin/per_cliente.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
@@ -2073,6 +2074,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                         children: [
+                          // Nota 510 V8: staff, il cliente per cui si spedisce
+                          if (_passo == 0) const RigaSocietaStaff(),
                           // Nota 373 V23: il passo sulla stessa riga dei due omini della rubrica
                           SizedBox(
                             height: 48,
