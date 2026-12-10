@@ -72,6 +72,11 @@ class TestiAdmin {
     'calcolate_il': 'Card calcolate il',
     'nessuna_card_fornitori': 'Per questa spedizione non ci sono card dei fornitori salvate: calcolale dal gestionale.',
     'spedisci': 'Spedisci',
+    'cerca_fatture': 'Cerca cliente o numero',
+    'invia_fattura': 'Invia fattura',
+    'per_email': 'Per email',
+    'invia': 'Invia',
+    'fattura_inviata': 'Fattura inviata',
     'affina_ricerca': 'scrivi per cercare',
     // entrata e sblocco
     'biometria_obbligatoria':

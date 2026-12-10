@@ -2,8 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'dart:async';
+
+import '../admin/barra_staff.dart';
+import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../widget/barra.dart';
@@ -212,7 +217,11 @@ class _SchermataPagamentiFattureState extends State<SchermataPagamentiFatture> w
         appBar: barraApp(
           context,
           // il titolo segue la scheda aperta (nota 373 V8)
-          titolo: _nomi[_schede.index] == 'credito' ? t.t('credito') : t.t('pagamenti_fatture'),
+          // Nota 510 V8: per lo staff «Fatture», con la lente di Trova
+          titolo: _nomi[_schede.index] == 'credito'
+              ? t.t('credito')
+              : (Api.staff ? TestiAdmin.t('fatture') : t.t('pagamenti_fatture')),
+          azioni: Api.staff ? const [LenteTrova()] : null,
           // con una scheda sola niente barra delle schede
           sotto: _nomi.length < 2
               ? null
@@ -263,6 +272,17 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
   Map<String, dynamic> _credito = {};
   dynamic _pdfAperto;
 
+  /// Nota 510 V8, staff: ricerca per cliente o numero (sul server) e azioni permesse
+  String _cerca = '';
+  Timer? _ritardo;
+  Map<String, dynamic> _azioni = {};
+
+  @override
+  void dispose() {
+    _ritardo?.cancel();
+    super.dispose();
+  }
+
   @override
   bool get wantKeepAlive => true;
 
@@ -273,7 +293,7 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
   }
 
   static bool _pagabile(Map<String, dynamic> f) =>
-      f['nota_credito'] != true && f['stato'] != 'pagata' && ((f['da_pagare'] as num?) ?? 0) > 0;
+      !Api.staff && f['nota_credito'] != true && f['stato'] != 'pagata' && ((f['da_pagare'] as num?) ?? 0) > 0;
 
   double get _totaleScelte =>
       _righe.where((f) => _scelte.contains(f['id'])).fold(0.0, (s, f) => s + ((f['da_pagare'] as num?) ?? 0));
@@ -294,9 +314,11 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
 
   Future<void> ricarica() async {
     _giro++;
-    Api.credito().then((c) {
-      if (mounted) _credito = c;
-    }).catchError((_) {});
+    if (!Api.staff) {
+      Api.credito().then((c) {
+        if (mounted) _credito = c;
+      }).catchError((_) {});
+    }
     setState(() {
       _scelte.clear();
       _righe.clear();
@@ -312,9 +334,10 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
     final giro = _giro;
     setState(() => _attesa = true);
     try {
-      final r = await Api.fatture(stato: _filtro, pagina: _pagina + 1);
+      final r = await Api.fatture(stato: _filtro, pagina: _pagina + 1, cerca: _cerca);
       if (!mounted || giro != _giro) return;
       setState(() {
+        if (r['azioni'] is Map) _azioni = (r['azioni'] as Map).cast<String, dynamic>();
         _righe.addAll(((r['fatture'] as List?) ?? []).cast<Map<String, dynamic>>());
         _pagina = (r['pagina'] as int?) ?? _pagina + 1;
         _pagine = (r['pagine'] as int?) ?? _pagina;
@@ -333,6 +356,19 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
     super.build(context);
     final t = Testi.di(context);
     return Column(children: [
+      if (Api.staff)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: TextField(
+            decoration: InputDecoration(
+                isDense: true, prefixIcon: const Icon(Icons.search), hintText: TestiAdmin.t('cerca_fatture')),
+            onChanged: (v) {
+              _cerca = v.trim();
+              _ritardo?.cancel();
+              _ritardo = Timer(const Duration(milliseconds: 400), ricarica);
+            },
+          ),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Wrap(spacing: 8, children: [
@@ -395,6 +431,12 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
                                 // Nota 434 V50 V47 V4: la casella per scegliere le fatture da pagare insieme
                                 // sta in alto a destra, sopra l'importo
                                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  // Nota 510 V8: per lo staff anche il cliente
+                                  if (Api.staff && f['cliente'] != null)
+                                    Expanded(
+                                        child: EtichettaValore(
+                                            TestiAdmin.t('cliente'), [Api.nomeProprio('${f['cliente']}')],
+                                            grassetto: true)),
                                   Expanded(
                                     child: pagamento.isNotEmpty
                                         ? EtichettaValore(t.t('fatture_pagamento'), [pagamento])
@@ -415,8 +457,8 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
                                 ]),
                                 const SizedBox(height: 10),
                                 Row(children: [
-                                  // Nota 373 V6: il PDF si apre subito
-                                  if (f['pdf'] != null)
+                                  // Nota 373 V6: il PDF si apre subito (staff: col permesso di stampare)
+                                  if (f['pdf'] != null && (!Api.staff || _azioni['stampa'] == true))
                                     InkWell(
                                       onTap: _pdfAperto != null
                                           ? null
@@ -491,8 +533,13 @@ class _SchermataFatturaState extends State<SchermataFattura> {
       _errore = null;
     });
     try {
-      final r = await Future.wait(
-          [Api.fattura(widget.id), Api.credito().catchError((_) => <String, dynamic>{'attivo': false})]);
+      final r = await Future.wait([
+        Api.fattura(widget.id),
+        // lo staff non ha un credito suo
+        Api.staff
+            ? Future.value(<String, dynamic>{'attivo': false})
+            : Api.credito().catchError((_) => <String, dynamic>{'attivo': false})
+      ]);
       if (mounted) {
         setState(() {
           _f = r[0];
@@ -525,6 +572,65 @@ class _SchermataFatturaState extends State<SchermataFattura> {
     if (await pagaCon(context, metodi, (m) => Api.pagaFatture([widget.id], m))) {
       _cambiato = true;
       await _carica();
+    }
+  }
+
+  /// Nota 510 V8, staff: Invia fattura per email (indirizzo del cliente, modificabile) o WhatsApp.
+  /// L'email la manda il gestionale davvero; WhatsApp apre solo il messaggio pronto.
+  Future<void> _invia() async {
+    final t = Testi.di(context);
+    final f = _f!;
+    final modo = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+            child: Text(TestiAdmin.t('invia_fattura'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+          ),
+          ListTile(
+              leading: Icon(Icons.email_outlined, color: Stile.verde),
+              title: Text(TestiAdmin.t('per_email')),
+              subtitle: f['email_cliente'] != null ? Text('${f['email_cliente']}') : null,
+              onTap: () => Navigator.pop(c, 'email')),
+          ListTile(
+              leading: Icon(Icons.chat_outlined, color: Stile.verde),
+              title: const Text('WhatsApp'),
+              subtitle: f['telefono_cliente'] != null ? Text('${f['telefono_cliente']}') : null,
+              onTap: () => Navigator.pop(c, 'whatsapp')),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (modo == null || !mounted) return;
+    try {
+      if (modo == 'whatsapp') {
+        final r = await Api.whatsappFattura(widget.id);
+        if (r['url'] != null) await launchUrl(Uri.parse('${r['url']}'), mode: LaunchMode.externalApplication);
+        return;
+      }
+      final campo = TextEditingController(text: '${f['email_cliente'] ?? ''}');
+      final email = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+          title: Text(TestiAdmin.t('invia_fattura')),
+          content: TextField(
+              controller: campo,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: t.t('email_campo'))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(t.t('annulla'))),
+            ElevatedButton(onPressed: () => Navigator.pop(c, campo.text.trim()), child: Text(TestiAdmin.t('invia'))),
+          ],
+        ),
+      );
+      if (email == null || !email.contains('@') || !mounted) return;
+      await Api.inviaFatturaEmail(widget.id, email);
+      if (mounted) await _messaggio(context, TestiAdmin.t('fattura_inviata'), riuscito: true);
+    } on ErroreApi catch (e) {
+      if (mounted) await _messaggio(context, e.messaggio ?? t.errore(e.codice), riuscito: false);
     }
   }
 
@@ -564,6 +670,11 @@ class _SchermataFatturaState extends State<SchermataFattura> {
             if (colonne.isNotEmpty) const SizedBox(height: 10),
             EtichettaValore(t.t('causale'), ['${f['causale']}']),
           ],
+          // Nota 510 V8: per lo staff anche il cliente
+          if (Api.staff && f['cliente'] != null) ...[
+            const SizedBox(height: 10),
+            EtichettaValore(TestiAdmin.t('cliente'), [Api.nomeProprio('${f['cliente']}')], grassetto: true),
+          ],
         ]),
       ),
       const SizedBox(height: 24),
@@ -582,6 +693,8 @@ class _SchermataFatturaState extends State<SchermataFattura> {
       ),
       const SizedBox(height: 24),
       // «Scarica PDF»: senza bordo, fondo grigio come la fascia delle card (come «Etichetta»)
+      // Nota 510 V8: per lo staff solo col permesso di stampare
+      if (!Api.staff || (f['azioni'] as Map?)?['stampa'] == true)
       Material(
         color: context.colori.fascia,
         shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
@@ -601,6 +714,18 @@ class _SchermataFatturaState extends State<SchermataFattura> {
           ),
         ),
       ),
+      // Nota 510 V8: Invia fattura, per lo staff col permesso di inviare
+      if (Api.staff && (f['azioni'] as Map?)?['invia'] == true) ...[
+        const SizedBox(height: 12),
+        PulsanteInRilievo(
+          onPressed: _invia,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.send, size: 20),
+            const SizedBox(width: 12),
+            Text(TestiAdmin.t('invia_fattura')),
+          ]),
+        ),
+      ],
       if (f['pagamento'] != null) ...[
         const SizedBox(height: 12),
         // nota 434 V50 V36 V2: «Paga» resta, verde pieno in rilievo
@@ -645,7 +770,7 @@ class _SchermataFatturaState extends State<SchermataFattura> {
         if (!fatto) Navigator.of(context).pop(_cambiato);
       },
       child: Scaffold(
-        appBar: barraApp(context, titolo: f == null
+        appBar: barraApp(context, azioni: Api.staff ? const [LenteTrova()] : null, titolo: f == null
             ? t.t('fattura')
             : (_numeroFattura(f, t).startsWith('NC') ? '${t.t('fattura')} ${_numeroFattura(f, t)}' : _numeroFattura(f, t))),
         body: SafeArea(

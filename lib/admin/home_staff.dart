@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../schermate/entrata.dart';
 import '../schermate/le_mie_spedizioni.dart';
+import '../schermate/pagamenti_fatture.dart' show SchermataPagamentiFatture;
 import '../schermate/mio_profilo.dart' show SchermataRubrica;
 import '../schermate/profilo.dart';
 import '../servizi/api.dart';
@@ -73,7 +74,7 @@ class HomeStaff {
       SchermataInArrivo(titolo: TestiAdmin.t('nuova_spedizione'));
   static Widget preventivo({Map<String, dynamic>? cliente}) => SchermataInArrivo(titolo: TestiAdmin.t('preventivo'));
   static Widget contatti() => const SchermataRubrica(codiceCliente: '', staff: true);
-  static Widget fatture() => SchermataInArrivo(titolo: TestiAdmin.t('fatture'));
+  static Widget fatture() => const SchermataPagamentiFatture(conCredito: false);
 }
 
 /// Le tre lineette della home dello staff: tema chiaro o scuro ed Esci.

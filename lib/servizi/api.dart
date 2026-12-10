@@ -599,14 +599,30 @@ class Api {
       ((await _getCorpo('/cliente/api/pagamenti_aperti'))['data'] as Map<String, dynamic>?) ?? {};
 
   /// stato: '' (tutte), 'da_pagare', 'pagate'. {fatture, pagina, pagine, totale_fatture}
-  static Future<Map<String, dynamic>> fatture({String stato = '', int pagina = 1, int perPagina = 25}) async {
+  /// Nota 510 V8: per lo staff le fatture di tutti i clienti, [cerca] nel cliente o nel numero.
+  static Future<Map<String, dynamic>> fatture({String stato = '', int pagina = 1, int perPagina = 25, String cerca = ''}) async {
+    if (staff) {
+      final q = Uri(queryParameters: {'stato': stato, 'page': '$pagina', 'per_pagina': '$perPagina', 'q': cerca}).query;
+      return ((await _getCorpo('/app/api/admin/fatture?$q'))['data'] as Map<String, dynamic>?) ?? {};
+    }
     final q = Uri(queryParameters: {'stato': stato, 'pagina': '$pagina', 'per_pagina': '$perPagina'}).query;
     return ((await _getCorpo('/cliente/api/fatture?$q'))['data'] as Map<String, dynamic>?) ?? {};
   }
 
   /// Fattura con le righe.
   static Future<Map<String, dynamic>> fattura(int id) async =>
-      ((await _getCorpo('/cliente/api/fatture/$id'))['data'] as Map<String, dynamic>?) ?? {};
+      ((await _getCorpo(staff ? '/app/api/admin/fattura/$id' : '/cliente/api/fatture/$id'))['data']
+          as Map<String, dynamic>?) ??
+      {};
+
+  /// Nota 510 V8, Invia fattura per email (staff): la manda davvero, come il gestionale.
+  static Future<Map<String, dynamic>> inviaFatturaEmail(int id, String email) async =>
+      _postCorpo('/api/fatture/invia_email', {'fatture': [id], 'emails': [email]}, tempo: const Duration(seconds: 60));
+
+  /// Nota 510 V8, Invia fattura su WhatsApp (staff): il gestionale non manda niente, prepara
+  /// l'indirizzo wa.me col messaggio e il link al PDF; si apre WhatsApp e si preme invio li'.
+  static Future<Map<String, dynamic>> whatsappFattura(int id) async =>
+      ((await _postCorpo('/api/fatture/$id/whatsapp', {}))['data'] as Map<String, dynamic>?) ?? {};
 
   /// Paga una o piu' fatture: metodo 'credito' | 'carta' | 'bonifico'.
   /// Risposta: {metodo, importo, causale, url (carta), banca (bonifico)}.
