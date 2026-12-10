@@ -789,6 +789,17 @@ class Api {
         tempo: const Duration(seconds: 120)));
   }
 
+  /// Nota 510 V8: contatti dello staff (tutti), con la ricerca: {contatti, pagina, pagine, totale}.
+  static Future<Map<String, dynamic>> contattiStaff(String testo, {int pagina = 1}) async =>
+      ((await _getCorpo('/app/api/admin/contatti?${Uri(queryParameters: {'q': testo, 'page': '$pagina'}).query}'))['data']
+          as Map<String, dynamic>?) ??
+      {};
+
+  /// Scheda completa del contatto (GET /api/contatto/by-codice/<codice>, come nel gestionale).
+  static Future<Map<String, dynamic>> contattoStaff(String codice) async =>
+      ((await _getCorpo('/api/contatto/by-codice/${Uri.encodeComponent(codice)}'))['contatto'] as Map<String, dynamic>?) ??
+      {};
+
   /// Corpo di un indirizzo del gestionale che non manda sempre «success» (es. i suggerimenti).
   static Future<Map<String, dynamic>> _getCorpoLibero(String percorso) async {
     final r = await _manda(() async => http.get(_url(percorso), headers: await _intestazioni()));

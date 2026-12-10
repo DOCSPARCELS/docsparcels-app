@@ -71,6 +71,8 @@ class TestiAdmin {
     'chiudi': 'Chiudi',
     'calcolate_il': 'Card calcolate il',
     'nessuna_card_fornitori': 'Per questa spedizione non ci sono card dei fornitori salvate: calcolale dal gestionale.',
+    'spedisci': 'Spedisci',
+    'affina_ricerca': 'scrivi per cercare',
     // entrata e sblocco
     'biometria_obbligatoria':
         'Per usare l\'app come admin o operatore servono Face ID o l\'impronta attivi sul telefono.',

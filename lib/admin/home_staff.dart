@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../schermate/entrata.dart';
 import '../schermate/le_mie_spedizioni.dart';
+import '../schermate/mio_profilo.dart' show SchermataRubrica;
 import '../schermate/profilo.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
@@ -67,9 +68,11 @@ class HomeStaff {
       ];
 
   // Le sezioni dei passi successivi della nota 510 V8: finche' non ci sono, «In arrivo»
-  static Widget nuovaSpedizione() => SchermataInArrivo(titolo: TestiAdmin.t('nuova_spedizione'));
-  static Widget preventivo() => SchermataInArrivo(titolo: TestiAdmin.t('preventivo'));
-  static Widget contatti() => SchermataInArrivo(titolo: TestiAdmin.t('contatti'));
+  /// [cliente]: contatto gia' scelto come Societa' (pulsanti della scheda del contatto)
+  static Widget nuovaSpedizione({Map<String, dynamic>? cliente}) =>
+      SchermataInArrivo(titolo: TestiAdmin.t('nuova_spedizione'));
+  static Widget preventivo({Map<String, dynamic>? cliente}) => SchermataInArrivo(titolo: TestiAdmin.t('preventivo'));
+  static Widget contatti() => const SchermataRubrica(codiceCliente: '', staff: true);
   static Widget fatture() => SchermataInArrivo(titolo: TestiAdmin.t('fatture'));
 }
 

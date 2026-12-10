@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -23,6 +25,9 @@ import '../widget/scelta_lingua.dart';
 import '../widget/preferenze_notifiche.dart';
 import '../widget/pulsanti.dart';
 import '../servizi/biometria.dart';
+import '../admin/barra_staff.dart';
+import '../admin/home_staff.dart';
+import '../admin/testi_admin.dart';
 
 /// Il mio profilo (nota 372): account, la mia scheda, rubrica, lingua. Come «Il mio profilo» e
 /// «La mia scheda» del sito; i dati fiscali nell'app sono solo da vedere.
@@ -778,8 +783,12 @@ class _Riga extends StatelessWidget {
 
 // ---------------------------------------------------------------------- rubrica
 
+/// Nota 510 V8/V9: con [staff] e' la sezione Contatti di admin e operatori: tutti i contatti del
+/// gestionale, ricerca sul server, niente «+»; per i clienti non cambia niente.
 class SchermataRubrica extends StatefulWidget {
-  const SchermataRubrica({super.key, required this.codiceCliente});
+  const SchermataRubrica({super.key, required this.codiceCliente, this.staff = false});
+
+  final bool staff;
 
   /// La propria scheda sta in «La mia scheda»: qui non compare
   final String codiceCliente;
@@ -793,6 +802,23 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
   String _cerca = '';
   bool _attesa = true;
 
+  /// Staff: ricerca sul server, con un attimo di ritardo mentre si scrive
+  Timer? _ritardo;
+  int _totaleStaff = 0;
+
+  @override
+  void dispose() {
+    _ritardo?.cancel();
+    super.dispose();
+  }
+
+  void _cercaCambiata(String v) {
+    setState(() => _cerca = v.trim());
+    if (!widget.staff) return;
+    _ritardo?.cancel();
+    _ritardo = Timer(const Duration(milliseconds: 400), _carica);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -802,6 +828,15 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
   Future<void> _carica() async {
     setState(() => _attesa = true);
     try {
+      if (widget.staff) {
+        final r = await Api.contattiStaff(_cerca);
+        if (!mounted) return;
+        setState(() {
+          _contatti = ((r['contatti'] as List?) ?? []).cast<Map<String, dynamic>>();
+          _totaleStaff = (r['totale'] as int?) ?? _contatti.length;
+        });
+        return;
+      }
       final r = await Api.rubrica();
       if (!mounted) return;
       setState(() => _contatti = r
@@ -819,7 +854,7 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
     final cambiato = await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => contatto == null
             ? const SchermataContatto(iniziale: {}, propria: false)
-            : SchermataContattoLettura(contatto: contatto)));
+            : SchermataContattoLettura(contatto: contatto, staff: widget.staff)));
     if (cambiato == true) _carica();
   }
 
@@ -827,15 +862,18 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
   Widget build(BuildContext context) {
     final t = Testi.di(context);
     final q = _cerca.toLowerCase();
+    // lo staff cerca sul server: qui arrivano gia' i contatti trovati
     final elenco = _contatti
         .where((c) =>
-            q.isEmpty ||
+            q.isEmpty || widget.staff ||
             [c['societa_op'], c['contatto'], c['citta_op'], c['indirizzo_op']].any((v) => _testo(v).toLowerCase().contains(q)))
         .toList();
     return Scaffold(
-      appBar: barraApp(context, titolo: t.t('rubrica')),
+      appBar: barraApp(context,
+          titolo: widget.staff ? TestiAdmin.t('contatti') : t.t('rubrica'),
+          azioni: widget.staff ? const [LenteTrova()] : null),
       // Nota 434 V50 V35: «+» verde in rilievo
-      floatingActionButton: Tooltip(
+      floatingActionButton: widget.staff ? null : Tooltip(
         message: t.t('nuovo_contatto'),
         child: PulsanteInRilievo(
           larghezza: 50,
@@ -851,9 +889,18 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: TextField(
               decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search), hintText: t.t('cerca_rubrica')),
-              onChanged: (v) => setState(() => _cerca = v.trim()),
+              onChanged: _cercaCambiata,
             ),
           ),
+          if (widget.staff && !_attesa && _totaleStaff > _contatti.length)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('${_contatti.length} / $_totaleStaff · ${TestiAdmin.t('affina_ricerca')}',
+                    style: TextStyle(color: Stile.grigio, fontSize: 12)),
+              ),
+            ),
           Expanded(
             child: _attesa
                 ? const Center(child: CircularProgressIndicator())
@@ -896,10 +943,15 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
 
 /// 24.11.26: dalla rubrica il contatto si apre solo da leggere, impostato come «La mia scheda»;
 /// la matita apre la modifica, il cestino lo elimina, sotto «Spedisci a questo indirizzo».
+///
+/// Nota 510 V8/V9: con [staff] la stessa scheda per admin e operatori: dati completi dal gestionale,
+/// telefono ed email si toccano (chiamata, email), niente matita e cestino; sotto Spedisci e
+/// Preventivo, che partono con questo cliente gia' scelto.
 class SchermataContattoLettura extends StatefulWidget {
-  const SchermataContattoLettura({super.key, required this.contatto});
+  const SchermataContattoLettura({super.key, required this.contatto, this.staff = false});
 
   final Map<String, dynamic> contatto;
+  final bool staff;
 
   @override
   State<SchermataContattoLettura> createState() => _SchermataContattoLetturaState();
@@ -912,6 +964,28 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
   bool _cambiato = false;
 
   int get _id => _c['id'] as int;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.staff) _caricaStaff();
+  }
+
+  /// Staff: la scheda completa del contatto (indirizzo, ritiro abituale) dal gestionale
+  Future<void> _caricaStaff() async {
+    try {
+      final c = await Api.contattoStaff(_testo(_c['codice']));
+      if (mounted && c.isNotEmpty) setState(() => _c = {..._c, ...c});
+    } on ErroreApi catch (e) {
+      if (mounted) await _esitoErrore(context, e);
+    }
+  }
+
+  /// Telefono ed email della scheda dello staff: si toccano per chiamare o scrivere
+  Widget _rigaDaToccare(String etichetta, String valore, Uri Function(String) indirizzo) => InkWell(
+        onTap: valore.isEmpty ? null : () => launchUrl(indirizzo(valore)),
+        child: _Riga(etichetta, valore, stretta: true, colore: valore.isEmpty ? null : Stile.verdeTesto),
+      );
 
   Future<void> _modifica() async {
     final salvato = await Navigator.of(context).push<bool>(
@@ -969,7 +1043,7 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
         if (!fatto) Navigator.of(context).pop(_cambiato);
       },
       child: Scaffold(
-        appBar: barraApp(context, titolo: t.t('contatto')),
+        appBar: barraApp(context, titolo: t.t('contatto'), azioni: widget.staff ? const [LenteTrova()] : null),
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(16), children: [
             // Nota 434 V50 V35: nome in verde, matita arancione e cestino rosso
@@ -978,17 +1052,24 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
                 child: Text(Api.nomeProprio(v('societa_op')),
                     style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
               ),
-              IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modifica),
-              IconButton(
-                  tooltip: t.t('elimina'), icon: const Icon(Icons.delete_outline, color: Stile.cestino), onPressed: _elimina),
+              if (!widget.staff) ...[
+                IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modifica),
+                IconButton(
+                    tooltip: t.t('elimina'), icon: const Icon(Icons.delete_outline, color: Stile.cestino), onPressed: _elimina),
+              ],
             ]),
             const SizedBox(height: 8),
             _Sottotitolo(t.t('indirizzo_operativo'), primo: true),
             _Riga(t.t('indirizzo'), _SchermataMioProfiloState._blocco(c, 'op'), stretta: true, grassettoPrimaRiga: true),
             const SizedBox(height: 4),
             _Riga(t.t('referente'), v('resp_settore_op'), stretta: true),
-            _Riga(t.t('telefono'), v('telefono_op'), stretta: true),
-            _Riga(t.t('email_campo'), v('email_op').toLowerCase(), stretta: true),
+            if (widget.staff) ...[
+              _rigaDaToccare(t.t('telefono'), v('telefono_op'), (n) => Uri(scheme: 'tel', path: n.replaceAll(' ', ''))),
+              _rigaDaToccare(t.t('email_campo'), v('email_op').toLowerCase(), (e) => Uri(scheme: 'mailto', path: e)),
+            ] else ...[
+              _Riga(t.t('telefono'), v('telefono_op'), stretta: true),
+              _Riga(t.t('email_campo'), v('email_op').toLowerCase(), stretta: true),
+            ],
             _Sottotitolo(t.t('ritiro_abituale')),
             _Riga(t.t('mattino'),
                 _SchermataMioProfiloState._fascia(c['ritiro_ora_mattino_dalle'], c['ritiro_ora_mattino_alle']),
@@ -1000,6 +1081,30 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
             _Riga(t.t('punto_ritiro'), v('ritiro_punto'), stretta: true),
             _Riga(t.t('note_ritiro'), v('ritiro_istruzioni_note'), stretta: true),
             const SizedBox(height: 28),
+            // Nota 510 V8: lo staff ha Spedisci e Preventivo, con questo cliente gia' scelto
+            if (widget.staff) ...[
+              PulsanteInRilievo(
+                altezza: 48,
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => HomeStaff.nuovaSpedizione(cliente: _c))),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.send, size: 20),
+                  const SizedBox(width: 14),
+                  Flexible(child: Text(TestiAdmin.t('spedisci'), style: const TextStyle(fontSize: 16))),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              PulsanteInRilievo(
+                altezza: 48,
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => HomeStaff.preventivo(cliente: _c))),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.calculate, size: 20),
+                  const SizedBox(width: 14),
+                  Flexible(child: Text(TestiAdmin.t('preventivo'), style: const TextStyle(fontSize: 16))),
+                ]),
+              ),
+            ] else ...[
             // Nota 434 V50 V35: due pulsanti verdi in rilievo, uno sotto l'altro
             PulsanteInRilievo(
               altezza: 48,
@@ -1023,6 +1128,7 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
                 Transform.flip(flipX: true, child: const Icon(Icons.send, size: 20)),
               ]),
             ),
+            ],
           ]),
         ),
       ),
