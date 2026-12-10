@@ -74,9 +74,20 @@ class _SchermataHomeStaffState extends State<SchermataHomeStaff> {
         builder: (c) => AlertDialog(
           shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
           content: Text(TestiAdmin.t('esci_domanda'), textAlign: TextAlign.center),
+          // Nota 510 V6: i due pulsanti in una riga, ognuno con la sua meta' (come nell'entrata):
+          // da solo il pulsante verde del tema vorrebbe una larghezza infinita
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(TestiAdmin.t('annulla'))),
-            ElevatedButton(onPressed: () => Navigator.pop(c, true), child: Text(TestiAdmin.t('esci'))),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => Navigator.pop(c, false),
+                  child: Text(TestiAdmin.t('annulla')),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: ElevatedButton(onPressed: () => Navigator.pop(c, true), child: Text(TestiAdmin.t('esci')))),
+            ]),
           ],
         ),
       );

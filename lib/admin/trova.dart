@@ -88,7 +88,13 @@ class _SchermataTrovaState extends State<SchermataTrova> {
             ),
           ),
           const SizedBox(width: 10),
-          ElevatedButton(onPressed: _attesa ? null : _cerca, child: Text(TestiAdmin.t('cerca'))),
+          // Nota 510 V6: il tema da' ai pulsanti verdi la larghezza piena (Size.fromHeight): in una riga
+          // la larghezza e' infinita, Flutter non riesce a disegnare e la pagina restava grigia
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(88, 48)),
+            onPressed: _attesa ? null : _cerca,
+            child: Text(TestiAdmin.t('cerca')),
+          ),
         ]),
         const SizedBox(height: 16),
         if (_attesa) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
