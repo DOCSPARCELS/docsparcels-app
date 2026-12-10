@@ -519,9 +519,9 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       _Riga(t.t('termini_pagamento'), _testo(cond['termini']), stretta: true),
       _Riga(t.t('assicurazione'), _percentuale(cond['assicurazione'], t), stretta: true),
       _Riga(t.t('contrassegno'), _percentuale(cond['contrassegno'], t), stretta: true),
-      // Nota 460: anche zero e' un dato vero («€ 0,00»); «–» solo se nel gestionale manca
+      // Nota 460 V3: a zero (o se manca) il trattino «–», sopra zero l'importo
       _Riga(t.t('supplemento_residenziale'),
-          cond['residenziale'] is num ? SchermataProfiloState.euro(cond['residenziale'] as num, t.lingua) : '',
+          cond['residenziale'] is num && (cond['residenziale'] as num) > 0 ? SchermataProfiloState.euro(cond['residenziale'] as num, t.lingua) : '',
           stretta: true),
       _Riga(t.t('supplemento_carburante'), cond['carburante'] is num ? '${_numero(cond['carburante'] as num, t)}%' : '',
           stretta: true),
