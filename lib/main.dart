@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'admin/home_staff.dart';
 import 'servizi/biometria.dart';
 import 'servizi/chiave.dart';
 import 'servizi/lingua.dart';
@@ -30,15 +31,20 @@ Future<void> main() async {
   await TemaApp.carica();
   final chiave = await ArchivioChiave.leggi();
   final conChiave = chiave != null && chiave.isNotEmpty;
-  final conSblocco = conChiave && await Biometria.scelta() == 'si';
-  runApp(AppDocsParcels(conChiave: conChiave, conSblocco: conSblocco));
+  // Nota 510 V3: admin e operatori passano sempre dallo sblocco con Face ID o impronta
+  final staff = conChiave && await ArchivioChiave.eStaff();
+  final conSblocco = conChiave && (staff || await Biometria.scelta() == 'si');
+  runApp(AppDocsParcels(conChiave: conChiave, conSblocco: conSblocco, staff: staff));
 }
 
 class AppDocsParcels extends StatelessWidget {
-  const AppDocsParcels({super.key, required this.conChiave, this.conSblocco = false});
+  const AppDocsParcels({super.key, required this.conChiave, this.conSblocco = false, this.staff = false});
 
   final bool conChiave;
   final bool conSblocco;
+
+  /// Nota 510 V3: chi e' entrato e' admin o operatore
+  final bool staff;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +88,7 @@ class AppDocsParcels extends StatelessWidget {
               : conSblocco
                   ? const SchermataSblocco()
                   : conChiave
-                      ? const SchermataProfilo()
+                      ? (staff ? const SchermataHomeStaff() : const SchermataProfilo())
                       : const SchermataEntrata(),
         ),
       ),

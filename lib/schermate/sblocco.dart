@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../admin/home_staff.dart';
 import '../servizi/api.dart';
+import '../servizi/chiave.dart';
 import '../servizi/biometria.dart';
 import '../stile.dart';
 import '../widget/barra.dart';
@@ -71,7 +73,11 @@ class _SchermataSbloccoState extends State<SchermataSblocco> with WidgetsBinding
       _errore = Biometria.ultimoErrore;
     });
     if (ok) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SchermataProfilo()));
+      // Nota 510 V3: admin e operatori vanno alla loro home
+      final staff = await ArchivioChiave.eStaff();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => staff ? const SchermataHomeStaff() : const SchermataProfilo()));
     }
   }
 

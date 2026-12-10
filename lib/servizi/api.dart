@@ -88,12 +88,16 @@ class Api {
             'telefono': Platform.isIOS ? 'iPhone' : 'Android',
             'piattaforma': Platform.isIOS ? 'ios' : 'android',
             'versione': Config.versione,
+            // Nota 510 V3: questa app sa gestire anche admin e operatori
+            'area_staff': true,
           }),
         ));
     final dati = _risposta(r);
     await ArchivioChiave.salva(dati['chiave'] as String);
     await ArchivioChiave.salvaAccessoCon('password');
-    return (dati['utente'] as Map<String, dynamic>?) ?? {};
+    final utente = (dati['utente'] as Map<String, dynamic>?) ?? {};
+    await ArchivioChiave.salvaRuolo('${utente['ruolo'] ?? ''}');
+    return utente;
   }
 
   /// POST /app/api/entra-google (nota 373 V41): entrata con il gettone di Google.
@@ -136,7 +140,9 @@ class Api {
     final dati = _risposta(r);
     await ArchivioChiave.salva(dati['chiave'] as String);
     await ArchivioChiave.salvaAccessoCon(percorso.contains('apple') ? 'apple' : 'google');
-    return (dati['utente'] as Map<String, dynamic>?) ?? {};
+    final utente = (dati['utente'] as Map<String, dynamic>?) ?? {};
+    await ArchivioChiave.salvaRuolo('${utente['ruolo'] ?? ''}'); // nota 510 V3: sempre un cliente
+    return utente;
   }
 
   /// POST /app/api/password-dimenticata (nota 373 V37): il link per una password nuova.
@@ -688,6 +694,30 @@ class Api {
   }
 
   /// POST /app/api/esci: la chiave smette di valere; si cancella comunque dal telefono.
+  // ------------------------------------------------------------ nota 510 V3: admin e operatori
+
+  /// GET /app/api/admin/permessi: ruolo, permessi del menu del gestionale e card della home.
+  static Future<Map<String, dynamic>> adminPermessi() async =>
+      _risposta(await _manda(() async => http.get(_url('/app/api/admin/permessi'), headers: await _intestazioni())));
+
+  /// GET /app/api/admin/da-confermare/conteggio: richieste dal modulo + Incomplete.
+  static Future<Map<String, dynamic>> adminDaConfermare() async => _risposta(await _manda(
+      () async => http.get(_url('/app/api/admin/da-confermare/conteggio'), headers: await _intestazioni())));
+
+  /// GET /api/trova_spedizione (la lente del gestionale): MOS, AWB, telefono, società.
+  /// Risposta intera: spedizione_id + db_source (una sola), spedizioni (elenco) o bozza_cliente.
+  /// Nessun risultato = ErroreApi con stato 404.
+  static Future<Map<String, dynamic>> trova(String testo) async => _corpo(await _manda(() async => http.get(
+      _url('/api/trova_spedizione?q=${Uri.encodeQueryComponent(testo.trim())}'),
+      headers: await _intestazioni())));
+
+  /// GET /api/spedizione/<id>/popup: dati principali di una spedizione del gestionale nuovo.
+  static Future<Map<String, dynamic>> spedizioneBreve(int id) async {
+    final corpo = _corpo(await _manda(
+        () async => http.get(_url('/api/spedizione/$id/popup'), headers: await _intestazioni())));
+    return (corpo['spedizione'] as Map<String, dynamic>?) ?? {};
+  }
+
   static Future<void> esci() async {
     await Notifiche.disattiva();
     await Biometria.dimentica();
@@ -697,6 +727,7 @@ class Api {
       // anche senza rete l'uscita dal telefono deve riuscire
     }
     await ArchivioChiave.cancella();
+    await ArchivioChiave.cancellaRuolo();
     // Nota 373 V41: al prossimo «Accedi con Google» si sceglie di nuovo l'account
     await AccessoGoogle.esci();
   }

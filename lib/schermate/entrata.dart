@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 
+import '../admin/home_staff.dart';
+import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../servizi/apple.dart';
 import '../servizi/biometria.dart';
@@ -97,6 +99,10 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         await ArchivioChiave.salvaLogin(_login.text.trim());
       } catch (_) {}
       if (!mounted) return;
+      if (const {'admin', 'operatore'}.contains('${utente['ruolo'] ?? ''}')) {
+        await _entraStaff(testi);
+        return;
+      }
       await _proponiBiometria(testi);
       if (!mounted) return;
       await _proponiCollegamento(testi, utente);
@@ -256,6 +262,25 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   }
 
   /// Dopo la prima entrata: Face ID / impronta per le prossime aperture, se il telefono li ha.
+  /// Nota 510 V3: admin e operatori. Face ID o impronta sono obbligatori: senza, la chiave appena
+  /// creata si chiude e si resta all'entrata; con, si sblocca subito e si va alla home dello staff.
+  Future<void> _entraStaff(Testi testi) async {
+    if (!await Biometria.disponibile()) {
+      await Api.esci();
+      if (mounted) setState(() => _errore = TestiAdmin.t('biometria_obbligatoria'));
+      return;
+    }
+    if (!mounted) return;
+    if (!await Biometria.sblocca(testi)) {
+      await Api.esci();
+      if (mounted) setState(() => _errore = Biometria.ultimoErrore ?? TestiAdmin.t('sblocco_obbligatorio'));
+      return;
+    }
+    await Biometria.salvaScelta(true);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SchermataHomeStaff()));
+  }
+
   Future<void> _proponiBiometria(Testi testi) async {
     if (!await Biometria.disponibile()) return;
     if (!mounted) return;

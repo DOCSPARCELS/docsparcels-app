@@ -39,6 +39,16 @@ class ArchivioChiave {
 
   static Future<void> cancella() => _archivio.delete(key: _nome);
 
+  /// Nota 510 V3: ruolo di chi e' entrato. Admin e operatori hanno la loro home e lo sblocco
+  /// con Face ID o impronta obbligatorio a ogni apertura.
+  static Future<String?> ruolo() => _archivio.read(key: 'ruolo_app');
+
+  static Future<void> salvaRuolo(String ruolo) => _archivio.write(key: 'ruolo_app', value: ruolo);
+
+  static Future<void> cancellaRuolo() => _archivio.delete(key: 'ruolo_app');
+
+  static Future<bool> eStaff() async => const {'admin', 'operatore'}.contains(await ruolo());
+
   /// Nota 373 V11: l'ultima email (o nome utente) con cui si e' entrati, per riproporla
   /// all'accesso; resta anche dopo l'uscita.
   static Future<String?> ultimoLogin() => _archivio.read(key: 'ultimo_login');
