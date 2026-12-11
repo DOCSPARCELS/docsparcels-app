@@ -630,6 +630,22 @@ class Api {
   static Future<Map<String, dynamic>> fornitoriPreventivoStaff(Map<String, dynamic> dati) async =>
       _postCorpo('/api/preventivo/tariffe_corriere', dati, tempo: const Duration(seconds: 90));
 
+  /// Nota 510 V14: «Richiesta di pagamento» del gestionale (popup-richiesta-pagamento.js), stessi
+  /// indirizzi e stessi campi: myPOS e Fabrick mandano il link della carta, Intesa e Mediobanca gli
+  /// estremi del bonifico, per email (parte subito) o WhatsApp (il messaggio lo manda lo staff).
+  static Future<Map<String, dynamic>> richiestaPagamentoGestionale(String fornitore, Map<String, dynamic> corpo) async {
+    final percorso = fornitore == 'mypos'
+        ? '/api/mypos/richieste/crea'
+        : (fornitore == 'intesa' || fornitore == 'mediobanca')
+            ? '/api/bonifico/richieste/crea'
+            : '/api/fabrick/richieste/crea';
+    return _postCorpo(percorso, {'provider': fornitore, ...corpo}, tempo: const Duration(seconds: 60));
+  }
+
+  /// Nota 510 V14: messaggio WhatsApp di una richiesta di pagamento (come consegnaAWhatsApp del gestionale)
+  static Future<Map<String, dynamic>> whatsappRichiestaPagamento(String fornitore, int id, String telefono) async =>
+      _getCorpo('/api/wallet_pagamenti/$fornitore/$id/whatsapp?telefono=${Uri.encodeComponent(telefono)}');
+
   /// Nota 510 V10: come puo' essere pagata una spedizione non generata (popup di Genera del gestionale)
   static Future<Map<String, dynamic>> opzioniPagamentoStaff(int id) async =>
       ((await _getCorpo('/api/spedizione/$id/opzioni-pagamento'))['data'] as Map<String, dynamic>?) ?? {};

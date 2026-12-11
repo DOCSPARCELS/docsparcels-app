@@ -550,9 +550,10 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
             ],
           ]),
         ],
-        // Nota 510 V10: staff, spedizione non generata: richiesta di pagamento al cliente
-        if (s['staff'] is Map && !widget.richiesta && s['generata'] == false)
-          RichiestaPagamentoStaff(spedizioneId: widget.id),
+        // Nota 510 V10: staff, spedizione non generata: richiesta di pagamento al cliente.
+        // Nota 510 V14: per l'occasionale (senza codice cliente) la richiesta del gestionale, anche dopo
+        if (s['staff'] is Map && !widget.richiesta)
+          RichiestaPagamentoStaff(spedizioneId: widget.id, spedizione: s),
         // gli altri documenti (proforma, reso, allegati) come prima
         if (!widget.vecchia && (altri.isNotEmpty || etichetta == null)) ...[
           const SizedBox(height: 16),

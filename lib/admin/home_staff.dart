@@ -78,7 +78,10 @@ class HomeStaff {
   // Le sezioni dei passi successivi della nota 510 V8: finche' non ci sono, «In arrivo»
   /// [cliente]: contatto gia' scelto come Societa' (pulsanti della scheda del contatto)
   static Widget nuovaSpedizione({Map<String, dynamic>? cliente}) => SchermataSceltaCliente(
-      titolo: TestiAdmin.t('nuova_spedizione'), cliente: cliente, poi: () => const SchermataNuovaSpedizione());
+      titolo: TestiAdmin.t('nuova_spedizione'),
+      cliente: cliente,
+      occasionale: true, // nota 510 V14
+      poi: () => const SchermataNuovaSpedizione());
   static Widget preventivo({Map<String, dynamic>? cliente}) => SchermataSceltaCliente(
       titolo: TestiAdmin.t('preventivo'),
       cliente: cliente,
