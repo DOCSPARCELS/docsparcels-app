@@ -393,7 +393,15 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   List<Widget> _elencoStaff(Testi testi) {
     final nomi = {
       for (final t in _tariffe ?? const <Map<String, dynamic>>[])
-        '${t['id']}': {'nome': t['nome'], 'colore': t['colore'], 'vendita': t['totale'], 'iva_inclusa': t['iva_inclusa']},
+        '${t['id']}': {
+          'nome': t['nome'],
+          'colore': t['colore'],
+          'vendita': t['totale'],
+          'iva_inclusa': t['iva_inclusa'],
+          // Nota 510 V26: come il box del cliente, tipo di consegna e giorni sotto il nome
+          'consegna': scrittaServizio(t, testi.t),
+          'tempo': t['tempo_consegna'],
+        },
     };
     return [
       if (_fornitoriErrore != null)
@@ -406,15 +414,12 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         nomi: nomi,
         tuttiIServizi: true,
         attesa: _fornitoriAttesa,
-        piede: (id, scelta) {
+        // Nota 510 V26: «Spedisci» dentro la card del fornitore scelto (la piu' economica se non
+        // se n'e' toccata una); la card toccata resta scelta anche nella nuova spedizione (nota 530)
+        predefinita: true,
+        spedisci: (id, scelta) {
           final tariffa = (_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == id).firstOrNull;
-          if (tariffa == null) return const SizedBox.shrink();
-          return PulsanteInRilievo(
-            altezza: 44,
-            // Nota 530: la card del fornitore scelta resta scelta anche nella nuova spedizione
-            onPressed: () => _spedisci(tariffa, fornitore: scelta),
-            child: Text(testi.t('spedisci')),
-          );
+          if (tariffa != null) _spedisci(tariffa, fornitore: scelta);
         },
       ),
     ];

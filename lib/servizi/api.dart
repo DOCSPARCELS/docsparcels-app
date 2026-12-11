@@ -672,6 +672,11 @@ class Api {
   static Future<Map<String, dynamic>> registraPagamentoStaff(int id, String data, String modalita) async =>
       _postCorpo('/app/api/admin/spedizione/$id/pagamento', {'data_pagamento': data, 'modalita_pagamento': modalita});
 
+  /// Nota 510 V26: registra il pagamento ricevuto di una fattura con l'indirizzo del gestionale
+  /// (stessa funzione del pulsante pagamento della fattura: stato, spedizioni e richieste allineati)
+  static Future<Map<String, dynamic>> registraPagamentoFattura(int id, String data, String modalita) async =>
+      _postCorpo('/api/fatture/$id/pagamento', {'data_pagamento': data, 'modalita_pagamento': modalita});
+
   /// Nota 510 V10: come puo' essere pagata una spedizione non generata (popup di Genera del gestionale)
   static Future<Map<String, dynamic>> opzioniPagamentoStaff(int id) async =>
       ((await _getCorpo('/api/spedizione/$id/opzioni-pagamento'))['data'] as Map<String, dynamic>?) ?? {};

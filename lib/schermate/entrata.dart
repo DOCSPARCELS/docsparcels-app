@@ -46,6 +46,9 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   /// Nota 434 V20: i campi email e password si aprono con «Accedi con email e password»
   bool _conEmail = false;
   final _focusPassword = FocusNode();
+
+  /// Nota 510 V26: il pulsante sotto la password, per far scorrere la pagina fin li'
+  final _chiaveAccedi = GlobalKey();
   final _traccia = TextEditingController();
 
   /// Nota 434 V29: una delle immagini dello slider della home del sito, a caso a ogni apertura.
@@ -463,6 +466,8 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
             focusNode: _focusPassword,
             obscureText: _nascosta,
             autofillHints: const [AutofillHints.password],
+            // Nota 510 V26: la tastiera non copre la password ne' il pulsante Accedi sotto
+            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
             onSubmitted: (_) => occupato ? null : _entra(),
             decoration: InputDecoration(
               labelText: testi.t('password'),
@@ -485,6 +490,7 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         ] else
           const SizedBox(height: 12),
         ElevatedButton(
+          key: _chiaveAccedi,
           style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: occupato ? null : _accedi,
           child: _attesa
@@ -505,12 +511,27 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
     );
   }
 
+  /// Nota 510 V26: porta in vista password e Accedi (in fondo allo spazio libero sopra la tastiera)
+  void _mostraPassword() {
+    final c = _chiaveAccedi.currentContext;
+    if (!mounted || c == null) return;
+    Scrollable.ensureVisible(c,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+  }
+
   /// Primo tocco: compare la password; poi si entra
   void _accedi() {
     if (!_conEmail) {
       setState(() => _conEmail = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusPassword.requestFocus();
+        if (!mounted) return;
+        _focusPassword.requestFocus();
+        // Nota 510 V26: la password compare subito visibile: la pagina scorre da sola fino al
+        // pulsante Accedi sotto la password, di nuovo quando la tastiera si e' aperta
+        _mostraPassword();
+        Future.delayed(const Duration(milliseconds: 450), _mostraPassword);
       });
       return;
     }

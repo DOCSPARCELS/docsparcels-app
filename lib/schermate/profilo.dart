@@ -20,6 +20,7 @@ import 'ritiri.dart';
 import 'traccia_pubblica.dart';
 import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
+import '../widget/spedizioni_card.dart' show spedizioniPrimoCollo;
 import '../widget/elimina_spedizione.dart';
 import '../widget/menu_ospite.dart';
 import '../admin/home_staff.dart';
@@ -767,6 +768,12 @@ class _UltimaSpedizione extends StatelessWidget {
                   ]),
               ]),
             ),
+            // Nota 510 V26: il primo collo (imballaggio, peso, misure), * se ce ne sono altri
+            if (spedizioniPrimoCollo(riga, t.lingua) != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+                child: Text(spedizioniPrimoCollo(riga, t.lingua)!, style: TextStyle(fontSize: 12, color: tenue)),
+              ),
             // Nota 434 V4: richiesta di eliminazione in corso, come nella lista e nella scheda
             if (riga['eliminazione_richiesta'] == true)
               Padding(

@@ -612,6 +612,11 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
               ),
             ),
           ]),
+          // Nota 510 V26: il primo collo (imballaggio, peso, misure), * se ce ne sono altri
+          if (spedizioniPrimoCollo(r, t.lingua) != null) ...[
+            const SizedBox(height: 10),
+            Text(spedizioniPrimoCollo(r, t.lingua)!, style: TextStyle(fontSize: 13, color: spedizioniTenue(context))),
+          ],
           if (servizio.isNotEmpty || vettore.isNotEmpty || totale != null) ...[
             const SizedBox(height: 12),
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [

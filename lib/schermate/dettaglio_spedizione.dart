@@ -22,7 +22,6 @@ import '../widget/spedizioni_card.dart';
 import '../admin/barra_staff.dart';
 import '../admin/fornitori.dart';
 import '../admin/pagamento_staff.dart';
-import '../admin/testi_admin.dart';
 
 /// Dettaglio di una spedizione (nota 368): stato, percorso, colli, totale, passaggi del
 /// tracciamento e documenti. Si apre dall'elenco e toccando una notifica.
@@ -503,19 +502,26 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Column(children: [
               // nota 373 V23: sempre presente, «-» finche' la spedizione non ha un corriere
-              _voce(
-                  t.t('servizio'),
-                  servizio.isEmpty && vettore.isEmpty
-                      ? _valore('-')
-                      : SpedizioniServizio(
-                          servizio: servizio,
-                          vettore: vettore,
-                          colore: StrisciaServizio.daTesto(s['colore_servizio']),
-                          grassetto: true,
-                          aDestra: true,
-                        )),
-              // Nota 510 V9: lo staff tocca qui per le card dei fornitori del box del servizio (il cliente no)
-              if (s['staff'] is Map && !widget.richiesta) _rigaFornitori(s),
+              // Nota 510 V26: niente piu' riga «Fornitori»: lo staff apre le card dei fornitori
+              // toccando la riga del servizio, con la freccia (il cliente no)
+              _rigaServizio(
+                  s,
+                  _voce(
+                      t.t('servizio'),
+                      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                        Flexible(
+                          child: servizio.isEmpty && vettore.isEmpty
+                              ? _valore('-')
+                              : SpedizioniServizio(
+                                  servizio: servizio,
+                                  vettore: vettore,
+                                  colore: StrisciaServizio.daTesto(s['colore_servizio']),
+                                  grassetto: true,
+                                  aDestra: true,
+                                ),
+                        ),
+                        if (s['staff'] is Map && !widget.richiesta) Icon(Icons.chevron_right, color: Stile.verde, size: 20),
+                      ]))),
               _riga(t.t('lettera_vettura'), '${s['awb'] ?? ''}'),
               _riga(t.t('contenuto'), Api.frase('${s['descrizione'] ?? ''}'.trim())),
               _riga(t.t('colli_titolo'), colli.isEmpty ? '' : '${colli.length}'),
@@ -695,10 +701,10 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     return lingua == 'en' ? testo : testo.replaceAll('.', ',');
   }
 
-  /// Nota 510 V9: riga «Fornitori» (fornitore scelto) che apre le card dei fornitori, solo per lo staff
-  Widget _rigaFornitori(Map<String, dynamic> s) {
-    final staff = (s['staff'] as Map).cast<String, dynamic>();
-    final scelto = '${staff['fornitore'] ?? ''}'.trim();
+  /// Nota 510 V9: le card dei fornitori del box del servizio, solo per lo staff.
+  /// Nota 510 V26: si aprono dalla riga «Servizio» (la riga «Fornitori» non c'e' piu')
+  Widget _rigaServizio(Map<String, dynamic> s, Widget riga) {
+    if (s['staff'] is! Map || widget.richiesta) return riga;
     return InkWell(
       onTap: () async {
         final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -709,12 +715,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                 fiscali: (((s['staff'] as Map?)?['fiscali'] as Map?) ?? {}).cast<String, dynamic>())));
         if (cambiata == true && mounted) _carica();
       },
-      child: _voce(
-          TestiAdmin.t('fornitori'),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Flexible(child: _valore(scelto.isEmpty ? TestiAdmin.t('scegli') : scelto)),
-            Icon(Icons.chevron_right, color: Stile.verde, size: 20),
-          ])),
+      child: riga,
     );
   }
 

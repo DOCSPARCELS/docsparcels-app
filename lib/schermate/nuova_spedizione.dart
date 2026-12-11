@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
+import '../admin/fornitori.dart' show ElencoServiziFornitori;
 import '../admin/per_cliente.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
@@ -359,6 +360,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   /// Nota 530 V2: la bozza ha un fornitore salvato (per toglierlo se si cambia servizio)
   bool _fornitoreNellaBozza = false;
+
+  /// Nota 510 V26 (staff): le card dei fornitori di ogni servizio nel passo 4, come nel
+  /// preventivo dello staff (stesso indirizzo del gestionale, senza preventivo_id non salva)
+  Map<String, dynamic>? _fornitoriNuova;
+  bool _fornitoriNuovaAttesa = false;
+  String? _fornitoriNuovaErrore;
+  String? _chiaveFornitoriNuova;
+  int _giroFornitoriNuova = 0;
 
   /// Differenza del fornitore che vale adesso (solo staff, servizio del preventivo)
   num get _ricaricoAttivo => Api.staff && _fornitorePreventivo != null ? _ricaricoFornitore : 0;
@@ -785,6 +794,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         if (_passo == 1 && _compilata(_dest)) _mancanti = _controllaSezione('dest', _dest);
       }
     });
+    // Nota 510 V26: lo staff vede le card dei fornitori nel passo 4
+    if (_passo == 3) _caricaFornitoriNuova();
   }
 
   Future<void> _salvaInRubricaSeServe(_Sezione s) async {
@@ -908,6 +919,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         }
         _errore = null;
         _mancanti = {};
+        // Nota 510 V26: tornando ai servizi lo staff rivede le card dei fornitori
+        if (_passo == 3) WidgetsBinding.instance.addPostFrameCallback((_) => _caricaFornitoriNuova());
       });
 
   /// Nota 530: nel riepilogo rapido il punto si sceglie (o si cambia) li': poi la bozza si salva
@@ -1689,7 +1702,171 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ),
       );
 
+  /// Nota 510 V26: per lo staff il passo 4 ha lo stesso box del preventivo dello staff: nome,
+  /// consegna e giorni, prezzo; la freccia apre le card dei fornitori (la scelta va nella bozza,
+  /// nota 530 V2). Niente Spedisci nel box: si va avanti col pulsante in fondo alla pagina.
+  Widget _passoServizioStaff() {
+    final t = _t;
+    final servizi = _servizi ?? [];
+    final nomi = {
+      for (final s in servizi)
+        '${s['id']}': {
+          'nome': s['nome'],
+          'colore': s['colore'],
+          'vendita': s['totale'],
+          'iva_inclusa': s['iva_inclusa'],
+          'consegna': scrittaServizio(s, t.t),
+          'tempo': s['tempo_consegna'],
+        },
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(t.t('tocca_tariffa'), style: TextStyle(color: Stile.grigio, fontSize: 14)),
+      ),
+      if (_fornitoriNuovaErrore != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(_fornitoriNuovaErrore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
+        ),
+      ElencoServiziFornitori(
+        perServizio: _fornitoriNuova ?? const {},
+        nomi: nomi,
+        tuttiIServizi: true,
+        attesa: _fornitoriNuovaAttesa,
+        predefinita: true,
+        scelta: _fornitorePreventivo,
+        apertoIniziale: _servizio == null ? null : '${_servizio!['id']}',
+        onScegli: _scegliFornitoreNuova,
+        onApri: _scegliServizioNuova,
+      ),
+    ]);
+  }
+
+  /// Nota 510 V26: aprire un box sceglie il suo servizio (come il tocco sulla card del cliente)
+  void _scegliServizioNuova(String id) {
+    final s = (_servizi ?? []).where((x) => '${x['id']}' == id).firstOrNull;
+    if (s == null) return;
+    final altra = s['id'] != _servizio?['id'];
+    setState(() {
+      _servizio = s;
+      if (altra) {
+        _puntoMittente = null;
+        _puntoDestinazione = null;
+        // la card del fornitore di un altro servizio non vale piu'
+        if (_servizioDellaCard(_fornitorePreventivo) != id) {
+          _fornitorePreventivo = null;
+          _ricaricoFornitore = 0;
+        }
+      }
+      _errore = null;
+    });
+    if (_serviziPoint.contains(s['id'])) _apriPuntoMancante();
+  }
+
+  /// Nota 510 V26: la card del fornitore toccata (null = tolta): vale anche il suo servizio
+  void _scegliFornitoreNuova(Map<String, dynamic>? c) {
+    final id = _servizioDellaCard(c);
+    setState(() {
+      _fornitorePreventivo = c;
+      _ricaricoFornitore = c == null || id == null ? 0 : _ricaricoNuova(id, c);
+      if (id != null && '${_servizio?['id']}' != id) {
+        _servizio = (_servizi ?? []).where((x) => '${x['id']}' == id).firstOrNull ?? _servizio;
+      }
+      _errore = null;
+    });
+  }
+
+  String? _servizioDellaCard(Map<String, dynamic>? c) {
+    if (c == null) return null;
+    for (final e in (_fornitoriNuova ?? const <String, dynamic>{}).entries) {
+      if (((e.value as List?) ?? const []).any((x) => identical(x, c))) return e.key;
+    }
+    return null;
+  }
+
+  /// Nota 530 V2: differenza lorda fra la card scelta e la piu' economica del servizio
+  num _ricaricoNuova(String servizioId, Map<String, dynamic> scelta) {
+    num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+    final prezzi = [
+      for (final c in ((_fornitoriNuova?[servizioId] as List?) ?? const []).whereType<Map>())
+        if (n(c['prezzo']) > 0) n(c['prezzo'])
+    ];
+    if (prezzi.isEmpty) return 0;
+    final minimo = prezzi.reduce((a, b) => a < b ? a : b);
+    final costo = n(scelta['prezzo']);
+    return costo > minimo ? ((costo - minimo) * 100).round() / 100 : 0;
+  }
+
+  /// Nota 510 V26: le card dei fornitori per il passo 4 dello staff, con gli stessi campi del
+  /// preventivo dello staff. Si chiedono di nuovo solo se i dati della spedizione sono cambiati.
+  Future<void> _caricaFornitoriNuova() async {
+    if (!Api.staff || (_servizi ?? []).isEmpty) return;
+    final dati = {
+      'servizi_ids': [for (final s in _servizi!) s['id']],
+      'servizi': [
+        for (final s in _servizi!) {'id': s['id'], 'nome': s['nome'], 'tariffa_base': s['tariffa'] ?? s['nolo']}
+      ],
+      'mitt_cap': _mitt.cap.text.trim(),
+      'mitt_citta': _mitt.citta.text.trim(),
+      'mitt_codice_nazione': _mitt.nazione?['codice'],
+      'dest_cap': _dest.cap.text.trim(),
+      'dest_citta': _dest.citta.text.trim(),
+      'dest_codice_nazione': _dest.nazione?['codice'],
+      'tipo_spedizione': _documenti ? 'DOCS' : 'PKG',
+      'residenziale_radio': _residenziale == 1 ? 1 : 0,
+      'fatturazione': 1,
+      'mitt_codice_cliente': Api.perCliente == SchermataSceltaCliente.codiceOccasionale ? '' : (Api.perCliente ?? ''),
+      'colli_form': [
+        for (final c in _colliPerServer)
+          {
+            'peso': c['peso'],
+            'lunghezza': c['lunghezza'],
+            'larghezza': c['larghezza'],
+            'altezza': c['altezza'],
+            'imballaggio': c['imballaggio'],
+          }
+      ],
+    };
+    final chiave = jsonEncode(dati);
+    if (chiave == _chiaveFornitoriNuova && (_fornitoriNuova != null || _fornitoriNuovaAttesa)) return;
+    _chiaveFornitoriNuova = chiave;
+    final giro = ++_giroFornitoriNuova;
+    setState(() {
+      _fornitoriNuova = null;
+      _fornitoriNuovaErrore = null;
+      _fornitoriNuovaAttesa = true;
+    });
+    try {
+      final r = await Api.fornitoriPreventivoStaff(dati);
+      if (!mounted || giro != _giroFornitoriNuova) return;
+      final per = ((r['tariffe_per_servizio'] as Map?) ?? {}).cast<String, dynamic>();
+      setState(() {
+        _fornitoriNuova = per;
+        // la card arrivata dal preventivo: la stessa fra quelle appena lette (fornitore e servizio)
+        final f = _fornitorePreventivo;
+        if (f != null && _servizio != null) {
+          final uguale = ((per['${_servizio!['id']}'] as List?) ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .where((c) => c['corriere'] == f['corriere'] && c['fornitore_service_code'] == f['fornitore_service_code'])
+              .firstOrNull;
+          if (uguale != null) _fornitorePreventivo = uguale;
+        }
+      });
+    } on ErroreApi catch (e) {
+      if (mounted && giro == _giroFornitoriNuova) {
+        setState(() {
+          _fornitoriNuovaErrore = e.messaggio ?? TestiAdmin.t('errore_caricamento');
+          _chiaveFornitoriNuova = null;
+        });
+      }
+    } finally {
+      if (mounted && giro == _giroFornitoriNuova) setState(() => _fornitoriNuovaAttesa = false);
+    }
+  }
+
   Widget _passoServizio() {
+    if (Api.staff) return _passoServizioStaff();
     final t = _t;
     final servizi = _servizi ?? [];
     final id = _servizio?['id'] as int?;
@@ -2295,10 +2472,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                           Expanded(
                             child: _pulsanteBordo(t.t('indietro'), _attesa ? null : _indietro),
                           ),
-                          if (_passo != 3) const SizedBox(width: 12),
+                          if (_passo != 3 || Api.staff) const SizedBox(width: 12),
                         ],
-                        // Nota 434 V50 V35: «Avanti» e «Invia la richiesta» verdi in rilievo
-                        if (_passo != 3)
+                        // Nota 434 V50 V35: «Avanti» e «Invia la richiesta» verdi in rilievo.
+                        // Nota 510 V26: per lo staff anche nel passo 4 (il box non ha Spedisci)
+                        if (_passo != 3 || Api.staff)
                         Expanded(
                           child: PulsanteInRilievo(
                             onPressed: _attesa ? null : (ultimo ? _invia : _avanti),

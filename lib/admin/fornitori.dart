@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../schermate/profilo.dart' show SchermataProfiloState;
 import '../servizi/api.dart';
 import '../stile.dart';
+import '../testi.dart';
 import '../widget/barra.dart';
+import '../widget/pulsanti.dart';
 import '../widget/servizio_card.dart';
 import '../widget/spedizioni_card.dart';
 import '../widget/striscia_servizio.dart';
@@ -191,12 +193,14 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
 }
 
 /// Nota 510 V12/V13: i servizi coi loro fornitori, come i box del gestionale. Lo usano la schermata
-/// Fornitori (Da confermare, Spedizioni, Trova) e il Preventivo dello staff.
+/// Fornitori (Da confermare, Spedizioni, Trova), il Preventivo e la Nuova spedizione dello staff.
 /// - Servizi dal prezzo di vendita piu' basso (renderizzaBoxServizi), card dal prezzo d'acquisto
 ///   piu' basso (renderTariffeCompatte), nome e colore dalla tabella servizi del gestionale.
-/// - All'inizio tutti chiusi: una riga per servizio col nome, quanti fornitori e la vendita (quella
-///   della card scelta, se c'e', altrimenti la piu' bassa). Un tocco apre, un altro chiude.
-/// - Piu' servizi possono restare aperti insieme: sul telefono si confrontano senza riaprire.
+/// Nota 510 V26: lo stesso box del servizio del cliente (passo 4 della nuova spedizione): nome,
+/// tipo di consegna e giorni, prezzo con «IVA incl.»; per lo staff in basso la freccia verde che
+/// apre il box con dentro le card dei fornitori. Si apre un box alla volta. Nella card scelta
+/// (bordo verde chiaro) il pulsante «Spedisci» c'e' solo nel preventivo ([spedisci]), con
+/// accanto la freccia del dettaglio dei costi; nelle altre card la freccia sta sotto il prezzo.
 class ElencoServiziFornitori extends StatefulWidget {
   const ElencoServiziFornitori(
       {super.key,
@@ -209,7 +213,10 @@ class ElencoServiziFornitori extends StatefulWidget {
       this.tuttiIServizi = false,
       this.attesa = false,
       this.servizi,
-      this.piede});
+      this.spedisci,
+      this.predefinita = false,
+      this.onApri,
+      this.apertoIniziale});
 
   /// Nota 530: i servizi del cliente della spedizione (GET /app/api/admin/spedizione/<id>/servizi),
   /// come i box del gestionale: solo questi, nel loro ordine, col totale di vendita; un servizio
@@ -221,8 +228,19 @@ class ElencoServiziFornitori extends StatefulWidget {
   final bool tuttiIServizi;
   final bool attesa;
 
-  /// Nota 510 V19: in fondo al box aperto (es. «Spedisci»), con la card scelta del servizio
-  final Widget Function(String servizioId, Map<String, dynamic>? scelta)? piede;
+  /// Nota 510 V26 (solo Preventivo): «Spedisci» dentro la card del fornitore scelto del box
+  /// aperto. [scelta] e' la card scelta col tocco, null se e' quella predefinita (la piu' economica)
+  final void Function(String servizioId, Map<String, dynamic>? scelta)? spedisci;
+
+  /// Nota 510 V26: senza una card scelta nel box aperto, vale scelta la piu' economica (si vede
+  /// col bordo verde e, nel preventivo, col pulsante Spedisci)
+  final bool predefinita;
+
+  /// Nota 510 V26: un box si e' aperto (Nuova spedizione: il servizio diventa quello scelto)
+  final void Function(String servizioId)? onApri;
+
+  /// Nota 510 V26: box aperto all'inizio (il servizio gia' scelto)
+  final String? apertoIniziale;
 
   /// Nota 510 V17: (1 + carburante%) x (1 + IVA%) come _parametriFiscaliCorrenti del gestionale.
   /// La vendita del box nel dettaglio e' netta: la differenza (lorda) si scorpora con questo.
@@ -247,7 +265,7 @@ class ElencoServiziFornitori extends StatefulWidget {
   /// Card scelta o tolta (null). Senza, la scelta resta dentro l'elenco (Preventivo)
   final void Function(Map<String, dynamic>?)? onScegli;
 
-  /// id -> (nome, colore, vendita) del servizio quando le card non li portano (Preventivo)
+  /// id -> (nome, colore, vendita, consegna, tempo) del servizio quando le card non li portano
   final Map<String, Map<String, dynamic>> nomi;
 
   @override
@@ -255,15 +273,22 @@ class ElencoServiziFornitori extends StatefulWidget {
 }
 
 class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
-  final Set<String> _aperti = {};
+  /// Nota 510 V26: un box aperto alla volta
+  String? _aperto;
 
-  /// Nota 510 V24: card col «Dettaglio costi» aperto
+  /// Nota 510 V24: card col dettaglio dei costi aperto
   final Set<Map<String, dynamic>> _costiAperti = Set.identity();
 
   /// scelta locale quando il genitore non la tiene (Preventivo)
   Map<String, dynamic>? _locale;
 
   Map<String, dynamic>? get _scelta => widget.onScegli != null ? widget.scelta : _locale;
+
+  @override
+  void initState() {
+    super.initState();
+    _aperto = widget.apertoIniziale;
+  }
 
   /// Un tocco sceglie la card, un secondo tocco la toglie
   void _tocca(Map<String, dynamic> c) {
@@ -273,6 +298,14 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     } else {
       setState(() => _locale = nuova);
     }
+  }
+
+  /// Nota 510 V26: la card che vale scelta nel box: quella toccata, se no (con [predefinita])
+  /// la piu' economica
+  Map<String, dynamic>? _sceltaDi(_Servizio sv) {
+    final esplicita = sv.card.where((c) => identical(c, _scelta)).firstOrNull;
+    if (esplicita != null) return esplicita;
+    return widget.predefinita ? sv.card.firstOrNull : null;
   }
 
   /// Vendita del box: quella del servizio piu' la differenza della card scelta rispetto alla piu'
@@ -303,7 +336,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
 
   String _euro(dynamic v) => SchermataProfiloState.euro(_num(v), 'it');
 
-  List<_Servizio> get _servizi {
+  List<_Servizio> _servizi(Testi t) {
     final servizi = <_Servizio>[];
     if (widget.servizi != null) {
       for (final s in widget.servizi!) {
@@ -318,6 +351,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
           vendita: s['totale'],
           listino: s['totale_listino'] ?? s['totale'],
           ivaInclusa: s['iva_inclusa'] == true,
+          consegna: scrittaServizio(s, t.t),
+          tempo: s['tempo_consegna'] as String?,
           card: card,
         ));
       }
@@ -347,6 +382,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
         vendita: minima,
         card: card,
         ivaInclusa: altro['iva_inclusa'] == true, // nota 530
+        consegna: altro['consegna'] as String?,
+        tempo: altro['tempo'] as String?,
       ));
     }
     // i riquadri: dal prezzo di vendita piu' basso, come i box del gestionale
@@ -358,58 +395,42 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       (widget.servizioProprio ?? '').trim().isNotEmpty &&
       s.nome.toLowerCase() == widget.servizioProprio!.trim().toLowerCase();
 
-  String _quanti(_Servizio s) => s.card.isEmpty && widget.attesa
-      ? TestiAdmin.t('fornitori_in_arrivo')
-      : TestiAdmin.t(s.card.length == 1 ? 'fornitori_1' : 'fornitori_n').replaceAll('{n}', '${s.card.length}');
-
   @override
   Widget build(BuildContext context) {
-    final servizi = _servizi;
-    // Nota 530: il box scelto (quello della card scelta, se no quello della spedizione) piu'
-    // luminoso, gli altri spenti, come i box .selected e .dimmed del gestionale
-    final acceso = servizi.where((sv) => sv.card.any((c) => identical(c, _scelta))).firstOrNull ??
+    final servizi = _servizi(Testi.di(context));
+    // Nota 530: il box acceso (quello aperto, se no quello della card scelta o della spedizione)
+    // piu' luminoso, gli altri spenti, come i box .selected e .dimmed del gestionale
+    final acceso = servizi.where((sv) => sv.id == _aperto).firstOrNull ??
+        servizi.where((sv) => sv.card.any((c) => identical(c, _scelta))).firstOrNull ??
         servizi.where(_proprio).firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final sv in servizi) _riquadroServizio(sv, acceso),
     ]);
   }
 
-  /// Nota 530: lo stesso box del cliente (ServizioCard: riga del colore alta quanto il box,
-  /// sfumatura, prezzo verde), sotto il nome solo «3 fornitori»; aperto, dentro le card dei fornitori
+  /// Nota 510 V26: il box del cliente (ServizioCard); aperto, dentro le card dei fornitori
   Widget _riquadroServizio(_Servizio sv, _Servizio? acceso) {
-    final aperto = _aperti.contains(sv.id);
+    final aperto = _aperto == sv.id;
     final tenue = spedizioniTenue(context);
     final vendita = _venditaBox(sv);
+    final scelta = _sceltaDi(sv);
     final dentro = AnimatedSize(
       duration: const Duration(milliseconds: 200),
       alignment: Alignment.topCenter,
       child: aperto
           ? Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Material(
-                color: context.colori.card,
-                shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: context.colori.bordo)),
-                clipBehavior: Clip.antiAlias,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (var i = 0; i < sv.card.length; i++) ...[
-                    if (i > 0) Divider(height: 1, color: tenue.withValues(alpha: 0.25)),
-                    _rigaFornitore(sv.card[i], _num(sv.card.first['prezzo'])),
-                  ],
-                  if (sv.card.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: widget.attesa
-                          ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
-                          : Text(TestiAdmin.t('nessuna_card_fornitori'),
-                              textAlign: TextAlign.center, style: TextStyle(color: tenue, fontSize: 13)),
-                    ),
-                  if (widget.piede != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-                      child: widget.piede!(sv.id, sv.card.where((c) => identical(c, _scelta)).firstOrNull),
-                    ),
-                ]),
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final c in sv.card) _cardFornitore(sv, c, _num(sv.card.first['prezzo']), identical(c, scelta)),
+                if (sv.card.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: widget.attesa
+                        ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+                        : Text(TestiAdmin.t('nessuna_card_fornitori'),
+                            textAlign: TextAlign.center, style: TextStyle(color: tenue, fontSize: 13)),
+                  ),
+              ]),
             )
           : const SizedBox(width: double.infinity),
     );
@@ -418,114 +439,148 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       colore: sv.colore,
       prezzo: vendita == null ? '' : _euro(vendita),
       testoIva: sv.ivaInclusa ? TestiAdmin.t('iva_inclusa') : null,
-      sottotitolo: _quanti(sv),
+      sottotitolo: sv.consegna,
+      tempo: sv.tempo,
       scelto: identical(sv, acceso),
-      spento: acceso != null && !identical(sv, acceso) && !aperto,
+      spento: acceso != null && !identical(sv, acceso),
       aperto: aperto,
       conSpedisci: false,
       testoSpedisci: '',
-      onTap: () => setState(() => aperto ? _aperti.remove(sv.id) : _aperti.add(sv.id)),
+      onTap: () {
+        setState(() => _aperto = aperto ? null : sv.id);
+        if (!aperto) widget.onApri?.call(sv.id);
+      },
       sotto: dentro,
     );
   }
 
-  /// Nota 510 V17: un tocco sceglie la card, un altro la toglie; la card mostra solo l'acquisto.
-  ///
-  /// Nota 510 V15: logo e titolo del corriere che porta il pacco (resolveCarrierLogo del gestionale);
-  /// per gli aggregatori sotto «servizio · tramite <fornitore>». [costoMin]: la card piu' economica
-  /// del servizio, per la differenza di costo del gestionale (calcolaRicaricoFornitore).
-  Widget _rigaFornitore(Map<String, dynamic> c, num costoMin) {
-    final scelta = identical(c, _scelta);
+  /// Nota 510 V26: la freccia del dettaglio dei costi, al centro di un quadratino col bordo
+  /// sottile verde chiaro (come la card scelta), alto quanto il pulsante Spedisci
+  Widget _freccia(Map<String, dynamic> c, bool aperti) => SizedBox(
+        width: _altezzaPulsante,
+        height: _altezzaPulsante,
+        child: Material(
+          color: context.colori.card,
+          shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: _bordoScelta, width: 1)),
+          child: InkWell(
+            borderRadius: Stile.angoli,
+            onTap: () => setState(() => aperti ? _costiAperti.remove(c) : _costiAperti.add(c)),
+            child: Center(
+                child: Icon(aperti ? Icons.expand_less : Icons.expand_more, size: 26, color: Stile.verdeTesto)),
+          ),
+        ),
+      );
+
+  static const double _altezzaPulsante = 40;
+
+  /// Bordo leggero della card scelta e del quadratino della freccia
+  Color get _bordoScelta => Stile.verde.withValues(alpha: 0.55);
+
+  /// Nota 510 V17/V26: la card di un fornitore. Un tocco la sceglie, un altro la toglie.
+  /// Logo e nome del corriere che porta il pacco (resolveCarrierLogo del gestionale); sotto il
+  /// servizio e, per gli aggregatori, il nome del fornitore (senza «tramite»); la differenza di
+  /// costo sulla card piu' economica in arancio (calcolaRicaricoFornitore). A destra solo il prezzo
+  /// d'acquisto, che sparisce quando il dettaglio dei costi e' aperto (il totale e' gia' sotto).
+  Widget _cardFornitore(_Servizio sv, Map<String, dynamic> c, num costoMin, bool scelta) {
     final tenue = spedizioniTenue(context);
     final corriere = CorriereCard.di(c);
     final logo = corriere.logo;
     final fornitore = '${c['corriere'] ?? c['vettore'] ?? ''}'.trim();
     final servizio = '${c['servizio'] ?? ''}'.trim();
-    final tramite = corriere.tramite ? TestiAdmin.t('tramite').replaceAll('{f}', CorriereCard.nomeFornitore(fornitore)) : '';
-    final sottotitolo = [if (servizio.isNotEmpty) servizio, if (tramite.isNotEmpty) tramite].join(' · ');
-    // gestionale: +€ (costo della card - costo della piu' economica) sul totale, in arancio
     final costo = _num(c['prezzo']);
     final ricarico = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
     final tempi = '${c['tempi'] ?? ''}'.trim();
-    Widget cifra(String etichetta, dynamic valore, {bool forte = false}) =>
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(etichetta, style: TextStyle(fontSize: 11, color: tenue)),
-          Text(valore == null ? '-' : _euro(valore),
-              style: TextStyle(fontSize: forte ? 15 : 13, fontWeight: forte ? FontWeight.w700 : FontWeight.w500,
-                  color: forte ? Stile.verdeTesto : context.colori.testo)),
-        ]);
     final voci = vociCosti(c);
-    final costiAperti = _costiAperti.contains(c);
-    final scheda = InkWell(
-      onTap: () => _tocca(c),
-      child: Container(
-        // la card scelta ha il bordo verde, come nel gestionale
-        decoration: BoxDecoration(
-            borderRadius: Stile.angoli,
-            border: Border.all(color: scelta ? Stile.verde : Colors.transparent, width: 2),
-            color: scelta ? Stile.verde.withValues(alpha: 0.08) : null),
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          if (logo.startsWith('http') || logo.startsWith('/'))
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: Image.network(logo.startsWith('/') ? Api.indirizzo(logo) : logo,
-                  width: 40, height: 26, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(width: 40)),
-            ),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(corriere.tramite ? corriere.nome : fornitore,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.colori.testo)),
-              if (sottotitolo.isNotEmpty) Text(sottotitolo, style: TextStyle(fontSize: 12, color: tenue)),
-              if (ricarico > 0)
-                Text(TestiAdmin.t('sul_totale').replaceAll('{e}', _euro(ricarico)),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: CorriereCard.arancio)),
-              if (tempi.isNotEmpty) Text(tempi, style: TextStyle(fontSize: 12, color: tenue)),
-              if (scelta)
-                Text(TestiAdmin.t('scelta'),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Stile.verdeTesto)),
-            ]),
-          ),
-          const SizedBox(width: 6),
-          // Nota 510 V17: nella card solo l'acquisto, come nel gestionale; la vendita sta nel box
-          cifra(TestiAdmin.t('acquisto'), c['prezzo']),
+    final aperti = voci.isNotEmpty && _costiAperti.contains(c);
+    final conSpedisci = scelta && widget.spedisci != null;
+    final conFreccia = voci.isNotEmpty;
+    final prezzo = Text(_euro(c['prezzo']), style: TextStyle(fontSize: 14, color: context.colori.testo));
+
+    final intestazione = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (logo.startsWith('http') || logo.startsWith('/'))
+        Padding(
+          padding: const EdgeInsets.only(right: 10, top: 2),
+          child: Image.network(logo.startsWith('/') ? Api.indirizzo(logo) : logo,
+              width: 40, height: 26, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(width: 40)),
+        ),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(corriere.tramite ? corriere.nome : fornitore,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.colori.testo)),
+          if (servizio.isNotEmpty) Text(servizio, style: TextStyle(fontSize: 12, color: tenue)),
+          // Nota 510 V26: il nome dell'aggregatore sotto, senza «tramite»
+          if (corriere.tramite && fornitore.isNotEmpty)
+            Text(CorriereCard.nomeFornitore(fornitore), style: TextStyle(fontSize: 12, color: tenue)),
+          if (ricarico > 0)
+            Text(TestiAdmin.t('sul_totale').replaceAll('{e}', _euro(ricarico)),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: CorriereCard.arancio)),
+          if (tempi.isNotEmpty) Text(tempi, style: TextStyle(fontSize: 12, color: tenue)),
         ]),
       ),
-    );
-    if (voci.isEmpty) return scheda;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      scheda,
-      // Nota 510 V24: il «Dettaglio Costi» del gestionale (suggerimento al passaggio del mouse),
-      // qui col collapse: le voci del fornitore nel loro ordine e il Totale
-      InkWell(
-        onTap: () => setState(() => costiAperti ? _costiAperti.remove(c) : _costiAperti.add(c)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(60, 0, 10, 6),
-          child: Row(children: [
-            Text(TestiAdmin.t('dettaglio_costi'),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Stile.verdeTesto)),
-            Icon(costiAperti ? Icons.expand_less : Icons.expand_more, size: 18, color: Stile.verdeTesto),
-          ]),
+      const SizedBox(width: 8),
+      // a destra il prezzo; nelle card senza Spedisci sotto il prezzo la freccia (dettaglio chiuso)
+      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        if (!aperti) prezzo,
+        if (conFreccia && !conSpedisci && !aperti) ...[const SizedBox(height: 8), _freccia(c, aperti)],
+      ]),
+    ]);
+
+    final dettaglio = aperti
+        ? Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(children: [
+              Divider(height: 8, color: tenue.withValues(alpha: 0.4)),
+              for (final (descrizione, importo) in voci) _rigaCosto(descrizione, importo, tenue),
+              _rigaCosto(TestiAdmin.t('totale'), voci.fold<num>(0, (a, v) => a + v.$2), tenue, forte: true),
+            ]),
+          )
+        : const SizedBox(width: double.infinity);
+
+    final contenuto = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      intestazione,
+      if (conSpedisci) ...[
+        // le righe del dettaglio allineate al pulsante Spedisci (stesso inizio e stessa fine)
+        Row(children: [
+          Expanded(child: AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: dettaglio)),
+          if (conFreccia) const SizedBox(width: 10 + _altezzaPulsante),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: PulsanteInRilievo(
+              altezza: _altezzaPulsante,
+              onPressed: () => widget.spedisci!(sv.id, identical(c, _scelta) ? c : null),
+              child: Text(Testi.di(context).t('spedisci'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          if (conFreccia) ...[const SizedBox(width: 10), _freccia(c, aperti)],
+        ]),
+      ] else ...[
+        AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: dettaglio),
+        // dettaglio aperto: la freccia in fondo, sotto il Totale, girata in su
+        if (aperti) ...[const SizedBox(height: 8), Align(alignment: Alignment.centerRight, child: _freccia(c, aperti))],
+      ],
+    ]);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        // Nota 510 V26: bordo sottile e chiaro (verde chiaro la scelta, grigio chiarissimo le
+        // altre); la scelta ha lo stesso fondo verde chiaro su tutta la card
+        color: scelta ? Color.alphaBlend(Stile.verde.withValues(alpha: 0.07), context.colori.card) : context.colori.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: Stile.angoli,
+            side: BorderSide(color: scelta ? _bordoScelta : context.colori.bordo.withValues(alpha: 0.6), width: 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _tocca(c),
+          child: Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 12), child: contenuto),
         ),
       ),
-      AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        alignment: Alignment.topCenter,
-        child: costiAperti
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(60, 0, 10, 10),
-                child: Column(children: [
-                  for (final (descrizione, importo) in voci)
-                    _rigaCosto(descrizione, importo, tenue),
-                  Divider(height: 8, color: tenue.withValues(alpha: 0.4)),
-                  _rigaCosto(TestiAdmin.t('totale'), voci.fold<num>(0, (a, v) => a + v.$2), tenue, forte: true),
-                ]),
-              )
-            : const SizedBox(width: double.infinity),
-      ),
-    ]);
+    );
   }
 
   Widget _rigaCosto(String descrizione, num importo, Color tenue, {bool forte = false}) => Padding(
@@ -571,7 +626,13 @@ class _Servizio {
       required this.vendita,
       required this.card,
       this.listino,
-      this.ivaInclusa = false});
+      this.ivaInclusa = false,
+      this.consegna,
+      this.tempo});
+
+  /// Nota 510 V26: tipo di consegna e giorni, sotto il nome come nel box del cliente
+  final String? consegna;
+  final String? tempo;
 
   /// Nota 530: totale da listino (base quando si sceglie un'altra card); null = come prima
   final dynamic listino;

@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:async';
 
 import '../admin/barra_staff.dart';
+import '../admin/pagamento_staff.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
@@ -351,6 +352,33 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
     }
   }
 
+  /// Nota 510 V26: un filtro come i chip di prima (bordo sottile, scelto verde chiaro con la
+  /// spunta), ma largo quanto un terzo della riga
+  Widget _filtroFatture(Testi t, String f) {
+    final scelto = _filtro == f;
+    return Material(
+      color: scelto ? Stile.verde.withValues(alpha: 0.25) : Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: context.colori.bordo)),
+      child: InkWell(
+        borderRadius: Stile.angoli,
+        onTap: () {
+          _filtro = f;
+          ricarica();
+        },
+        child: SizedBox(
+          height: 36,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (scelto) ...[Icon(Icons.check, size: 16, color: context.colori.testo), const SizedBox(width: 4)],
+            Flexible(
+              child: Text(t.t('filtro_fatture_${f.isEmpty ? 'tutte' : f}'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: context.colori.testo)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -371,18 +399,13 @@ class _FattureState extends State<_Fatture> with AutomaticKeepAliveClientMixin {
         ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Wrap(spacing: 8, children: [
-          for (final f in _filtri)
-            ChoiceChip(
-              label: Text(t.t('filtro_fatture_${f.isEmpty ? 'tutte' : f}')),
-              selected: _filtro == f,
-              selectedColor: Stile.verde.withValues(alpha: 0.25),
-              shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
-              onSelected: (_) {
-                _filtro = f;
-                ricarica();
-              },
-            ),
+        // Nota 510 V26: i tre filtri larghi uguali, alla stessa distanza, a tutta larghezza
+        // (allineati ai bordi della ricerca e delle card)
+        child: Row(children: [
+          for (var i = 0; i < _filtri.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: _filtroFatture(t, _filtri[i])),
+          ],
         ]),
       ),
       Expanded(
@@ -555,6 +578,47 @@ class _SchermataFatturaState extends State<SchermataFattura> {
     }
   }
 
+  /// Nota 510 V26: i dati di intestazione del cliente (come nella fattura), raccolti insieme
+  List<String> _righeCliente(Map<String, dynamic> f) {
+    final c = ((f['intestazione_cliente'] as Map?) ?? const {}).cast<String, dynamic>();
+    String v(String k) => '${c[k] ?? ''}'.trim();
+    String unisci(List<String> parti, [String sep = ' · ']) => parti.where((p) => p.trim().isNotEmpty).join(sep);
+    final societa = v('societa').isNotEmpty ? v('societa') : '${f['cliente'] ?? ''}'.trim();
+    final provincia = v('provincia').isEmpty ? '' : '(${v('provincia')})';
+    final piva = v('partita_iva');
+    final cf = v('codice_fiscale');
+    return [
+      Api.nomeProprio(societa),
+      v('indirizzo'),
+      unisci([unisci([v('cap'), v('citta'), provincia], ' '), v('nazione')]),
+      unisci([
+        if (piva.isNotEmpty) '${TestiAdmin.t('piva_breve')} $piva',
+        if (cf.isNotEmpty && cf != piva) '${TestiAdmin.t('cf_breve')} $cf',
+      ]),
+      unisci([
+        if (v('codice_cliente').isNotEmpty) '${TestiAdmin.t('codice_cliente_breve')} ${v('codice_cliente')}',
+        if (v('codice_sdi').isNotEmpty) '${TestiAdmin.t('sdi_breve')} ${v('codice_sdi')}',
+      ]),
+      unisci([v('email'), if (v('pec').isNotEmpty) '${TestiAdmin.t('pec_breve')} ${v('pec')}']),
+      if (v('telefono').isNotEmpty) '${TestiAdmin.t('tel_breve')} ${v('telefono')}',
+    ];
+  }
+
+  /// Nota 510 V26: la stessa schermata della spedizione (data e modalita'), salvata con l'indirizzo
+  /// del pagamento della fattura del gestionale
+  Future<void> _registraPagamento() async {
+    final f = _f!;
+    final fatto = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => SchermataRegistraPagamento(
+              stato: {'data_pagamento': f['data_pagamento'], 'modalita_pagamento': f['modalita_pagamento'], 'modalita': f['modalita']},
+              salva: (data, modalita) => Api.registraPagamentoFattura(widget.id, data, modalita),
+            )));
+    if (fatto == true && mounted) {
+      _cambiato = true;
+      _carica();
+    }
+  }
+
   Future<void> _apriPdf() async {
     setState(() => _pdf = true);
     await apriPdfFattura(context, '${_f!['pdf']}', '${_f!['numero']}');
@@ -670,10 +734,11 @@ class _SchermataFatturaState extends State<SchermataFattura> {
             if (colonne.isNotEmpty) const SizedBox(height: 10),
             EtichettaValore(t.t('causale'), ['${f['causale']}']),
           ],
-          // Nota 510 V8: per lo staff anche il cliente
-          if (Api.staff && f['cliente'] != null) ...[
+          // Nota 510 V8: per lo staff anche il cliente. Nota 510 V26: con tutti i dati di
+          // intestazione della fattura del gestionale, raccolti in poche righe
+          if (Api.staff && (f['intestazione_cliente'] is Map || f['cliente'] != null)) ...[
             const SizedBox(height: 10),
-            EtichettaValore(TestiAdmin.t('cliente'), [Api.nomeProprio('${f['cliente']}')], grassetto: true),
+            EtichettaValore(TestiAdmin.t('cliente'), _righeCliente(f), grassetto: true),
           ],
         ]),
       ),
@@ -724,6 +789,18 @@ class _SchermataFatturaState extends State<SchermataFattura> {
             const SizedBox(width: 12),
             Text(TestiAdmin.t('invia_fattura')),
           ]),
+        ),
+      ],
+      // Nota 510 V26: «Registra pagamento ricevuto» anche dalla fattura da pagare, come nella
+      // scheda della spedizione, col permesso del gestionale e con la sua funzione
+      if (Api.staff && (f['azioni'] as Map?)?['pagamento'] == true && f['stato'] != 'pagata' && _daPagare(f)) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(44), shape: const RoundedRectangleBorder(borderRadius: Stile.angoli)),
+          icon: const Icon(Icons.payments_outlined, size: 20),
+          label: Text(TestiAdmin.t('registra_pagamento')),
+          onPressed: _registraPagamento,
         ),
       ],
       if (f['pagamento'] != null) ...[

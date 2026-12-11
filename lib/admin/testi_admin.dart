@@ -6,7 +6,7 @@ class TestiAdmin {
     'ciao': 'Ciao',
     'ruolo_admin': 'Amministratore',
     'ruolo_operatore': 'Operatore',
-    'da_confermare': 'Da confermare',
+    'da_confermare': 'Incomplete', // nota 510 V26: era «Da confermare»
     'in_attesa': 'in attesa',
     'richieste_modulo': 'dal modulo',
     'incomplete': 'incomplete',
@@ -71,6 +71,13 @@ class TestiAdmin {
     'fornitori_1': '1 fornitore',
     'occasionale': 'Occasionale',
     'registra_pagamento': 'Registra pagamento ricevuto',
+    // nota 510 V26: dati del cliente nel dettaglio della fattura
+    'piva_breve': 'P. IVA',
+    'cf_breve': 'C.F.',
+    'codice_cliente_breve': 'Cod. cliente',
+    'sdi_breve': 'SDI',
+    'pec_breve': 'PEC',
+    'tel_breve': 'Tel.',
     'pagamento_ricevuto': 'Pagamento ricevuto',
     'modifica_pagamento': 'Modifica pagamento',
     'pagata_il': 'Pagata il {d} · {m}',
@@ -81,6 +88,9 @@ class TestiAdmin {
     'pagamento_domanda': 'Registrare il pagamento del {d} con «{m}»? Si scrive sulla spedizione come nel gestionale.',
     'pagamento_registrato': 'Pagamento registrato',
     'pagamento_spiegazione': 'Come «Data pagamento» e «Modalità pagamento» del form della spedizione: i contanti finiscono nella Cassa.',
+    // Nota 510 V26: la fattura (stessa cosa del gestionale: stato e spedizioni della fattura)
+    'pagamento_spiegazione_fattura':
+        'Come «Data pagamento» e «Modalità pagamento» della fattura nel gestionale: la fattura diventa pagata e con lei le sue spedizioni.',
     'manca_modalita': 'Scegli la modalità di pagamento',
     'tramite': 'tramite {f}',
     'fornitori_in_arrivo': 'fornitori in arrivo…',

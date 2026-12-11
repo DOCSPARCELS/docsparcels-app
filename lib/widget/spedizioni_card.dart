@@ -16,6 +16,30 @@ Color? spedizioniColore(dynamic esadecimale) {
   return Color(0xFF000000 | valore);
 }
 
+/// Nota 510 V26: il primo collo della card («Busta · 0,5 kg · 35×25×2 cm»), con l'asterisco se la
+/// spedizione ha altri colli; null se il server non lo manda
+String? spedizioniPrimoCollo(Map<String, dynamic> r, String lingua) {
+  final c = r['primo_collo'];
+  if (c is! Map) return null;
+  String cifra(dynamic v) {
+    final n = v is num ? v : num.tryParse('${v ?? ''}');
+    if (n == null || n <= 0) return '';
+    final testo = n == n.roundToDouble() ? n.toStringAsFixed(0) : '$n';
+    return lingua == 'en' ? testo : testo.replaceAll('.', ',');
+  }
+
+  final peso = cifra(c['peso']);
+  final misure = [cifra(c['lunghezza']), cifra(c['larghezza']), cifra(c['altezza'])];
+  final parti = [
+    '${c['imballaggio'] ?? ''}'.trim(),
+    if (peso.isNotEmpty) '$peso kg',
+    if (misure.every((m) => m.isNotEmpty)) '${misure.join('×')} cm',
+  ].where((p) => p.isNotEmpty).toList();
+  if (parti.isEmpty) return null;
+  final altri = (c['colli'] is num ? c['colli'] as num : 1) > 1;
+  return '${parti.join(' · ')}${altri ? ' *' : ''}';
+}
+
 /// MOS a gruppi: 5557171 -> 555 7171
 String spedizioniMos(dynamic v) {
   final s = '$v';

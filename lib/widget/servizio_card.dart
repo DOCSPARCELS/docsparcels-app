@@ -83,7 +83,8 @@ class ServizioCard extends StatelessWidget {
         color: context.colori.card,
         shape: RoundedRectangleBorder(
           borderRadius: Stile.angoli,
-          side: BorderSide(color: scelto ? colore : context.colori.bordo, width: scelto ? 2 : 1),
+          // Nota 510 V26: il box scelto non e' bordato: e' piu' luminoso (gli altri spenti)
+          side: BorderSide(color: context.colori.bordo, width: 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -98,8 +99,13 @@ class ServizioCard extends StatelessWidget {
             ),
             child: IntrinsicHeight(
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                // riga piena del colore del servizio
-                Container(width: 7, color: colore),
+                // riga del colore del servizio. Nota 510 V26: un po' sfumata, si fonde con il box
+                Container(
+                  width: 7,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [colore, Color.lerp(colore, Colors.white, 0.18)!]),
+                  ),
+                ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
@@ -162,12 +168,19 @@ class ServizioCard extends StatelessWidget {
                                           fontWeight: FontWeight.w600,
                                           fontSize: 12)),
                                 if (testoIva != null) Text(testoIva!, style: TextStyle(color: tenue, fontSize: 12)),
-                                if (aperto != null)
-                                  Icon(aperto! ? Icons.expand_less : Icons.expand_more, color: tenue, size: 22),
                               ]),
                         ]),
                       ),
                       if (sotto != null) sotto!,
+                      // Nota 510 V26: la freccia verde in basso a destra apre e chiude il box
+                      if (aperto != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Icon(aperto! ? Icons.expand_less : Icons.expand_more, color: Stile.verdeTesto, size: 26),
+                          ),
+                        ),
                       if (scelto && conSpedisci) ...[
                         const SizedBox(height: 12),
                         Align(

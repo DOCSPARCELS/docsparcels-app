@@ -236,10 +236,14 @@ String _dataBreve(String iso) {
 /// in ordine di nome), stessa regola
 /// (insieme o nessuna, mai su una spedizione fatturata), stesso salvataggio lato server.
 class SchermataRegistraPagamento extends StatefulWidget {
-  const SchermataRegistraPagamento({super.key, required this.spedizioneId, required this.stato});
+  const SchermataRegistraPagamento({super.key, this.spedizioneId = 0, required this.stato, this.salva});
 
   final int spedizioneId;
   final Map<String, dynamic> stato;
+
+  /// Nota 510 V26: salvataggio diverso da quello della spedizione (la fattura: l'indirizzo del
+  /// gestionale /api/fatture/<id>/pagamento); null = la spedizione [spedizioneId]
+  final Future<Map<String, dynamic>> Function(String data, String modalita)? salva;
 
   @override
   State<SchermataRegistraPagamento> createState() => _SchermataRegistraPagamentoState();
@@ -290,7 +294,9 @@ class _SchermataRegistraPagamentoState extends State<SchermataRegistraPagamento>
     if (ok != true || !mounted) return;
     setState(() => _invio = true);
     try {
-      final r = await Api.registraPagamentoStaff(widget.spedizioneId, _iso, _modalita!);
+      final r = widget.salva != null
+          ? await widget.salva!(_iso, _modalita!)
+          : await Api.registraPagamentoStaff(widget.spedizioneId, _iso, _modalita!);
       final avviso = (r['data'] as Map?)?['avviso'];
       if (!mounted) return;
       if (avviso != null) {
@@ -318,7 +324,7 @@ class _SchermataRegistraPagamentoState extends State<SchermataRegistraPagamento>
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(TestiAdmin.t('pagamento_spiegazione'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+              Text(TestiAdmin.t(widget.salva != null ? 'pagamento_spiegazione_fattura' : 'pagamento_spiegazione'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
               const SizedBox(height: 14),
               InkWell(
                 onTap: () async {
