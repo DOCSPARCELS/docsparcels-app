@@ -43,7 +43,8 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
   @override
   void initState() {
     super.initState();
-    if (widget.occasionale) _caricaPagamento();
+    // Nota 510 V18: per tutte le spedizioni, come i campi del form del gestionale
+    _caricaPagamento();
     Api.opzioniPagamentoStaff(widget.spedizioneId).then((o) {
       if (mounted) setState(() => _opzioni = o);
     }).catchError((_) {});
@@ -90,7 +91,7 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(TestiAdmin.t('richiesta_pagamento_inviata'), textAlign: TextAlign.center)));
-      setState(() => _opzioni = {..._opzioni!, 'chiedere': false, 'inviata': true});
+      setState(() => _opzioni = {...?_opzioni, 'chiedere': false, 'inviata': true});
     } on ErroreApi catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -101,10 +102,24 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
     }
   }
 
+  /// Nota 510 V16/V18: «Registra pagamento ricevuto» (o «Modifica pagamento» se gia' pagata)
+  Widget _pulsanteRegistra(Map<String, dynamic> p, bool pagata) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44), shape: const RoundedRectangleBorder(borderRadius: Stile.angoli)),
+        icon: const Icon(Icons.payments_outlined, size: 20),
+        label: Text(TestiAdmin.t(pagata ? 'modifica_pagamento' : 'registra_pagamento')),
+        onPressed: () async {
+          final fatto = await Navigator.of(context).push<bool>(MaterialPageRoute(
+              builder: (_) => SchermataRegistraPagamento(spedizioneId: widget.spedizioneId, stato: p)));
+          if (fatto == true && mounted) _caricaPagamento();
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
-    final o = _opzioni;
-    if (o == null) return const SizedBox.shrink();
+    // Nota 510 V18: il pagamento registrato si vede anche senza le opzioni della richiesta (V10)
+    if (_opzioni == null && _pagamento == null) return const SizedBox.shrink();
+    final o = _opzioni ?? const <String, dynamic>{};
     final attesa = (o['attesa'] as Map?)?.cast<String, dynamic>();
     // Nota 510 V14: occasionale: come il pulsante «Richiesta» del form della spedizione del gestionale.
     // Nota 510 V16: e come i campi Data e Modalita' di pagamento dello stesso form (contanti, carta...)
@@ -141,7 +156,7 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
               onPressed: () async {
                 final fatta = await Navigator.of(context).push<bool>(MaterialPageRoute(
                     builder: (_) => SchermataRichiestaPagamento(spedizioneId: widget.spedizioneId, spedizione: widget.spedizione)));
-                if (fatta == true && mounted) setState(() => _opzioni = {..._opzioni!, 'inviata': true});
+                if (fatta == true && mounted) setState(() => _opzioni = {...?_opzioni, 'inviata': true});
               },
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.request_quote_outlined, size: 20),
@@ -151,50 +166,61 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
             ),
             const SizedBox(height: 10),
           ],
-          if (p != null && p['fatturata'] != true)
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), shape: const RoundedRectangleBorder(borderRadius: Stile.angoli)),
-              icon: const Icon(Icons.payments_outlined, size: 20),
-              label: Text(TestiAdmin.t(pagata ? 'modifica_pagamento' : 'registra_pagamento')),
-              onPressed: () async {
-                final fatto = await Navigator.of(context).push<bool>(MaterialPageRoute(
-                    builder: (_) => SchermataRegistraPagamento(spedizioneId: widget.spedizioneId, stato: p)));
-                if (fatto == true && mounted) _caricaPagamento();
-              },
-            ),
+          if (p != null && p['fatturata'] != true) _pulsanteRegistra(p, pagata),
           const SizedBox(height: 6),
           Text(TestiAdmin.t('occasionale_pagamento'),
               textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio, fontSize: 12)),
         ]),
       );
     }
-    if (attesa != null || o['inviata'] == true) {
-      // gia' chiesta: si dice quando, come nel gestionale
-      return Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Text(
-            attesa?['inviata'] != null
-                ? TestiAdmin.t('pagamento_gia_chiesto').replaceAll('{q}', '${attesa!['inviata']}')
-                : TestiAdmin.t('richiesta_pagamento_inviata'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Stile.grigio, fontSize: 13)),
-      );
-    }
-    // cliente con codice: solo prima di generare (V10)
-    if (o['chiedere'] != true || widget.spedizione['generata'] == true) return const SizedBox.shrink();
+    // Cliente con codice. Nota 510 V18: anche «Registra pagamento ricevuto», come nel form del
+    // gestionale; «Richiedi pagamento» (V10) resta com'era: solo prima di generare, quando va chiesto.
+    final p = _pagamento;
+    final pagata = p != null && '${p['data_pagamento'] ?? ''}'.isNotEmpty;
+    final chiesta = attesa != null || o['inviata'] == true;
+    final richiedi = !pagata && !chiesta && o['chiedere'] == true && widget.spedizione['generata'] != true;
+    final registra = p != null && p['fatturata'] != true;
+    if (!pagata && !chiesta && !richiedi && !registra) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 16),
-      child: PulsanteInRilievo(
-        altezza: 44,
-        onPressed: _attesa ? null : _chiedi,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          _attesa
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.request_quote_outlined, size: 20),
-          const SizedBox(width: 10),
-          Text(TestiAdmin.t('richiedi_pagamento')),
-        ]),
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (pagata)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+                TestiAdmin.t('pagata_il')
+                    .replaceAll('{d}', _dataBreve('${p['data_pagamento']}'))
+                    .replaceAll('{m}', '${p['modalita_nome'] ?? ''}'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 14)),
+          )
+        else if (chiesta)
+          // gia' chiesta: si dice quando, come nel gestionale
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+                attesa?['inviata'] != null
+                    ? TestiAdmin.t('pagamento_gia_chiesto').replaceAll('{q}', '${attesa!['inviata']}')
+                    : TestiAdmin.t('richiesta_pagamento_inviata'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Stile.grigio, fontSize: 13)),
+          ),
+        if (richiedi) ...[
+          PulsanteInRilievo(
+            altezza: 44,
+            onPressed: _attesa ? null : _chiedi,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              _attesa
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.request_quote_outlined, size: 20),
+              const SizedBox(width: 10),
+              Text(TestiAdmin.t('richiedi_pagamento')),
+            ]),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (registra) _pulsanteRegistra(p, pagata),
+      ]),
     );
   }
 }
@@ -206,7 +232,8 @@ String _dataBreve(String iso) {
 }
 
 /// Nota 510 V16: «Data pagamento» e «Modalita' pagamento» del form della spedizione del gestionale,
-/// per l'occasionale: stesse voci (tabella modalita_pagamento, in ordine di nome), stessa regola
+/// per tutte le spedizioni (V18; prima solo occasionale): stesse voci (tabella modalita_pagamento,
+/// in ordine di nome), stessa regola
 /// (insieme o nessuna, mai su una spedizione fatturata), stesso salvataggio lato server.
 class SchermataRegistraPagamento extends StatefulWidget {
   const SchermataRegistraPagamento({super.key, required this.spedizioneId, required this.stato});
