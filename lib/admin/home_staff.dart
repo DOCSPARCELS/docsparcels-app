@@ -80,7 +80,10 @@ class HomeStaff {
   static Widget nuovaSpedizione({Map<String, dynamic>? cliente}) => SchermataSceltaCliente(
       titolo: TestiAdmin.t('nuova_spedizione'), cliente: cliente, poi: () => const SchermataNuovaSpedizione());
   static Widget preventivo({Map<String, dynamic>? cliente}) => SchermataSceltaCliente(
-      titolo: TestiAdmin.t('preventivo'), cliente: cliente, poi: () => const SchermataPreventivo());
+      titolo: TestiAdmin.t('preventivo'),
+      cliente: cliente,
+      occasionale: true, // nota 510 V12
+      poi: () => const SchermataPreventivo());
   static Widget contatti() => const SchermataRubrica(codiceCliente: '', staff: true);
   static Widget fatture() => const SchermataPagamentiFatture(conCredito: false);
 }

@@ -14,9 +14,15 @@ import 'testi_admin.dart';
 /// suo (Api.perCliente: anagrafica, rubrica, imballaggi e prezzi del cliente).
 /// Con [cliente] gia' scelto (scheda del contatto) si apre subito la schermata.
 class SchermataSceltaCliente extends StatefulWidget {
-  const SchermataSceltaCliente({super.key, required this.titolo, required this.poi, this.cliente});
+  const SchermataSceltaCliente(
+      {super.key, required this.titolo, required this.poi, this.cliente, this.occasionale = false});
 
   final String titolo;
+
+  /// Nota 510 V12: Preventivo anche per un occasionale (senza codice cliente): come nel gestionale,
+  /// servizi e listini predefiniti. Il server lo riconosce dal codice «occasionale».
+  final bool occasionale;
+  static const codiceOccasionale = 'occasionale';
   final Widget Function() poi;
   final Map<String, dynamic>? cliente;
 
@@ -83,6 +89,27 @@ class _SchermataSceltaClienteState extends State<SchermataSceltaCliente> {
             ),
           ),
           if (_attesa) const LinearProgressIndicator(minHeight: 2),
+          // Nota 510 V12: la Società si puo' lasciare vuota: «Occasionale»
+          if (widget.occasionale)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Material(
+                color: Stile.verde.withValues(alpha: 0.08),
+                shape: RoundedRectangleBorder(
+                    borderRadius: Stile.angoli, side: BorderSide(color: Stile.verde.withValues(alpha: 0.4))),
+                child: ListTile(
+                  leading: Icon(Icons.person_outline, color: Stile.verdeTesto),
+                  title: Text(TestiAdmin.t('occasionale'),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Stile.verdeTesto)),
+                  subtitle: Text(TestiAdmin.t('occasionale_spiegazione'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+                  trailing: Icon(Icons.chevron_right, color: Stile.grigio, size: 20),
+                  onTap: () => _scegli({
+                    'codice': SchermataSceltaCliente.codiceOccasionale,
+                    'societa_op': TestiAdmin.t('occasionale'),
+                  }),
+                ),
+              ),
+            ),
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -107,7 +134,7 @@ class _SchermataSceltaClienteState extends State<SchermataSceltaCliente> {
               },
             ),
           ),
-          if (_trovati.isEmpty && !_attesa)
+          if (_trovati.isEmpty && !_attesa && !(widget.occasionale && _testo.length < 2))
             Padding(
               padding: const EdgeInsets.only(bottom: 24),
               child: Text(_testo.length < 2 ? TestiAdmin.t('scrivi_societa') : t.t('rubrica_vuota'),

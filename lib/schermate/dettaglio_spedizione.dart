@@ -687,7 +687,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     return InkWell(
       onTap: () async {
         final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
-            builder: (_) => SchermataFornitori(spedizioneId: widget.id, generata: s['generata'] == true)));
+            builder: (_) => SchermataFornitori(
+                spedizioneId: widget.id, generata: s['generata'] == true, servizio: '${s['servizio'] ?? ''}')));
         if (cambiata == true && mounted) _carica();
       },
       child: _voce(
