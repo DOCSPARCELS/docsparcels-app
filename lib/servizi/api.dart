@@ -437,8 +437,14 @@ class Api {
       ((await _getCorpo('/cliente/api/opzioni_pagamento/$bozzaId'))['data'] as Map<String, dynamic>?) ?? {};
 
   /// Invia la richiesta: {nuova_id, pagamento?, ...}.
-  static Future<Map<String, dynamic>> inviaSpedizione(int bozzaId, String? metodo) async =>
-      _postCorpo('/cliente/api/invia_spedizione', {'spedizione_id': bozzaId, if (metodo != null) 'metodo_pagamento': metodo},
+  static Future<Map<String, dynamic>> inviaSpedizione(int bozzaId, String? metodo, {num ricaricoFornitore = 0}) async =>
+      _postCorpo('/cliente/api/invia_spedizione', {
+        'spedizione_id': bozzaId,
+        if (metodo != null) 'metodo_pagamento': metodo,
+        // Nota 530 V2 (staff): differenza lorda del fornitore scelto nel preventivo; il server la
+        // scorpora e la salva come il clic sulla card del gestionale (solo prezzi, niente generazione)
+        if (ricaricoFornitore > 0) 'ricarico_fornitore': ricaricoFornitore,
+      },
           tempo: const Duration(seconds: 120));
 
   static Future<void> eliminaBozza(int bozzaId) async {
@@ -836,6 +842,15 @@ class Api {
   static Future<Map<String, dynamic>> quotazioniFornitori(int id) async =>
       _corpo(await _manda(() async =>
           http.get(_url('/api/spedizione/quotazioni_fornitori/$id'), headers: await _intestazioni())));
+
+  /// Nota 530 V2: POST /app/api/admin/bozza/<id>/fornitore: il fornitore scelto nel preventivo
+  /// si salva nella bozza (null = lo toglie). Non genera niente.
+  static Future<void> fornitoreBozzaStaff(int bozzaId, Map<String, dynamic>? card) async {
+    await _postCorpo('/app/api/admin/bozza/$bozzaId/fornitore', {
+      'fornitore': card?['corriere'],
+      'fornitore_service_code': card?['fornitore_service_code'],
+    });
+  }
 
   /// Nota 510 V8: Conferma dalle card dei fornitori, con le stesse chiamate del gestionale:
   /// PATCH /api/spedizioni/<id>/set-fornitore (fornitore, servizio e vendita della card), poi

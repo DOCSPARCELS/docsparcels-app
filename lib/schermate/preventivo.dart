@@ -479,6 +479,20 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   }
 
   /// «Spedisci» su una tariffa: Nuova spedizione con i dati del preventivo gia' scritti
+  /// Nota 530 V2: differenza lorda fra la card scelta e la piu' economica del servizio
+  /// (calcolaRicaricoFornitore del gestionale, lo stesso «+€ sul totale» delle card)
+  num _ricaricoCard(String servizioId, Map<String, dynamic> scelta) {
+    num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+    final prezzi = [
+      for (final c in ((_fornitori?[servizioId] as List?) ?? const []).whereType<Map>())
+        if (n(c['prezzo']) > 0) n(c['prezzo'])
+    ];
+    if (prezzi.isEmpty) return 0;
+    final minimo = prezzi.reduce((a, b) => a < b ? a : b);
+    final costo = n(scelta['prezzo']);
+    return costo > minimo ? ((costo - minimo) * 100).round() / 100 : 0;
+  }
+
   void _spedisci(Map<String, dynamic> tariffa, {Map<String, dynamic>? fornitore}) {
     Map<String, dynamic> lato(_Luogo l) => {
           'codice_nazione': l.nazione?['codice'],
@@ -504,6 +518,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               ],
               'servizio_id': tariffa['id'],
               if (fornitore != null) 'fornitore': fornitore, // nota 530 (staff)
+              // Nota 530 V2: la differenza lorda sulla card piu' economica del servizio, come il box
+              if (fornitore != null) 'fornitore_ricarico': _ricaricoCard('${tariffa['id']}', fornitore),
               'residenziale': _residenziale,
             })));
   }

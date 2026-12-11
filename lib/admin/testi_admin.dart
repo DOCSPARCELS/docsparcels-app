@@ -66,6 +66,7 @@ class TestiAdmin {
     'servizio_spedizione': 'Servizio della spedizione',
     'iva_inclusa': 'IVA incl.', // nota 530
     'fornitore': 'Fornitore', // nota 530
+    'differenza_fornitore': 'Differenza del fornitore', // nota 530 V2
     'fornitori_n': '{n} fornitori',
     'fornitori_1': '1 fornitore',
     'occasionale': 'Occasionale',

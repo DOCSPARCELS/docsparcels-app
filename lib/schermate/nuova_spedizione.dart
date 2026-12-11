@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
-import '../admin/fornitori.dart' show CorriereCard;
 import '../admin/per_cliente.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
@@ -26,6 +25,7 @@ import '../widget/sezione_dogana.dart';
 import '../widget/avvisi_ritiro.dart';
 import '../widget/pulsanti.dart';
 import '../widget/servizio_card.dart';
+import '../widget/spedizioni_card.dart';
 
 /// Nuova spedizione del cliente (nota 367 V2): la stessa richiesta dell'area cliente web.
 /// Un passo alla volta: mittente, destinatario, colli, servizio, ritiro, riepilogo e invio.
@@ -351,8 +351,17 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   /// Torna false se il servizio non c'e' piu' o se si torna indietro ai servizi.
   bool _rapido = false;
 
-  /// Nota 530 (staff): la card del fornitore scelta nel preventivo, mostrata nel riepilogo
+  /// Nota 530 (staff): la card del fornitore scelta nel preventivo.
+  /// Nota 530 V2: si salva nella bozza (fornitore e codice del servizio) e il totale del riepilogo
+  /// comprende la differenza lorda di costo sulla card piu' economica, come il box del preventivo
   Map<String, dynamic>? _fornitorePreventivo;
+  num _ricaricoFornitore = 0;
+
+  /// Nota 530 V2: la bozza ha un fornitore salvato (per toglierlo se si cambia servizio)
+  bool _fornitoreNellaBozza = false;
+
+  /// Differenza del fornitore che vale adesso (solo staff, servizio del preventivo)
+  num get _ricaricoAttivo => Api.staff && _fornitorePreventivo != null ? _ricaricoFornitore : 0;
 
   /// Nota 373 V11: «Spedisci» dal Preventivo veloce. Partenza e arrivo (dalla rubrica, con tutti i
   /// dati, oppure solo nazione, CAP e citta'), documenti o merce, colli e servizio.
@@ -413,6 +422,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     _servizioVoluto = p['servizio_id'] as int?;
     _rapido = _servizioVoluto != null;
     _fornitorePreventivo = (p['fornitore'] as Map?)?.cast<String, dynamic>();
+    _ricaricoFornitore = (p['fornitore_ricarico'] as num?) ?? 0;
   }
 
   Map<String, dynamic>? _nazione(String codice) =>
@@ -552,6 +562,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _bozzaId = r['spedizione_id'] as int? ?? _bozzaId;
       _mos = r['mos'] == null ? _mos : '${r['mos']}';
       _prezzo = (r['prezzo'] as Map?)?.cast<String, dynamic>();
+      // Nota 530 V2 (staff): il fornitore scelto nel preventivo si salva nella bozza; se si e'
+      // cambiato servizio si toglie. Solo fornitore e codice: non genera niente
+      if (Api.staff && _bozzaId != null && (_fornitorePreventivo != null || _fornitoreNellaBozza)) {
+        await Api.fornitoreBozzaStaff(_bozzaId!, _fornitorePreventivo);
+        _fornitoreNellaBozza = _fornitorePreventivo != null;
+      }
       return true;
     } on ErroreApi catch (e) {
       await _gestisciErrore(e);
@@ -877,6 +893,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         if (_rapido && _passo == _passi - 1) {
           _rapido = false;
           _passo = 3;
+          // Nota 530 V2: si cambia servizio, il fornitore del preventivo non vale piu'
+          _fornitorePreventivo = null;
+          _ricaricoFornitore = 0;
         } else {
           _passo--;
         }
@@ -936,7 +955,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _errore = null;
     });
     try {
-      final r = await Api.inviaSpedizione(_bozzaId!, _servePagamento ? _metodo : null);
+      final r = await Api.inviaSpedizione(_bozzaId!, _servePagamento ? _metodo : null,
+          ricaricoFornitore: _ricaricoAttivo);
       if (!mounted) return;
       final numero = '${r['nuova_id'] ?? _mos ?? ''}';
       // nota 434 V26: avviso UPS (come sul sito) e ritiro doppio o rifiutato
@@ -1937,30 +1957,30 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ]),
       );
 
-  /// Nota 434 V50 V35: nome della societa' in grassetto, poi nome, «via · CAP citta' · nazione»,
-  /// telefono ed email, ognuno su una riga
-  Widget _indirizzoRiepilogo(_Sezione s) {
+  /// Nota 530 V2: «Da» / «A» come nella scheda della spedizione (SpedizioniLato): nome in grassetto,
+  /// poi nome del contatto, via, CAP citta' · nazione, telefono ed email
+  Widget _latoRiepilogo(String etichetta, _Sezione s) {
     final societa = s.societa.text.trim();
     final nome = s.contatto.text.trim();
-    final luogo = [
-      s.indirizzo.text.trim(),
-      '${s.cap.text.trim()} ${s.citta.text.trim()}'.trim(),
-      '${s.nazione?['nome'] ?? ''}'.trim(),
-    ].where((v) => v.isNotEmpty).join(' · ');
-    final righe = [
-      if (nome.isNotEmpty && nome != societa) nome,
-      if (luogo.isNotEmpty) luogo,
-      if (s.telefono.text.trim().isNotEmpty) s.telefono.text.trim(),
-      if (s.email.text.trim().isNotEmpty) s.email.text.trim().toLowerCase(),
-    ];
-    return Text.rich(
-      TextSpan(children: [
-        if (societa.isNotEmpty) TextSpan(text: societa, style: const TextStyle(fontWeight: FontWeight.w700)),
-        if (righe.isNotEmpty) TextSpan(text: '${societa.isNotEmpty ? '\n' : ''}${righe.join('\n')}'),
-      ]),
-      style: TextStyle(fontSize: 14, color: context.colori.testo),
+    return SpedizioniLato(
+      etichetta: etichetta,
+      nome: societa.isNotEmpty ? societa : nome,
+      righe: [
+        if (societa.isNotEmpty && nome != societa) nome,
+        s.indirizzo.text.trim(),
+        '${s.cap.text.trim()} ${s.citta.text.trim()}'.trim(),
+        '${s.nazione?['nome'] ?? ''}'.trim(),
+        s.telefono.text.trim(),
+        s.email.text.trim().toLowerCase(),
+      ],
     );
   }
+
+  /// Titolo verde di un riquadro del riepilogo (es. «Ritiro»), come nella scheda della spedizione
+  Widget _titoloRiquadro(String testo) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
+      );
 
   /// MOS a gruppi: 5557566 -> 555 7566
   static String _mosAGruppi(String v) => v.length == 7 ? '${v.substring(0, 3)} ${v.substring(3)}' : v;
@@ -2022,90 +2042,109 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   Widget _passoRiepilogo() {
     final t = _t;
     final p = _pagamento ?? {};
-    final totale = (_prezzo?['totale'] as num?) ?? (_servizio?['totale'] as num?);
+    final listino = (_prezzo?['totale'] as num?) ?? (_servizio?['totale'] as num?);
+    // Nota 530 V2 (staff): piu' la differenza del fornitore scelto nel preventivo (es. 24,00 + 2,02)
+    final totale = listino == null ? null : ((listino + _ricaricoAttivo) * 100).round() / 100;
     final colore = StrisciaServizio.daTesto(_servizio?['colore']);
     final imponibile = (_prezzo?['sub_totale'] as num?)?.toDouble() ?? 0;
     final iva = ((_prezzo?['importo_iva'] as num?) ?? 0).toDouble();
     // «IVA 22%»: la percentuale dal rapporto fra IVA e imponibile
     final percIva = imponibile > 0 && iva > 0 ? (iva / imponibile * 100).round() : null;
-    const spazio = SizedBox(height: 18);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // Nota 434 V50 V35: tre blocchi con un po' di spazio fra loro
-      if (_mos != null) ...[_riga('MOS', _mosAGruppi(_mos!)), const SizedBox(height: 10)],
-      _riga(t.t('mittente'), '', contenuto: _indirizzoRiepilogo(_mitt)),
-      const SizedBox(height: 10),
-      _riga(t.t('destinatario'), '', contenuto: _indirizzoRiepilogo(_dest)),
-      spazio,
-      // Nota 434 V29: il peso una volta sola: «Colli: 1» e subito sotto peso e misure
-      _riga(t.t('colli_titolo'), '${_colli.length}'),
-      if (_nomiImballaggi().isNotEmpty) _riga(t.t('imballaggio'), _nomiImballaggi()),
-      _riga(t.t('peso_e_misure'), _misureColli()),
-      if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
-      // Nota 434 V29: valore dichiarato per la dogana
-      if (_fuoriUe) _riga(t.t('dogana_titolo'), _euro(_dogana.totale)),
-      // Nota 434 V20: valore assicurato subito sotto il contenuto
-      if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
-      // la lineetta sfumata del colore del servizio, poi il nome (il vettore il calcolo non lo da')
-      _riga(t.t('servizio'), '',
-          contenuto: Row(children: [
-            Container(
-              width: 18,
-              height: 22,
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [colore, colore, colore.withValues(alpha: 0)], stops: const [0, 0.45, 1])),
+    // Nota 530 V2: ogni parte nel suo riquadro col bordo grigio, come la scheda della spedizione
+    // (SpedizioniCard); nel riquadro in alto la data e il MOS al centro
+    Widget riquadro(List<Widget> righe, {Widget? fascia, EdgeInsets? margine}) => Padding(
+          padding: margine ?? const EdgeInsets.only(top: 16),
+          child: SpedizioniCard(
+            fascia: fascia,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: righe),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Text('${_servizio?['nome'] ?? ''}', style: TextStyle(fontSize: 14, color: context.colori.testo))),
-          ])),
-      // Nota 530 (staff): il fornitore scelto nel preventivo
-      if (Api.staff && _fornitorePreventivo != null)
-        _riga(TestiAdmin.t('fornitore'),
-            '${CorriereCard.di(_fornitorePreventivo!).nome} · ${TestiAdmin.t('acquisto')} ${_euro(_fornitorePreventivo!['prezzo'] as num?)}'),
-      // Nota 530: percorso rapido dal preventivo, il centro autorizzato si sceglie qui
-      if (_rapido && _serviziPoint.contains(_servizio?['id'])) ...[
-        const SizedBox(height: 8),
-        if (_servizio?['id'] == 14 || _servizio?['id'] == 810)
-          _rigaPunto(t.t('punto_partenza'), _puntoMittente, () => _puntoDalRiepilogo('mittente'),
-              () => setState(() => _puntoMittente = null)),
-        if (_servizio?['id'] != 810)
-          _rigaPunto(t.t('punto_arrivo'), _puntoDestinazione, () => _puntoDalRiepilogo('destinazione'),
-              () => setState(() => _puntoDestinazione = null)),
-      ] else ...[
-        // Nota 434 V21: la stessa icona della mappa della scheda della spedizione
-        if (_puntoMittente != null) _rigaPuntoRiepilogo(t.t('punto_partenza'), _puntoMittente!),
-        if (_puntoDestinazione != null) _rigaPuntoRiepilogo(t.t('punto_arrivo'), _puntoDestinazione!),
-      ],
-      _riga(t.t('data_spedizione'), _data(_dataSpedizione)),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      riquadro(
+        [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _latoRiepilogo(t.t('home_da'), _mitt)),
+            const SizedBox(width: 12),
+            Expanded(child: _latoRiepilogo(t.t('home_a'), _dest)),
+          ]),
+        ],
+        fascia: SpedizioniFascia(
+            data: _data(_dataSpedizione), numero: _mos == null ? null : _mosAGruppi(_mos!)),
+        margine: EdgeInsets.zero,
+      ),
+      riquadro([
+        // Nota 434 V29: il peso una volta sola: «Colli: 1» e subito sotto peso e misure
+        _riga(t.t('colli_titolo'), '${_colli.length}'),
+        if (_nomiImballaggi().isNotEmpty) _riga(t.t('imballaggio'), _nomiImballaggi()),
+        _riga(t.t('peso_e_misure'), _misureColli()),
+        if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
+        // Nota 434 V29: valore dichiarato per la dogana
+        if (_fuoriUe) _riga(t.t('dogana_titolo'), _euro(_dogana.totale)),
+        // Nota 434 V20: valore assicurato subito sotto il contenuto
+        if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
+        // la lineetta sfumata del colore del servizio, poi il nome (il vettore il calcolo non lo da')
+        _riga(t.t('servizio'), '',
+            contenuto: Row(children: [
+              Container(
+                width: 18,
+                height: 22,
+                decoration: BoxDecoration(
+                    gradient:
+                        LinearGradient(colors: [colore, colore, colore.withValues(alpha: 0)], stops: const [0, 0.45, 1])),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                  child:
+                      Text('${_servizio?['nome'] ?? ''}', style: TextStyle(fontSize: 14, color: context.colori.testo))),
+            ])),
+        // Nota 530: percorso rapido dal preventivo, il centro autorizzato si sceglie qui
+        if (_rapido && _serviziPoint.contains(_servizio?['id'])) ...[
+          const SizedBox(height: 8),
+          if (_servizio?['id'] == 14 || _servizio?['id'] == 810)
+            _rigaPunto(t.t('punto_partenza'), _puntoMittente, () => _puntoDalRiepilogo('mittente'),
+                () => setState(() => _puntoMittente = null)),
+          if (_servizio?['id'] != 810)
+            _rigaPunto(t.t('punto_arrivo'), _puntoDestinazione, () => _puntoDalRiepilogo('destinazione'),
+                () => setState(() => _puntoDestinazione = null)),
+        ] else ...[
+          // Nota 434 V21: la stessa icona della mappa della scheda della spedizione
+          if (_puntoMittente != null) _rigaPuntoRiepilogo(t.t('punto_partenza'), _puntoMittente!),
+          if (_puntoDestinazione != null) _rigaPuntoRiepilogo(t.t('punto_arrivo'), _puntoDestinazione!),
+        ],
+      ]),
       // Nota 530: percorso rapido, la scelta del ritiro (passo 5) sta nel riepilogo
-      if (_rapido && !_portaAlPunto) ...[
-        spazio,
-        _passoRitiro(),
-      ] else if (!_portaAlPunto) ...[
-        spazio,
-        if (_ritiro == true) ...[
-          _riga(t.t('giorno_ritiro'), _data(_ritiroData)),
-          // Nota 434 V6: orari del ritiro
-          _riga(t.t('orari_ritiro'),
-              '${_orari['ritiro_ora_mattino_dalle']}–${_orari['ritiro_ora_mattino_alle']} · '
-              '${_orari['ritiro_ora_pomeriggio_dalle']}–${_orari['ritiro_ora_pomeriggio_alle']}'),
-          _riga(t.t('pronti_dalle'), '${_orari['ritiro_ora_pronti_dalle']}'),
-          if (_puntoRitiro.text.trim().isNotEmpty) _riga(t.t('punto_ritiro'), _puntoRitiro.text.trim()),
-        ] else
-          _riga(t.t('ritiro'), t.t('no')),
-      ],
+      if (_rapido && !_portaAlPunto)
+        riquadro([_passoRitiro()])
+      else if (!_portaAlPunto)
+        riquadro([
+          _titoloRiquadro(t.t('ritiro')),
+          if (_ritiro == true) ...[
+            _riga(t.t('giorno_ritiro'), _data(_ritiroData)),
+            // Nota 434 V6: orari del ritiro
+            _riga(t.t('orari_ritiro'),
+                '${_orari['ritiro_ora_mattino_dalle']}–${_orari['ritiro_ora_mattino_alle']} · '
+                '${_orari['ritiro_ora_pomeriggio_dalle']}–${_orari['ritiro_ora_pomeriggio_alle']}'),
+            _riga(t.t('pronti_dalle'), '${_orari['ritiro_ora_pronti_dalle']}'),
+            if (_puntoRitiro.text.trim().isNotEmpty) _riga(t.t('punto_ritiro'), _puntoRitiro.text.trim()),
+          ] else
+            _riga(t.t('ritiro'), t.t('no')),
+        ]),
       // Nota 434 V20: costo della spedizione e dell'assicurazione (imponibili), poi IVA e totale.
       // Nota 434 V50 V35: «Tariffa» al posto di «Costo della spedizione», «IVA 22%»
-      if (_prezzo != null) ...[
-        const Divider(height: 32),
-        _riga(t.t('tariffa'), _euro(_costoSpedizione)),
-        if (_costoAssicurazione > 0) _riga(t.t('assicurazione'), _euro(_costoAssicurazione)),
-        if (iva > 0) _riga(percIva == null ? t.t('iva') : '${t.t('iva')} $percIva%', _euro(iva)),
-      ],
-      const Divider(height: 28),
-      _riga(t.t('totale'), _euro(totale), forte: true),
-      if (_servePagamento && _solaLettura == null) ...[
-        const SizedBox(height: 16),
+      riquadro([
+        if (_prezzo != null) ...[
+          _riga(t.t('tariffa'), _euro(_costoSpedizione)),
+          if (_costoAssicurazione > 0) _riga(t.t('assicurazione'), _euro(_costoAssicurazione)),
+          if (iva > 0) _riga(percIva == null ? t.t('iva') : '${t.t('iva')} $percIva%', _euro(iva)),
+          if (_ricaricoAttivo > 0) _riga(TestiAdmin.t('differenza_fornitore'), '+ ${_euro(_ricaricoAttivo)}'),
+          const Divider(height: 20),
+        ],
+        _riga(t.t('totale'), _euro(totale), forte: true),
+      ]),
+      if (_servePagamento && _solaLettura == null) riquadro([
         Text(t.t('come_paghi'), style: TextStyle(color: Stile.grigio)),
         if (p['prepagato'] == true)
           RadioListTile<String>(
@@ -2134,7 +2173,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           title: Text(t.t('paga_bonifico')),
           onChanged: (v) => setState(() => _metodo = v),
         ),
-      ],
+      ]),
     ]);
   }
 

@@ -23,7 +23,7 @@ class LogoApp extends StatelessWidget {
 ///   toccando il logo si torna sempre alla pagina principale.
 PreferredSizeWidget barraApp(BuildContext context,
     {String? titolo, String? prefisso, List<Widget>? azioni, PreferredSizeWidget? sotto, Widget? inizio, Color? fondo,
-    double? larghezzaInizio, bool intero = false}) {
+    double? larghezzaInizio}) {
   if (titolo == null) {
     return AppBar(
       toolbarHeight: 64,
@@ -43,18 +43,16 @@ PreferredSizeWidget barraApp(BuildContext context,
     centerTitle: false,
     titleSpacing: 0,
     leading: inizio,
-    title: _titoloBarra(
-        Text.rich(
-            TextSpan(children: [
-              // nota 373 V23: es. «MOS» in grigio leggero, cosi' risalta il numero
-              if (prefisso != null) TextSpan(text: '$prefisso ', style: TextStyle(color: context.colori.grigioLeggero)),
-              TextSpan(text: titolo),
-            ]),
-            maxLines: 1,
-            overflow: intero ? TextOverflow.visible : TextOverflow.ellipsis,
-            // Nota 434 V50 V36: titolo verde, come in tutte le immagini decise
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Stile.verdeTesto)),
-        intero),
+    title: Text.rich(
+        TextSpan(children: [
+          // nota 373 V23: es. «MOS» in grigio leggero, cosi' risalta il numero
+          if (prefisso != null) TextSpan(text: '$prefisso ', style: TextStyle(color: context.colori.grigioLeggero)),
+          TextSpan(text: titolo),
+        ]),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        // Nota 434 V50 V36: titolo verde, come in tutte le immagini decise
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Stile.verdeTesto)),
     actions: [
       ...?azioni,
       Padding(
@@ -69,8 +67,3 @@ PreferredSizeWidget barraApp(BuildContext context,
     bottom: sotto,
   );
 }
-
-/// Nota 530: [intero] = il titolo non si taglia mai («Spedizione 555 7931»): se non c'e' posto
-/// (telefono stretto, lente e logo a destra) diventa un po' piu' piccolo
-Widget _titoloBarra(Widget testo, bool intero) =>
-    intero ? FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: testo) : testo;

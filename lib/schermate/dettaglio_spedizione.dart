@@ -314,8 +314,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
       // Nota 434 V50 V35: numero nel titolo, «Spedizione 555 6017»
       // Nota 434 V50 V36: tolto «Aggiorna» (tagliava il titolo); si aggiorna tirando giu' la pagina
       appBar: barraApp(context,
-          titolo: '${t.t('home_spedizione')} ${_mosGruppi(widget.id)}',
-          intero: true, // nota 530: «Spedizione» e il MOS sempre interi
+          // Nota 530 V2: nel titolo solo «Spedizione»; il MOS sta al centro del riquadro grigio in alto
+          titolo: t.t('home_spedizione'),
           // Nota 510 V3: la lente Trova in tutte le schermate dello staff
           azioni: Api.staff ? const [LenteTrova()] : null),
       body: SafeArea(
@@ -476,7 +476,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
         // 1. data e stato, Da e A
         SpedizioniCard(
           // Nota 434 V50 V40 V2: niente stato in alto (sotto c'e' gia' il tracciamento)
-          fascia: SpedizioniFascia(data: '${s['data'] ?? ''}'),
+          // Nota 530 V2: data a sinistra e MOS a gruppi al centro
+          fascia: SpedizioniFascia(data: '${s['data'] ?? ''}', numero: _mosGruppi(widget.id)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
