@@ -5,6 +5,7 @@ import '../stile.dart';
 import '../testi.dart';
 import '../widget/lettore_codice.dart';
 import '../widget/barra.dart';
+import '../widget/condividi_tracciamento.dart';
 import '../widget/menu_ospite.dart';
 
 /// Nota 434 V7: traccia una spedizione senza accesso, dalla schermata di entrata.
@@ -154,6 +155,15 @@ class _SchermataTracciaPubblicaState extends State<SchermataTracciaPubblica> {
           padding: const EdgeInsets.only(top: 8),
           child: Text(t.t('traccia_corriere_non_risponde'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
         ),
+      // Nota 527: condividere il tracciamento per email o WhatsApp, per tutti
+      if ('${r['numero'] ?? _numero.text}'.trim().isNotEmpty) ...[
+        const SizedBox(height: 14),
+        PulsanteCondividiTracciamento(
+          numero: '${r['numero'] ?? _numero.text}'.replaceAll(' ', '').trim(),
+          stato: '${r['stato'] ?? ''}',
+          vettore: '${r['vettore'] ?? ''}',
+        ),
+      ],
       const SizedBox(height: 16),
       Text(t.t('tracciamento'), style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600)),
       if (eventi.isEmpty)

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../servizi/api.dart';
+import '../widget/condividi_tracciamento.dart';
 import '../widget/elimina_spedizione.dart';
 import '../servizi/notifiche.dart';
 import '../stile.dart';
@@ -598,6 +599,17 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                   child: Text(t.t('nessun_passaggio'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
                 ),
               for (var i = 0; i < _passaggi.length; i++) _passaggio(_passaggi[i], i == 0, coloreStato),
+              // Nota 527: stesso «Condividi» del tracciamento pubblico (cliente e staff), con la
+              // lettera di vettura: il link apre la pagina pubblica del sito
+              if (!widget.richiesta && '${s['awb'] ?? ''}'.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                PulsanteCondividiTracciamento(
+                  numero: '${s['awb']}'.replaceAll(' ', '').trim(),
+                  stato: _passaggi.isEmpty ? null : _passaggi.first['testo'],
+                  vettore: '${s['vettore'] ?? ''}',
+                ),
+                const SizedBox(height: 6),
+              ],
             ]),
           ),
         ),
