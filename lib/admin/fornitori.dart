@@ -195,7 +195,18 @@ class ElencoServiziFornitori extends StatefulWidget {
       this.scelta,
       this.onScegli,
       this.nomi = const {},
-      this.fattore = 1});
+      this.fattore = 1,
+      this.tuttiIServizi = false,
+      this.attesa = false,
+      this.piede});
+
+  /// Nota 510 V19 (Preventivo dello staff): anche i servizi di [nomi] senza card, perche' l'elenco
+  /// e' l'unico elenco delle tariffe; [attesa]: le card dei fornitori stanno arrivando
+  final bool tuttiIServizi;
+  final bool attesa;
+
+  /// Nota 510 V19: in fondo al box aperto (es. «Spedisci»), con la card scelta del servizio
+  final Widget Function(String servizioId, Map<String, dynamic>? scelta)? piede;
 
   /// Nota 510 V17: (1 + carburante%) x (1 + IVA%) come _parametriFiscaliCorrenti del gestionale.
   /// La vendita del box nel dettaglio e' netta: la differenza (lorda) si scorpora con questo.
@@ -265,17 +276,19 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
 
   List<_Servizio> get _servizi {
     final servizi = <_Servizio>[];
-    for (final e in widget.perServizio.entries) {
-      final card = ((e.value as List?) ?? []).cast<Map<String, dynamic>>().toList();
-      if (card.isEmpty) continue;
+    // Nota 510 V19: nel Preventivo i servizi sono quelli calcolati ([nomi]), con o senza card
+    final ids = widget.tuttiIServizi ? widget.nomi.keys.toList() : widget.perServizio.keys.toList();
+    for (final id in ids) {
+      final card = ((widget.perServizio[id] as List?) ?? []).cast<Map<String, dynamic>>().toList();
+      if (card.isEmpty && !widget.tuttiIServizi) continue;
       // dentro il riquadro: dal prezzo d'acquisto piu' basso, come nel gestionale
       card.sort((a, b) => _num(a['prezzo']).compareTo(_num(b['prezzo'])));
-      final primo = card.first;
-      final altro = widget.nomi[e.key] ?? const {};
+      final primo = card.firstOrNull ?? const <String, dynamic>{};
+      final altro = widget.nomi[id] ?? const {};
       final vendite = card.map((c) => c['tariffa_vendita']).where((v) => v != null && _num(v) > 0).toList();
       final minima = vendite.isEmpty ? altro['vendita'] : vendite.reduce((a, b) => _num(a) <= _num(b) ? a : b);
       servizi.add(_Servizio(
-        id: e.key,
+        id: id,
         nome: '${primo['servizio_interno'] ?? altro['nome'] ?? ''}'.trim(),
         colore: StrisciaServizio.daTesto(primo['servizio_colore'] ?? altro['colore']),
         vendita: minima,
@@ -291,8 +304,9 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       (widget.servizioProprio ?? '').trim().isNotEmpty &&
       s.nome.toLowerCase() == widget.servizioProprio!.trim().toLowerCase();
 
-  String _quanti(_Servizio s) =>
-      TestiAdmin.t(s.card.length == 1 ? 'fornitori_1' : 'fornitori_n').replaceAll('{n}', '${s.card.length}');
+  String _quanti(_Servizio s) => s.card.isEmpty && widget.attesa
+      ? TestiAdmin.t('fornitori_in_arrivo')
+      : TestiAdmin.t(s.card.length == 1 ? 'fornitori_1' : 'fornitori_n').replaceAll('{n}', '${s.card.length}');
 
   @override
   Widget build(BuildContext context) =>
@@ -347,11 +361,24 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
           duration: const Duration(milliseconds: 200),
           alignment: Alignment.topCenter,
           child: aperto
-              ? Column(children: [
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (var i = 0; i < sv.card.length; i++) ...[
                     if (i > 0) Divider(height: 1, color: tenue.withValues(alpha: 0.25)),
                     _rigaFornitore(sv.card[i], _num(sv.card.first['prezzo'])),
                   ],
+                  if (sv.card.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: widget.attesa
+                          ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+                          : Text(TestiAdmin.t('nessuna_card_fornitori'),
+                              textAlign: TextAlign.center, style: TextStyle(color: tenue, fontSize: 13)),
+                    ),
+                  if (widget.piede != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+                      child: widget.piede!(sv.id, sv.card.where((c) => identical(c, _scelta)).firstOrNull),
+                    ),
                 ])
               : const SizedBox(width: double.infinity),
         ),

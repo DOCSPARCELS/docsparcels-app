@@ -17,6 +17,7 @@ import '../widget/striscia_servizio.dart';
 import '../widget/pulsanti.dart';
 import '../widget/servizio_card.dart';
 import '../widget/campo_cap.dart';
+import '../widget/indirizzo_google.dart';
 import 'spedizione_ospite.dart';
 
 /// Preventivo veloce: partenza, arrivo, documenti o pacco, colli e «Calcola».
@@ -318,7 +319,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         ];
         if (tariffe.isEmpty) _errore = testi.t('errore_nessuna_tariffa');
       });
-      if (Api.staff && !widget.pubblico && tariffe.isNotEmpty) _caricaFornitori(dati, tariffe);
+      if (_preventivoStaff && tariffe.isNotEmpty) _caricaFornitori(dati, tariffe);
       if (tariffe.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final destinazione = _chiaveTariffe.currentContext;
@@ -384,24 +385,37 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     }
   }
 
-  /// Nota 510 V13: sezione «Fornitori» del preventivo dello staff
-  List<Widget> _sezioneFornitori(Testi testi) {
-    if (!Api.staff || widget.pubblico) return const [];
+  /// Nota 510 V19: nel preventivo dello staff le tariffe sono i box del servizio del gestionale:
+  /// toccandone uno si aprono i suoi fornitori (acquisto, «+€ sul totale», la vendita del box segue
+  /// la card scelta) e in fondo «Spedisci». Un elenco solo: niente sezione Fornitori a parte.
+  bool get _preventivoStaff => Api.staff && !widget.pubblico;
+
+  List<Widget> _elencoStaff(Testi testi) {
     final nomi = {
       for (final t in _tariffe ?? const <Map<String, dynamic>>[])
         '${t['id']}': {'nome': t['nome'], 'colore': t['colore'], 'vendita': t['totale']},
     };
     return [
-      const SizedBox(height: 20),
-      _titolo(TestiAdmin.t('fornitori')),
-      if (_fornitoriAttesa)
-        const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: CircularProgressIndicator()))
-      else if (_fornitoriErrore != null)
-        Text(_fornitoriErrore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso))
-      else if (_fornitori == null || _fornitori!.isEmpty)
-        Text(TestiAdmin.t('nessuna_card_fornitori'), textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio))
-      else
-        ElencoServiziFornitori(perServizio: _fornitori!, nomi: nomi),
+      if (_fornitoriErrore != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(_fornitoriErrore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
+        ),
+      ElencoServiziFornitori(
+        perServizio: _fornitori ?? const {},
+        nomi: nomi,
+        tuttiIServizi: true,
+        attesa: _fornitoriAttesa,
+        piede: (id, scelta) {
+          final tariffa = (_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == id).firstOrNull;
+          if (tariffa == null) return const SizedBox.shrink();
+          return PulsanteInRilievo(
+            altezza: 44,
+            onPressed: () => _spedisci(tariffa),
+            child: Text(testi.t('spedisci')),
+          );
+        },
+      ),
     ];
   }
 
@@ -419,6 +433,18 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         _giroFornitori++;
       });
     }
+  }
+
+  /// Nota 510 V19: scelta da CAP o Citta': si scrivono tutti e due (il preventivo non ha la provincia)
+  void _localitaScelta(_Luogo luogo, Map<String, dynamic> d) {
+    setState(() {
+      String v(String k) => '${d[k] ?? ''}'.trim();
+      if (v('citta').isNotEmpty) luogo.citta.text = v('citta');
+      if (v('cap').isNotEmpty) luogo.cap.text = v('cap');
+      luogo.contatto = null;
+      _mancanti = {};
+    });
+    _cambiato();
   }
 
   Future<void> _dallaRubrica(_Luogo luogo) async {
@@ -578,28 +604,45 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             if (CampoCap.serve(nazione)) ...[
               SizedBox(
                 width: 130,
-                child: CampoCap(
+                // Nota 510 V19: CAP e Citta' coi suggerimenti di Google, come nel gestionale
+                child: IndirizzoGoogle(
                   controller: luogo.cap,
-                  nazione: nazione,
-                  decorazione: _decorazione(testi.t('cap'), '${prefisso}_cap'),
-                  cambiato: () {
-                    luogo.contatto = null;
-                    _cambiato();
-                  },
+                  codiceNazione: '${nazione?['codice'] ?? ''}',
+                  localita: true,
+                  pubblico: widget.pubblico,
+                  scelto: (d) => _localitaScelta(luogo, d),
+                  campo: (controller, focus) => CampoCap(
+                    controller: controller,
+                    focus: focus,
+                    nazione: nazione,
+                    decorazione: _decorazione(testi.t('cap'), '${prefisso}_cap'),
+                    cambiato: () {
+                      luogo.contatto = null;
+                      _cambiato();
+                    },
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
             ],
             Expanded(
-              child: TextField(
+              child: IndirizzoGoogle(
                 controller: luogo.citta,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) {
-                  luogo.contatto = null;
-                  _cambiato();
-                },
-                decoration: _decorazione(testi.t('citta'), '${prefisso}_citta'),
+                codiceNazione: '${nazione?['codice'] ?? ''}',
+                localita: true,
+                pubblico: widget.pubblico,
+                scelto: (d) => _localitaScelta(luogo, d),
+                campo: (controller, focus) => TextField(
+                  controller: controller,
+                  focusNode: focus,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) {
+                    luogo.contatto = null;
+                    _cambiato();
+                  },
+                  decoration: _decorazione(testi.t('citta'), '${prefisso}_citta'),
+                ),
               ),
             ),
           ],
@@ -868,8 +911,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             if (_tariffe != null && _tariffe!.isNotEmpty) ...[
               const SizedBox(height: 12),
               KeyedSubtree(key: _chiaveTariffe, child: _titolo(testi.t('tariffe'))),
-              for (final t in _tariffe!) _tariffa(testi, t),
-              ..._sezioneFornitori(testi),
+              if (_preventivoStaff) ..._elencoStaff(testi) else for (final t in _tariffe!) _tariffa(testi, t),
               // Nota 434 V7: senza accesso valgono i prezzi pubblici. Nota 434 V20: niente pulsante unico
               // sotto (si spedisce dal box toccato); «Accedi» e' nel menu in basso
               if (widget.pubblico) ...[

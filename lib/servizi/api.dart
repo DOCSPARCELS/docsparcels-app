@@ -365,11 +365,14 @@ class Api {
   /// Nota 434 V22: GET /cliente/api/indirizzi/suggerimenti, suggerimenti di Google nella nazione scelta
   /// [pubblico]: senza account (registrazione nell'app, nota 434 V30), stessa funzione del server
   static Future<List<Map<String, dynamic>>> suggerimentiIndirizzo(
-      String testo, String nazione, String lingua, String sessione, {bool pubblico = false}) async {
+      String testo, String nazione, String lingua, String sessione,
+      {bool pubblico = false, bool localita = false}) async {
+    // Nota 510 V19: tipo=localita per i campi CAP e Citta' (zone postali e localita', come il gestionale)
+    final tipo = localita ? {'tipo': 'localita'} : const <String, String>{};
     if (pubblico) {
       final r = _corpo(await _manda(() async => http.get(
-          _url('/app/api/indirizzi/suggerimenti')
-              .replace(queryParameters: {'q': testo, 'nazione': nazione, 'lingua': lingua, 'sessione': sessione}),
+          _url('/app/api/indirizzi/suggerimenti').replace(
+              queryParameters: {'q': testo, 'nazione': nazione, 'lingua': lingua, 'sessione': sessione, ...tipo}),
           headers: await _intestazioni(conChiave: false))));
       return ((r['suggerimenti'] as List?) ?? []).cast<Map<String, dynamic>>();
     }
@@ -378,16 +381,19 @@ class Api {
       'nazione': nazione,
       'lingua': lingua,
       'sessione': sessione,
+      ...tipo,
     }).toString());
     return ((corpo['suggerimenti'] as List?) ?? []).cast<Map<String, dynamic>>();
   }
 
   /// Nota 434 V22: GET /cliente/api/indirizzi/dettaglio, via e civico, CAP, citta', provincia e nazione
   static Future<Map<String, dynamic>?> dettaglioIndirizzo(String id, String lingua, String sessione,
-      {bool pubblico = false}) async {
+      {bool pubblico = false, bool localita = false}) async {
+    final tipo = localita ? {'tipo': 'localita'} : const <String, String>{};
     if (pubblico) {
       final r = _corpo(await _manda(() async => http.get(
-          _url('/app/api/indirizzi/dettaglio').replace(queryParameters: {'id': id, 'lingua': lingua, 'sessione': sessione}),
+          _url('/app/api/indirizzi/dettaglio')
+              .replace(queryParameters: {'id': id, 'lingua': lingua, 'sessione': sessione, ...tipo}),
           headers: await _intestazioni(conChiave: false))));
       return (r['data'] as Map?)?.cast<String, dynamic>();
     }
@@ -395,6 +401,7 @@ class Api {
       'id': id,
       'lingua': lingua,
       'sessione': sessione,
+      ...tipo,
     }).toString());
     return (corpo['data'] as Map?)?.cast<String, dynamic>();
   }

@@ -1149,6 +1149,17 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             : null,
       );
 
+  /// Nota 510 V19: scelta da Citta' o CAP: citta', CAP e provincia (come i campi del gestionale)
+  void _localitaScelta(_Sezione s, Map<String, dynamic> d) => setState(() {
+        String v(String k) => '${d[k] ?? ''}'.trim();
+        if (v('citta').isNotEmpty) s.citta.text = v('citta');
+        if (v('cap').isNotEmpty) s.cap.text = v('cap');
+        final prov = v('provincia');
+        if (prov.isNotEmpty) s.provincia.text = prov.length > 3 ? '' : prov.toUpperCase();
+        s.codiceRubrica = null;
+        _mancanti = {};
+      });
+
   Widget _campo(TextEditingController c, String etichetta, String campo,
           {TextInputType? tipo,
           int? max,
@@ -1247,24 +1258,40 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           _mancanti = {};
         }),
       ),
-      _campo(s.citta, t.t('citta'), '${pre}_citta', sezione: s, maiuscole: TextCapitalization.words),
+      // Nota 510 V19: Citta' e CAP coi suggerimenti di Google (zone postali e localita' della nazione
+      // scelta), come i campi del gestionale: scegliendo si scrivono citta', CAP e provincia
+      IndirizzoGoogle(
+        controller: s.citta,
+        codiceNazione: '${s.nazione?['codice'] ?? ''}',
+        localita: true,
+        campo: (controller, focus) =>
+            _campo(controller, t.t('citta'), '${pre}_citta', sezione: s, maiuscole: TextCapitalization.words, focus: focus),
+        scelto: (d) => _localitaScelta(s, d),
+      ),
       // Nota 434 V21: CAP (fino a 10 caratteri) e provincia sulla stessa riga
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Nota 373 V18: CAP come nel gestionale (obbligatorio con formato, o niente se la nazione non lo ha)
         if (CampoCap.serve(s.nazione)) ...[
           Expanded(
-            child: CampoCap(
+            child: IndirizzoGoogle(
               controller: s.cap,
-              nazione: s.nazione,
-              decorazione: _decorazione(t.t('cap'), '${pre}_cap'),
-              cambiato: () {
-                if (s.codiceRubrica != null || _mancanti.isNotEmpty) {
-                  setState(() {
-                    s.codiceRubrica = null;
-                    _mancanti.remove('${pre}_cap');
-                  });
-                }
-              },
+              codiceNazione: '${s.nazione?['codice'] ?? ''}',
+              localita: true,
+              scelto: (d) => _localitaScelta(s, d),
+              campo: (controller, focus) => CampoCap(
+                controller: controller,
+                focus: focus,
+                nazione: s.nazione,
+                decorazione: _decorazione(t.t('cap'), '${pre}_cap'),
+                cambiato: () {
+                  if (s.codiceRubrica != null || _mancanti.isNotEmpty) {
+                    setState(() {
+                      s.codiceRubrica = null;
+                      _mancanti.remove('${pre}_cap');
+                    });
+                  }
+                },
+              ),
             ),
           ),
           const SizedBox(width: 8),

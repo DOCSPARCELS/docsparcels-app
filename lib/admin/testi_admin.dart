@@ -80,6 +80,7 @@ class TestiAdmin {
     'pagamento_spiegazione': 'Come «Data pagamento» e «Modalità pagamento» del form della spedizione: i contanti finiscono nella Cassa.',
     'manca_modalita': 'Scegli la modalità di pagamento',
     'tramite': 'tramite {f}',
+    'fornitori_in_arrivo': 'fornitori in arrivo…',
     'sul_totale': '+{e} sul totale',
     'richiesta_pagamento': 'Richiesta di pagamento',
     'fornitore_pagamento': 'Come paga',

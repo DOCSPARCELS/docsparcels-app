@@ -15,7 +15,11 @@ class CampoCap extends StatelessWidget {
     required this.nazione,
     required this.decorazione,
     this.cambiato,
+    this.focus,
   });
+
+  /// Nota 510 V19: il focus dei suggerimenti di Google (IndirizzoGoogle con localita)
+  final FocusNode? focus;
 
   final TextEditingController controller;
   final Map<String, dynamic>? nazione;
@@ -64,6 +68,7 @@ class CampoCap extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: controller,
+          focusNode: focus,
           maxLength: 10,
           inputFormatters: [senzaSpazi],
           textCapitalization: TextCapitalization.characters,

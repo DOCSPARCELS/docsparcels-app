@@ -18,7 +18,12 @@ class IndirizzoGoogle extends StatefulWidget {
     required this.campo,
     required this.scelto,
     this.pubblico = false,
+    this.localita = false,
   });
+
+  /// Nota 510 V19: campi CAP e Citta': si suggeriscono zone postali e localita' (non le vie) e
+  /// [scelto] riceve CAP, citta', provincia e nazione, come i campi del gestionale
+  final bool localita;
 
   /// Nota 434 V30: senza account (registrazione nell'app)
   final bool pubblico;
@@ -72,13 +77,18 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
   Future<Iterable<Map<String, dynamic>>> _cerca(String testo) {
     _attesa?.cancel();
     final nazione = widget.codiceNazione.trim();
-    if (testo.trim().length < 3 || nazione.length != 2 || testo == _ultimoScelto) return Future.value(const []);
+    // Nota 510 V19: si cerca solo se scrive il cliente (campo col focus), non quando il campo
+    // viene riempito da un altro (CAP scelto che scrive la citta', rubrica, inverti)
+    if (testo.trim().length < (widget.localita ? 2 : 3) || nazione.length != 2 || testo == _ultimoScelto ||
+        !_focus.hasFocus) {
+      return Future.value(const []);
+    }
     _scritto = testo;
     final esito = Completer<Iterable<Map<String, dynamic>>>();
     _attesa = Timer(const Duration(milliseconds: 400), () async {
       try {
         esito.complete(await Api.suggerimentiIndirizzo(testo, nazione, Testi.di(context).lingua, _sessione,
-            pubblico: widget.pubblico));
+            pubblico: widget.pubblico, localita: widget.localita));
       } catch (_) {
         esito.complete(const []);
       }
@@ -87,11 +97,21 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
   }
 
   Future<void> _scegli(Map<String, dynamic> s) async {
+    // Nota 510 V19: il testo del suggerimento messo nel campo dalla scelta non e' una nuova ricerca
+    _ultimoScelto = '${s['testo'] ?? ''}';
     try {
-      final dati =
-          await Api.dettaglioIndirizzo('${s['id']}', Testi.di(context).lingua, _sessione, pubblico: widget.pubblico);
+      final dati = await Api.dettaglioIndirizzo('${s['id']}', Testi.di(context).lingua, _sessione,
+          pubblico: widget.pubblico, localita: widget.localita);
       _sessione = _nuovaSessione();
       if (dati == null || !mounted) return;
+      if (widget.localita) {
+        // CAP e citta': chi riceve la scelta scrive i campi; l'indirizzo non si tocca
+        dati.remove('indirizzo');
+        widget.scelto(dati);
+        // il testo appena scritto dalla scelta non fa ripartire la ricerca
+        _ultimoScelto = widget.controller.text;
+        return;
+      }
       final indirizzo = conCivicoScritto('${dati['indirizzo'] ?? ''}', _scritto);
       dati['indirizzo'] = indirizzo;
       // scelto un luogo senza via (es. una citta'): nel campo resta quello scritto
@@ -109,8 +129,11 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
         optionsBuilder: (valore) => _cerca(valore.text),
         onSelected: _scegli,
         fieldViewBuilder: (_, controller, focus, __) => widget.campo(controller, focus),
-        optionsViewBuilder: (context, scegli, opzioni) => Align(
+        optionsViewBuilder: (context, scegli, opzioni) => LayoutBuilder(
+          // Nota 510 V19: il campo CAP e' stretto: la tendina e' larga almeno 260 (i campi larghi restano come sono)
+          builder: (context, misure) => OverflowBox(
           alignment: Alignment.topLeft,
+          maxWidth: widget.localita && misure.maxWidth < 260 ? 260 : misure.maxWidth,
           child: Material(
             elevation: 4,
             color: context.colori.card,
@@ -135,6 +158,7 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
                 ),
               ]),
             ),
+          ),
           ),
         ),
       );
