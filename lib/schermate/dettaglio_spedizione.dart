@@ -689,7 +689,10 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
       onTap: () async {
         final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
             builder: (_) => SchermataFornitori(
-                spedizioneId: widget.id, generata: s['generata'] == true, servizio: '${s['servizio'] ?? ''}')));
+                spedizioneId: widget.id,
+                generata: s['generata'] == true,
+                servizio: '${s['servizio'] ?? ''}',
+                fiscali: (((s['staff'] as Map?)?['fiscali'] as Map?) ?? {}).cast<String, dynamic>())));
         if (cambiata == true && mounted) _carica();
       },
       child: _voce(

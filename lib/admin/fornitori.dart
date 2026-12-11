@@ -19,9 +19,13 @@ import 'testi_admin.dart';
 /// piu' basso (renderTariffeCompatte). Il servizio della spedizione e' segnato.
 /// Nota 510 V13: all'inizio tutti i servizi chiusi; si aprono e si chiudono con un tocco.
 class SchermataFornitori extends StatefulWidget {
-  const SchermataFornitori({super.key, required this.spedizioneId, required this.generata, this.servizio});
+  const SchermataFornitori(
+      {super.key, required this.spedizioneId, required this.generata, this.servizio, this.fiscali = const {}});
 
   final int spedizioneId;
+
+  /// Nota 510 V17: carburante e IVA del pagante (staff.fiscali del dettaglio), per lo scorporo
+  final Map<String, dynamic> fiscali;
 
   /// Nome del servizio della spedizione (quello del gestionale), per segnarne il riquadro
   final String? servizio;
@@ -166,7 +170,10 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                             perServizio: _perServizio,
                             servizioProprio: widget.servizio,
                             scelta: _scelta,
-                            onScegli: widget.generata || !HomeStaff.puoGenerare ? null : (c) => setState(() => _scelta = c),
+                            // Nota 510 V17: si sceglie e si toglie sempre (la vendita del box segue);
+                            // Conferma resta solo se la spedizione non e' generata e c'e' il permesso
+                            onScegli: (c) => setState(() => _scelta = c),
+                            fattore: ElencoServiziFornitori.fattoreFiscale(widget.fiscali),
                           ),
                         ]),
                       ),
@@ -182,7 +189,26 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
 /// - Piu' servizi possono restare aperti insieme: sul telefono si confrontano senza riaprire.
 class ElencoServiziFornitori extends StatefulWidget {
   const ElencoServiziFornitori(
-      {super.key, required this.perServizio, this.servizioProprio, this.scelta, this.onScegli, this.nomi = const {}});
+      {super.key,
+      required this.perServizio,
+      this.servizioProprio,
+      this.scelta,
+      this.onScegli,
+      this.nomi = const {},
+      this.fattore = 1});
+
+  /// Nota 510 V17: (1 + carburante%) x (1 + IVA%) come _parametriFiscaliCorrenti del gestionale.
+  /// La vendita del box nel dettaglio e' netta: la differenza (lorda) si scorpora con questo.
+  /// Nel Preventivo il box mostra il totale, quindi 1.
+  final num fattore;
+
+  static num fattoreFiscale(Map<String, dynamic> f) {
+    num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+    var fattore = 1 + n(f['perc_carburante']) / 100;
+    final aliquota = f['aliquota_iva'] == null ? 22 : n(f['aliquota_iva']);
+    if (f['imponibilita'] == 'I' && aliquota > 0) fattore = fattore * (1 + aliquota / 100);
+    return fattore;
+  }
 
   /// tariffe_per_servizio del gestionale: id del servizio -> card
   final Map<String, dynamic> perServizio;
@@ -191,8 +217,8 @@ class ElencoServiziFornitori extends StatefulWidget {
   final String? servizioProprio;
   final Map<String, dynamic>? scelta;
 
-  /// null = le card non si scelgono (si guardano soltanto)
-  final void Function(Map<String, dynamic>)? onScegli;
+  /// Card scelta o tolta (null). Senza, la scelta resta dentro l'elenco (Preventivo)
+  final void Function(Map<String, dynamic>?)? onScegli;
 
   /// id -> (nome, colore, vendita) del servizio quando le card non li portano (Preventivo)
   final Map<String, Map<String, dynamic>> nomi;
@@ -203,6 +229,35 @@ class ElencoServiziFornitori extends StatefulWidget {
 
 class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
   final Set<String> _aperti = {};
+
+  /// scelta locale quando il genitore non la tiene (Preventivo)
+  Map<String, dynamic>? _locale;
+
+  Map<String, dynamic>? get _scelta => widget.onScegli != null ? widget.scelta : _locale;
+
+  /// Un tocco sceglie la card, un secondo tocco la toglie
+  void _tocca(Map<String, dynamic> c) {
+    final nuova = identical(c, _scelta) ? null : c;
+    if (widget.onScegli != null) {
+      widget.onScegli!(nuova);
+    } else {
+      setState(() => _locale = nuova);
+    }
+  }
+
+  /// Vendita del box: quella del servizio piu' la differenza della card scelta rispetto alla piu'
+  /// economica (calcolaRicaricoFornitore del gestionale), scorporata di carburante e IVA
+  num? _venditaBox(_Servizio sv) {
+    if (sv.vendita == null) return null;
+    final base = _num(sv.vendita);
+    final scelta = sv.card.where((c) => identical(c, _scelta)).firstOrNull;
+    if (scelta == null) return base;
+    final costoMin = _num(sv.card.first['prezzo']);
+    final costo = _num(scelta['prezzo']);
+    final lordo = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
+    final netto = widget.fattore > 0 ? lordo / widget.fattore : lordo;
+    return ((base + netto) * 100).round() / 100;
+  }
 
   static num _num(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
 
@@ -219,12 +274,11 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       final altro = widget.nomi[e.key] ?? const {};
       final vendite = card.map((c) => c['tariffa_vendita']).where((v) => v != null && _num(v) > 0).toList();
       final minima = vendite.isEmpty ? altro['vendita'] : vendite.reduce((a, b) => _num(a) <= _num(b) ? a : b);
-      final scelta = card.where((c) => identical(c, widget.scelta)).firstOrNull;
       servizi.add(_Servizio(
         id: e.key,
         nome: '${primo['servizio_interno'] ?? altro['nome'] ?? ''}'.trim(),
         colore: StrisciaServizio.daTesto(primo['servizio_colore'] ?? altro['colore']),
-        vendita: scelta?['tariffa_vendita'] ?? minima,
+        vendita: minima,
         card: card,
       ));
     }
@@ -250,7 +304,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     final aperto = _aperti.contains(sv.id);
     final proprio = _proprio(sv);
     final tenue = spedizioniTenue(context);
-    final haScelta = sv.card.any((c) => identical(c, widget.scelta));
+    final haScelta = sv.card.any((c) => identical(c, _scelta));
+    final vendita = _venditaBox(sv);
     final testa = InkWell(
       onTap: () => setState(() => aperto ? _aperti.remove(sv.id) : _aperti.add(sv.id)),
       child: Row(children: [
@@ -277,7 +332,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
           ]),
         ),
         const SizedBox(width: 8),
-        Text(sv.vendita == null ? '' : _euro(sv.vendita),
+        Text(vendita == null ? '' : _euro(vendita),
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Stile.verdeTesto)),
         Icon(aperto ? Icons.expand_less : Icons.expand_more, color: tenue),
       ]),
@@ -295,7 +350,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
               ? Column(children: [
                   for (var i = 0; i < sv.card.length; i++) ...[
                     if (i > 0) Divider(height: 1, color: tenue.withValues(alpha: 0.25)),
-                    _rigaFornitore(sv.card[i], sv.vendita, _num(sv.card.first['prezzo'])),
+                    _rigaFornitore(sv.card[i], _num(sv.card.first['prezzo'])),
                   ],
                 ])
               : const SizedBox(width: double.infinity),
@@ -304,14 +359,13 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     );
   }
 
-  /// [venditaServizio]: se la card non ha la sua vendita (Preventivo) vale quella del servizio,
-  /// come nel box del gestionale
+  /// Nota 510 V17: un tocco sceglie la card, un altro la toglie; la card mostra solo l'acquisto.
   ///
   /// Nota 510 V15: logo e titolo del corriere che porta il pacco (resolveCarrierLogo del gestionale);
   /// per gli aggregatori sotto «servizio · tramite <fornitore>». [costoMin]: la card piu' economica
   /// del servizio, per la differenza di costo del gestionale (calcolaRicaricoFornitore).
-  Widget _rigaFornitore(Map<String, dynamic> c, dynamic venditaServizio, num costoMin) {
-    final scelta = identical(c, widget.scelta);
+  Widget _rigaFornitore(Map<String, dynamic> c, num costoMin) {
+    final scelta = identical(c, _scelta);
     final tenue = spedizioniTenue(context);
     final corriere = CorriereCard.di(c);
     final logo = corriere.logo;
@@ -331,7 +385,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
                   color: forte ? Stile.verdeTesto : context.colori.testo)),
         ]);
     return InkWell(
-      onTap: widget.onScegli == null ? null : () => widget.onScegli!(c),
+      onTap: () => _tocca(c),
       child: Container(
         // la card scelta ha il bordo verde, come nel gestionale
         decoration: BoxDecoration(
@@ -363,9 +417,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
             ]),
           ),
           const SizedBox(width: 6),
+          // Nota 510 V17: nella card solo l'acquisto, come nel gestionale; la vendita sta nel box
           cifra(TestiAdmin.t('acquisto'), c['prezzo']),
-          const SizedBox(width: 10),
-          cifra(TestiAdmin.t('vendita'), c['tariffa_vendita'] ?? venditaServizio, forte: true),
         ]),
       ),
     );
