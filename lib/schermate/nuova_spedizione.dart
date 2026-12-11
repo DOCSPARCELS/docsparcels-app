@@ -5,7 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 
 import '../config.dart';
+import '../admin/fornitori.dart' show CorriereCard;
 import '../admin/per_cliente.dart';
+import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
@@ -344,6 +346,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   /// Servizio scelto nel preventivo: si seleziona da solo quando arrivano le tariffe
   int? _servizioVoluto;
 
+  /// Nota 530: «Spedisci» dal preventivo, servizio gia' scelto: dopo i colli si va dritti al
+  /// riepilogo (il passo dei servizi si salta); il centro autorizzato e il ritiro si scelgono li'.
+  /// Torna false se il servizio non c'e' piu' o se si torna indietro ai servizi.
+  bool _rapido = false;
+
+  /// Nota 530 (staff): la card del fornitore scelta nel preventivo, mostrata nel riepilogo
+  Map<String, dynamic>? _fornitorePreventivo;
+
   /// Nota 373 V11: «Spedisci» dal Preventivo veloce. Partenza e arrivo (dalla rubrica, con tutti i
   /// dati, oppure solo nazione, CAP e citta'), documenti o merce, colli e servizio.
   void _compilaDaPreventivo(Map<String, dynamic> p) {
@@ -401,6 +411,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         }));
     }
     _servizioVoluto = p['servizio_id'] as int?;
+    _rapido = _servizioVoluto != null;
+    _fornitorePreventivo = (p['fornitore'] as Map?)?.cast<String, dynamic>();
   }
 
   Map<String, dynamic>? _nazione(String codice) =>
@@ -619,16 +631,22 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         if ({14, 811, 812, 813, 814}.contains(id) && _puntoDestinazione == null) return t.t('scegli_punto');
         return null;
       case 4:
-        if (_portaAlPunto) _ritiro = false;
-        if (_ritiro == null) return t.t('scegli_ritiro');
-        if (_ritiro == true) {
-          _mancanti = {
-            if (_ritiroData == null) 'ritiro_data',
-            if (_puntoRitiro.text.trim().isEmpty) 'ritiro_punto',
-          };
-          if (_mancanti.isNotEmpty) return t.t('errore_campi_mancanti');
-        }
-        return null;
+        return _controllaRitiro();
+    }
+    return null;
+  }
+
+  /// Passo del ritiro; nota 530: anche dal riepilogo del percorso rapido dal preventivo
+  String? _controllaRitiro() {
+    final t = _t;
+    if (_portaAlPunto) _ritiro = false;
+    if (_ritiro == null) return t.t('scegli_ritiro');
+    if (_ritiro == true) {
+      _mancanti = {
+        if (_ritiroData == null) 'ritiro_data',
+        if (_puntoRitiro.text.trim().isEmpty) 'ritiro_punto',
+      };
+      if (_mancanti.isNotEmpty) return t.t('errore_campi_mancanti');
     }
     return null;
   }
@@ -705,8 +723,31 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         _servizio = ancora;
         _puntoMittente = mittPrima;
         _puntoDestinazione = destPrima;
-      } else if ((mittPrima != null || destPrima != null) && mounted) {
-        await _avvisoRubrica(_t.t('punto_non_valido'));
+      } else {
+        // Nota 530: dal preventivo il servizio resta (col prezzo ricalcolato) finche' c'e'
+        if (_rapido && ancora != null) _servizio = ancora;
+        if ((mittPrima != null || destPrima != null) && mounted) await _avvisoRubrica(_t.t('punto_non_valido'));
+      }
+      // Nota 530: _calcola() ha gia' scelto il servizio del preventivo (la prima volta)
+      if (_rapido) {
+        if (_servizio == null) {
+          // non c'e' piu' con questi dati: si sceglie un altro servizio, con l'avviso
+          _rapido = false;
+          if (mounted && (_servizi ?? []).isNotEmpty) await _avvisoRubrica(_t.t('servizio_preventivo_non_disponibile'));
+        } else {
+          // dritti al riepilogo: la bozza col servizio (prezzo del riepilogo) e il pagamento
+          final salvata = await _salvaBozza();
+          if (salvata && !Api.staff) await _caricaPagamento();
+          if (!mounted) return;
+          setState(() {
+            _attesa = false;
+            if (salvata && _errore == null) {
+              _passo = _passi - 1;
+              _mancanti = {};
+            }
+          });
+          return;
+        }
       }
     }
     // Nota 510 V10: lo staff non paga per il cliente: niente passo del pagamento
@@ -830,8 +871,62 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   // ------------------------------------------------------------------ invio
 
+  /// Un passo indietro. Nota 530: dal riepilogo del percorso rapido si torna ai servizi (per
+  /// cambiarlo), e da li' si prosegue come sempre (servizi, ritiro, riepilogo)
+  void _indietro() => setState(() {
+        if (_rapido && _passo == _passi - 1) {
+          _rapido = false;
+          _passo = 3;
+        } else {
+          _passo--;
+        }
+        _errore = null;
+        _mancanti = {};
+      });
+
+  /// Nota 530: nel riepilogo rapido il punto si sceglie (o si cambia) li': poi la bozza si salva
+  /// di nuovo, perche' il punto puo' cambiare il prezzo («€ 0,21 in più»)
+  Future<void> _puntoDalRiepilogo(String ruolo) async {
+    await _scegliPunto(ruolo);
+    if (!mounted) return;
+    setState(() => _attesa = true);
+    await _salvaBozza();
+    if (mounted) setState(() => _attesa = false);
+  }
+
   Future<void> _invia() async {
     final t = _t;
+    // Nota 530: percorso rapido dal preventivo: punto e ritiro si scelgono nel riepilogo, quindi
+    // qui i controlli dei passi saltati e la bozza salvata con le scelte
+    if (_rapido) {
+      if (_ruoloPuntoMancante() != null) {
+        await _apriPuntoMancante();
+        if (!mounted) return;
+        if (_ruoloPuntoMancante() != null) {
+          setState(() => _errore = t.t('scegli_punto'));
+          return;
+        }
+      }
+      final ritiro = _controllaRitiro();
+      if (ritiro != null) {
+        setState(() => _errore = ritiro);
+        return;
+      }
+      final totalePrima = _prezzo?['totale'];
+      setState(() {
+        _attesa = true;
+        _errore = null;
+      });
+      final ok = await _salvaBozza();
+      if (!mounted) return;
+      setState(() => _attesa = false);
+      if (!ok) return;
+      // il prezzo e' cambiato (punto o ritiro): si mostra il nuovo prima di inviare
+      if (totalePrima != null && _prezzo?['totale'] != totalePrima) {
+        setState(() => _errore = t.t('prezzo_ricalcolato'));
+        return;
+      }
+    }
     if (_servePagamento && _metodo == null) {
       setState(() => _errore = t.t('scegli_pagamento'));
       return;
@@ -1245,6 +1340,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       IndirizzoGoogle(
         controller: s.indirizzo,
         codiceNazione: '${s.nazione?['codice'] ?? ''}',
+        citta: s.citta,
         campo: (controller, focus) => _campo(controller, t.t('indirizzo'), '${pre}_indirizzo',
             sezione: s, max: 35, maiuscole: TextCapitalization.words, focus: focus),
         scelto: (d) => setState(() {
@@ -1962,11 +2058,30 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             Expanded(
                 child: Text('${_servizio?['nome'] ?? ''}', style: TextStyle(fontSize: 14, color: context.colori.testo))),
           ])),
-      // Nota 434 V21: la stessa icona della mappa della scheda della spedizione
-      if (_puntoMittente != null) _rigaPuntoRiepilogo(t.t('punto_partenza'), _puntoMittente!),
-      if (_puntoDestinazione != null) _rigaPuntoRiepilogo(t.t('punto_arrivo'), _puntoDestinazione!),
+      // Nota 530 (staff): il fornitore scelto nel preventivo
+      if (Api.staff && _fornitorePreventivo != null)
+        _riga(TestiAdmin.t('fornitore'),
+            '${CorriereCard.di(_fornitorePreventivo!).nome} · ${TestiAdmin.t('acquisto')} ${_euro(_fornitorePreventivo!['prezzo'] as num?)}'),
+      // Nota 530: percorso rapido dal preventivo, il centro autorizzato si sceglie qui
+      if (_rapido && _serviziPoint.contains(_servizio?['id'])) ...[
+        const SizedBox(height: 8),
+        if (_servizio?['id'] == 14 || _servizio?['id'] == 810)
+          _rigaPunto(t.t('punto_partenza'), _puntoMittente, () => _puntoDalRiepilogo('mittente'),
+              () => setState(() => _puntoMittente = null)),
+        if (_servizio?['id'] != 810)
+          _rigaPunto(t.t('punto_arrivo'), _puntoDestinazione, () => _puntoDalRiepilogo('destinazione'),
+              () => setState(() => _puntoDestinazione = null)),
+      ] else ...[
+        // Nota 434 V21: la stessa icona della mappa della scheda della spedizione
+        if (_puntoMittente != null) _rigaPuntoRiepilogo(t.t('punto_partenza'), _puntoMittente!),
+        if (_puntoDestinazione != null) _rigaPuntoRiepilogo(t.t('punto_arrivo'), _puntoDestinazione!),
+      ],
       _riga(t.t('data_spedizione'), _data(_dataSpedizione)),
-      if (!_portaAlPunto) ...[
+      // Nota 530: percorso rapido, la scelta del ritiro (passo 5) sta nel riepilogo
+      if (_rapido && !_portaAlPunto) ...[
+        spazio,
+        _passoRitiro(),
+      ] else if (!_portaAlPunto) ...[
         spazio,
         if (_ritiro == true) ...[
           _riga(t.t('giorno_ritiro'), _data(_ritiroData)),
@@ -2057,13 +2172,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     return PopScope(
       canPop: _passo == 0,
       onPopInvokedWithResult: (fatto, _) {
-        if (!fatto && _passo > 0 && !_attesa) {
-          setState(() {
-            _passo--;
-            _errore = null;
-            _mancanti = {};
-          });
-        }
+        if (!fatto && _passo > 0 && !_attesa) _indietro();
       },
       child: Scaffold(
         appBar: barraApp(context, titolo: t.t('nuova_spedizione')),
@@ -2138,13 +2247,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                       child: Row(children: [
                         if (_passo > 0) ...[
                           Expanded(
-                            child: _pulsanteBordo(t.t('indietro'), _attesa
-                                ? null
-                                : () => setState(() {
-                                      _passo--;
-                                      _errore = null;
-                                      _mancanti = {};
-                                    })),
+                            child: _pulsanteBordo(t.t('indietro'), _attesa ? null : _indietro),
                           ),
                           if (_passo != 3) const SizedBox(width: 12),
                         ],
@@ -2271,44 +2374,73 @@ class _SceltaPunto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Nota 530: la finestra non copre tutto lo schermo (si vede la pagina sopra) e ha la maniglia e
+    // la X ben visibili in alto, fuori dall'elenco che scorre
     return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.8,
-      child: ListView.builder(
-        itemCount: punti.length + 1,
-        itemBuilder: (_, indice) {
-          if (indice == 0) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(titolo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
-                // Nota 434 V21: i piu' vicini per primi
-                Text(testi.t('punti_ordinati'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
-                if (nota != null) ...[
-                  const SizedBox(height: 4),
-                  Text(nota!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
-                ],
-              ]),
-            );
-          }
-          final i = indice - 1;
-          final p = punti[i];
-          final diff = p['differenza'] as num?;
-          final km = p['km'] as num?;
-          return ListTile(
-            leading: const Icon(Icons.place, color: Stile.verde),
-            title: Text('${p['name'] ?? ''}'),
-            subtitle: Text(
-                '${km == null ? '' : '${kmTesto(km, testi.lingua)} · '}${p['address'] ?? ''}, ${p['zip_code'] ?? ''} ${p['city'] ?? ''}',
-                style: TextStyle(color: Stile.grigio, fontSize: 12)),
-            // Nota 373 V9: «€ 1,20 in più», piu' grande e in grassetto (in meno non succede)
-            trailing: diff == null || diff <= 0
-                ? null
-                : Text('${euro(diff)} ${testi.t('in_piu')}',
-                    style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 15)),
-            onTap: soloVedere ? null : () => Navigator.pop(context, p),
-          );
-        },
-      ),
+      height: MediaQuery.of(context).size.height * 0.65,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Center(
+          child: Container(
+            margin: const EdgeInsets.only(top: 8),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(color: Stile.grigio.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(2)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(titolo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 16)),
+                  // Nota 434 V21: i piu' vicini per primi
+                  Text(testi.t('punti_ordinati'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                  if (nota != null) ...[
+                    const SizedBox(height: 4),
+                    Text(nota!, style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                  ],
+                ]),
+              ),
+            ),
+            IconButton.filledTonal(
+              tooltip: testi.t('chiudi'),
+              iconSize: 26,
+              style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: Stile.verde.withValues(alpha: 0.14),
+                  foregroundColor: Stile.verdeTesto),
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ]),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView.builder(
+            itemCount: punti.length,
+            itemBuilder: (_, i) {
+              final p = punti[i];
+              final diff = p['differenza'] as num?;
+              final km = p['km'] as num?;
+              return ListTile(
+                leading: const Icon(Icons.place, color: Stile.verde),
+                title: Text('${p['name'] ?? ''}'),
+                subtitle: Text(
+                    '${km == null ? '' : '${kmTesto(km, testi.lingua)} · '}${p['address'] ?? ''}, ${p['zip_code'] ?? ''} ${p['city'] ?? ''}',
+                    style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                // Nota 373 V9: «€ 1,20 in più», piu' grande e in grassetto (in meno non succede)
+                trailing: diff == null || diff <= 0
+                    ? null
+                    : Text('${euro(diff)} ${testi.t('in_piu')}',
+                        style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 15)),
+                onTap: soloVedere ? null : () => Navigator.pop(context, p),
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 

@@ -93,6 +93,8 @@ class Testi {
       'togli_punto': "Togli il punto", // nota 461 V3
       'cambia_punto': "Cambia", // nota 462 V2
       'punto_non_valido': "Il punto scelto non è più disponibile con questo servizio o con i nuovi dati: scegline un altro.", // nota 461 V3
+      'servizio_preventivo_non_disponibile': "Il servizio scelto nel preventivo non è disponibile con questi dati: scegli un altro servizio.", // nota 530
+      'prezzo_ricalcolato': "Il prezzo è stato ricalcolato con le tue scelte: controlla il totale e premi di nuovo Invia.", // nota 530
       'nessun_punto': 'Nessun punto disponibile per questo servizio',
       'data_spedizione': 'Data della spedizione',
       'vuoi_ritiro': 'Vuoi che passiamo a ritirare?',
@@ -610,6 +612,8 @@ class Testi {
       'togli_punto': "Remove the point", // nota 461 V3
       'cambia_punto': "Change", // nota 462 V2
       'punto_non_valido': "The chosen point is no longer available with this service or with the new details: choose another one.", // nota 461 V3
+      'servizio_preventivo_non_disponibile': "The service chosen in the quote is not available with these details: choose another service.", // nota 530
+      'prezzo_ricalcolato': "The price has been recalculated with your choices: check the total and tap Send again.", // nota 530
       'nessun_punto': 'No points available for this service',
       'data_spedizione': 'Shipping date',
       'vuoi_ritiro': 'Do you want us to pick it up?',
@@ -1118,6 +1122,8 @@ class Testi {
       'togli_punto': "Quitar el punto", // nota 461 V3
       'cambia_punto': "Cambiar", // nota 462 V2
       'punto_non_valido': "El punto elegido ya no está disponible con este servicio o con los nuevos datos: elige otro.", // nota 461 V3
+      'servizio_preventivo_non_disponibile': "El servicio elegido en el presupuesto no está disponible con estos datos: elige otro servicio.", // nota 530
+      'prezzo_ricalcolato': "El precio se ha recalculado con tus elecciones: revisa el total y pulsa Enviar de nuevo.", // nota 530
       'nessun_punto': 'Ningún punto disponible para este servicio',
       'data_spedizione': 'Fecha del envío',
       'vuoi_ritiro': '¿Quieres que pasemos a recogerlo?',
@@ -1626,6 +1632,8 @@ class Testi {
       'togli_punto': "Retirer le point", // nota 461 V3
       'cambia_punto': "Modifier", // nota 462 V2
       'punto_non_valido': "Le point choisi n'est plus disponible avec ce service ou avec les nouvelles données : choisissez-en un autre.", // nota 461 V3
+      'servizio_preventivo_non_disponibile': "Le service choisi dans le devis n'est pas disponible avec ces données : choisissez un autre service.", // nota 530
+      'prezzo_ricalcolato': "Le prix a été recalculé avec vos choix : vérifiez le total et appuyez à nouveau sur Envoyer.", // nota 530
       'nessun_punto': 'Aucun point disponible pour ce service',
       'data_spedizione': "Date d'envoi",
       'vuoi_ritiro': "Voulez-vous que nous passions l'enlever ?",
@@ -2134,6 +2142,8 @@ class Testi {
       'togli_punto': "Punkt entfernen", // nota 461 V3
       'cambia_punto': "Ändern", // nota 462 V2
       'punto_non_valido': "Der gewählte Punkt ist mit diesem Service oder den neuen Daten nicht mehr verfügbar: Wählen Sie einen anderen.", // nota 461 V3
+      'servizio_preventivo_non_disponibile': "Der im Angebot gewählte Service ist mit diesen Daten nicht verfügbar: Wählen Sie einen anderen Service.", // nota 530
+      'prezzo_ricalcolato': "Der Preis wurde mit Ihren Angaben neu berechnet: Prüfen Sie den Gesamtbetrag und tippen Sie erneut auf Senden.", // nota 530
       'nessun_punto': 'Keine Stelle für diesen Service verfügbar',
       'data_spedizione': 'Versanddatum',
       'vuoi_ritiro': "Möchten Sie, dass wir das Paket abholen?",

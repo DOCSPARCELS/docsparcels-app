@@ -500,6 +500,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                   IndirizzoGoogle(
                     controller: _indirizzo,
                     codiceNazione: '${_nazione?['codice'] ?? ''}',
+                    citta: _citta,
                     campo: (controller, focus) => _campo(controller, t.t('indirizzo'), 'indirizzo',
                         max: 35, maiuscole: TextCapitalization.words, focus: focus),
                     scelto: (d) => setState(() {

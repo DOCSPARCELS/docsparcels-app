@@ -1304,6 +1304,7 @@ class _SchermataContattoState extends State<SchermataContatto> {
           IndirizzoGoogle(
             controller: _campi['indirizzo_op']!,
             codiceNazione: _codiceNazione,
+            citta: _campi['citta_op'],
             campo: (controller, focus) => _campo('indirizzo_op', t.t('indirizzo'), focus: focus),
             scelto: (d) => setState(() {
               String v(String k) => '${d[k] ?? ''}'.trim();

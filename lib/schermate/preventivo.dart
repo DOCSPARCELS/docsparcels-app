@@ -393,7 +393,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   List<Widget> _elencoStaff(Testi testi) {
     final nomi = {
       for (final t in _tariffe ?? const <Map<String, dynamic>>[])
-        '${t['id']}': {'nome': t['nome'], 'colore': t['colore'], 'vendita': t['totale']},
+        '${t['id']}': {'nome': t['nome'], 'colore': t['colore'], 'vendita': t['totale'], 'iva_inclusa': t['iva_inclusa']},
     };
     return [
       if (_fornitoriErrore != null)
@@ -411,7 +411,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           if (tariffa == null) return const SizedBox.shrink();
           return PulsanteInRilievo(
             altezza: 44,
-            onPressed: () => _spedisci(tariffa),
+            // Nota 530: la card del fornitore scelta resta scelta anche nella nuova spedizione
+            onPressed: () => _spedisci(tariffa, fornitore: scelta),
             child: Text(testi.t('spedisci')),
           );
         },
@@ -478,7 +479,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   }
 
   /// «Spedisci» su una tariffa: Nuova spedizione con i dati del preventivo gia' scritti
-  void _spedisci(Map<String, dynamic> tariffa) {
+  void _spedisci(Map<String, dynamic> tariffa, {Map<String, dynamic>? fornitore}) {
     Map<String, dynamic> lato(_Luogo l) => {
           'codice_nazione': l.nazione?['codice'],
           'cap': l.cap.text.trim(),
@@ -502,6 +503,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                   }
               ],
               'servizio_id': tariffa['id'],
+              if (fornitore != null) 'fornitore': fornitore, // nota 530 (staff)
               'residenziale': _residenziale,
             })));
   }

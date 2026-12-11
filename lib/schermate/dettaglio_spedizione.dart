@@ -315,6 +315,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
       // Nota 434 V50 V36: tolto «Aggiorna» (tagliava il titolo); si aggiorna tirando giu' la pagina
       appBar: barraApp(context,
           titolo: '${t.t('home_spedizione')} ${_mosGruppi(widget.id)}',
+          intero: true, // nota 530: «Spedizione» e il MOS sempre interi
           // Nota 510 V3: la lente Trova in tutte le schermate dello staff
           azioni: Api.staff ? const [LenteTrova()] : null),
       body: SafeArea(

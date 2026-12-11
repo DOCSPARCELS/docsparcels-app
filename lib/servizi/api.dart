@@ -366,9 +366,13 @@ class Api {
   /// [pubblico]: senza account (registrazione nell'app, nota 434 V30), stessa funzione del server
   static Future<List<Map<String, dynamic>>> suggerimentiIndirizzo(
       String testo, String nazione, String lingua, String sessione,
-      {bool pubblico = false, bool localita = false}) async {
+      {bool pubblico = false, bool localita = false, String? citta}) async {
     // Nota 510 V19: tipo=localita per i campi CAP e Citta' (zone postali e localita', come il gestionale)
-    final tipo = localita ? {'tipo': 'localita'} : const <String, String>{};
+    // Nota 530: con la citta' gia' scritta solo le vie di quella citta'
+    final tipo = {
+      if (localita) 'tipo': 'localita',
+      if (!localita && (citta ?? '').isNotEmpty) 'citta': citta!,
+    };
     if (pubblico) {
       final r = _corpo(await _manda(() async => http.get(
           _url('/app/api/indirizzi/suggerimenti').replace(
@@ -824,6 +828,11 @@ class Api {
   }
 
   /// GET /api/spedizione/quotazioni_fornitori/<id>: card dei fornitori salvate (come nel gestionale).
+  /// Nota 530: i servizi del cliente della spedizione col totale di vendita del box (staff)
+  static Future<List<Map<String, dynamic>>> serviziSpedizioneStaff(int id) async =>
+      (((await _getCorpo('/app/api/admin/spedizione/$id/servizi'))['data'] as List?) ?? [])
+          .cast<Map<String, dynamic>>();
+
   static Future<Map<String, dynamic>> quotazioniFornitori(int id) async =>
       _corpo(await _manda(() async =>
           http.get(_url('/api/spedizione/quotazioni_fornitori/$id'), headers: await _intestazioni())));

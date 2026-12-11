@@ -19,7 +19,12 @@ class IndirizzoGoogle extends StatefulWidget {
     required this.scelto,
     this.pubblico = false,
     this.localita = false,
+    this.citta,
   });
+
+  /// Nota 530: campo Citta' del modulo. Se e' gia' scritta, Google propone solo le vie di quella
+  /// citta' (il filtro lo fa il server; il CAP Google lo da' solo nel dettaglio del luogo)
+  final TextEditingController? citta;
 
   /// Nota 510 V19: campi CAP e Citta': si suggeriscono zone postali e localita' (non le vie) e
   /// [scelto] riceve CAP, citta', provincia e nazione, come i campi del gestionale
@@ -88,7 +93,7 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
     _attesa = Timer(const Duration(milliseconds: 400), () async {
       try {
         esito.complete(await Api.suggerimentiIndirizzo(testo, nazione, Testi.di(context).lingua, _sessione,
-            pubblico: widget.pubblico, localita: widget.localita));
+            pubblico: widget.pubblico, localita: widget.localita, citta: widget.citta?.text.trim()));
       } catch (_) {
         esito.complete(const []);
       }

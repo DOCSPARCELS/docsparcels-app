@@ -218,6 +218,7 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
                   IndirizzoGoogle(
                     controller: _indirizzo,
                     codiceNazione: '${_nazione?['codice'] ?? ''}',
+                    citta: _citta,
                     pubblico: true,
                     campo: (controller, focus) => Padding(
                       padding: const EdgeInsets.only(bottom: 12),

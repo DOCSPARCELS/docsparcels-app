@@ -4,6 +4,7 @@ import '../schermate/profilo.dart' show SchermataProfiloState;
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../widget/barra.dart';
+import '../widget/servizio_card.dart';
 import '../widget/spedizioni_card.dart';
 import '../widget/striscia_servizio.dart';
 import 'home_staff.dart';
@@ -42,6 +43,9 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
   List<(String, Map<String, dynamic>)> _card = [];
 
   Map<String, dynamic> _perServizio = {};
+
+  /// Nota 530: i servizi del cliente col totale di vendita del box (null = non letti, come prima)
+  List<Map<String, dynamic>>? _serviziCliente;
   String? _salvateIl;
   bool _attesa = true;
   bool _invio = false;
@@ -60,7 +64,11 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
       _errore = null;
     });
     try {
+      final servizi = Api.serviziSpedizioneStaff(widget.spedizioneId)
+          .then<List<Map<String, dynamic>>?>((v) => v)
+          .catchError((_) => null);
       final r = await Api.quotazioniFornitori(widget.spedizioneId);
+      final serviziCliente = await servizi;
       final per = ((r['tariffe_per_servizio'] as Map?) ?? {}).cast<String, dynamic>();
       final card = <(String, Map<String, dynamic>)>[
         for (final e in per.entries)
@@ -69,6 +77,7 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
       if (!mounted) return;
       setState(() {
         _perServizio = per;
+        _serviziCliente = serviziCliente;
         _card = card;
         _salvateIl = r['salvate_il'] as String?;
         _scelta = card.where((c) => c.$2['scelta'] == true || c.$2['scelta'] == 1).firstOrNull?.$2;
@@ -168,6 +177,7 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                             ),
                           ElencoServiziFornitori(
                             perServizio: _perServizio,
+                            servizi: _serviziCliente,
                             servizioProprio: widget.servizio,
                             scelta: _scelta,
                             // Nota 510 V17: si sceglie e si toglie sempre (la vendita del box segue);
@@ -198,7 +208,13 @@ class ElencoServiziFornitori extends StatefulWidget {
       this.fattore = 1,
       this.tuttiIServizi = false,
       this.attesa = false,
+      this.servizi,
       this.piede});
+
+  /// Nota 530: i servizi del cliente della spedizione (GET /app/api/admin/spedizione/<id>/servizi),
+  /// come i box del gestionale: solo questi, nel loro ordine, col totale di vendita; un servizio
+  /// senza fornitori resta solo se e' quello della spedizione (_applicaRegolaBoxConFornitori)
+  final List<Map<String, dynamic>>? servizi;
 
   /// Nota 510 V19 (Preventivo dello staff): anche i servizi di [nomi] senza card, perche' l'elenco
   /// e' l'unico elenco delle tariffe; [attesa]: le card dei fornitori stanno arrivando
@@ -263,6 +279,16 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
   /// economica (calcolaRicaricoFornitore del gestionale), scorporata di carburante e IVA
   num? _venditaBox(_Servizio sv) {
     if (sv.vendita == null) return null;
+    // Nota 530: totali del gestionale (IVA compresa): la card salvata vale il totale del box,
+    // un'altra card il totale da listino piu' la differenza lorda sulla piu' economica
+    if (sv.listino != null) {
+      final scelta = sv.card.where((c) => identical(c, _scelta)).firstOrNull;
+      if (scelta == null || scelta['scelta'] == true || scelta['scelta'] == 1) return _num(sv.vendita);
+      final costoMin = _num(sv.card.first['prezzo']);
+      final costo = _num(scelta['prezzo']);
+      final lordo = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
+      return ((_num(sv.listino) + lordo) * 100).round() / 100;
+    }
     final base = _num(sv.vendita);
     final scelta = sv.card.where((c) => identical(c, _scelta)).firstOrNull;
     if (scelta == null) return base;
@@ -279,6 +305,24 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
 
   List<_Servizio> get _servizi {
     final servizi = <_Servizio>[];
+    if (widget.servizi != null) {
+      for (final s in widget.servizi!) {
+        final id = '${s['id']}';
+        final card = ((widget.perServizio[id] as List?) ?? []).cast<Map<String, dynamic>>().toList();
+        if (card.isEmpty && s['scelto'] != true) continue;
+        card.sort((a, b) => _num(a['prezzo']).compareTo(_num(b['prezzo'])));
+        servizi.add(_Servizio(
+          id: id,
+          nome: '${s['nome'] ?? ''}'.trim(),
+          colore: StrisciaServizio.daTesto(s['colore']),
+          vendita: s['totale'],
+          listino: s['totale_listino'] ?? s['totale'],
+          ivaInclusa: s['iva_inclusa'] == true,
+          card: card,
+        ));
+      }
+      return servizi;
+    }
     // Nota 510 V19: nel Preventivo i servizi sono quelli calcolati ([nomi]), con o senza card
     final ids = widget.tuttiIServizi ? widget.nomi.keys.toList() : widget.perServizio.keys.toList();
     for (final id in ids) {
@@ -289,13 +333,20 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       final primo = card.firstOrNull ?? const <String, dynamic>{};
       final altro = widget.nomi[id] ?? const {};
       final vendite = card.map((c) => c['tariffa_vendita']).where((v) => v != null && _num(v) > 0).toList();
-      final minima = vendite.isEmpty ? altro['vendita'] : vendite.reduce((a, b) => _num(a) <= _num(b) ? a : b);
+      // Nota 530: nel Preventivo il box mostra il totale di vendita del servizio (come il
+      // gestionale), non la tariffa base delle card
+      final minima = altro['vendita'] != null && _num(altro['vendita']) > 0
+          ? altro['vendita']
+          : vendite.isEmpty
+              ? null
+              : vendite.reduce((a, b) => _num(a) <= _num(b) ? a : b);
       servizi.add(_Servizio(
         id: id,
         nome: '${primo['servizio_interno'] ?? altro['nome'] ?? ''}'.trim(),
         colore: StrisciaServizio.daTesto(primo['servizio_colore'] ?? altro['colore']),
         vendita: minima,
         card: card,
+        ivaInclusa: altro['iva_inclusa'] == true, // nota 530
       ));
     }
     // i riquadri: dal prezzo di vendita piu' basso, come i box del gestionale
@@ -312,59 +363,34 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       : TestiAdmin.t(s.card.length == 1 ? 'fornitori_1' : 'fornitori_n').replaceAll('{n}', '${s.card.length}');
 
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final sv in _servizi) ...[_riquadroServizio(sv), const SizedBox(height: 10)],
-      ]);
+  Widget build(BuildContext context) {
+    final servizi = _servizi;
+    // Nota 530: il box scelto (quello della card scelta, se no quello della spedizione) piu'
+    // luminoso, gli altri spenti, come i box .selected e .dimmed del gestionale
+    final acceso = servizi.where((sv) => sv.card.any((c) => identical(c, _scelta))).firstOrNull ??
+        servizi.where(_proprio).firstOrNull;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final sv in servizi) _riquadroServizio(sv, acceso),
+    ]);
+  }
 
-  Widget _riquadroServizio(_Servizio sv) {
+  /// Nota 530: lo stesso box del cliente (ServizioCard: riga del colore alta quanto il box,
+  /// sfumatura, prezzo verde), sotto il nome solo «3 fornitori»; aperto, dentro le card dei fornitori
+  Widget _riquadroServizio(_Servizio sv, _Servizio? acceso) {
     final aperto = _aperti.contains(sv.id);
-    final proprio = _proprio(sv);
     final tenue = spedizioniTenue(context);
-    final haScelta = sv.card.any((c) => identical(c, _scelta));
     final vendita = _venditaBox(sv);
-    final testa = InkWell(
-      onTap: () => setState(() => aperto ? _aperti.remove(sv.id) : _aperti.add(sv.id)),
-      child: Row(children: [
-        StrisciaServizio(colore: sv.colore, larghezza: 6, altezza: 22),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(sv.nome.isEmpty ? '-' : sv.nome,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.colori.testo)),
-            Text(
-                [
-                  if (proprio) TestiAdmin.t('servizio_spedizione'),
-                  _quanti(sv),
-                  if (haScelta) TestiAdmin.t('scelta'),
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: proprio || haScelta ? Stile.verdeTesto : tenue,
-                    fontWeight: proprio || haScelta ? FontWeight.w600 : FontWeight.w400)),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Text(vendita == null ? '' : _euro(vendita),
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Stile.verdeTesto)),
-        Icon(aperto ? Icons.expand_less : Icons.expand_more, color: tenue),
-      ]),
-    );
-    return DecoratedBox(
-      // il servizio della spedizione ha il bordo del suo colore, come il box scelto del gestionale
-      decoration: BoxDecoration(
-          borderRadius: Stile.angoli, border: Border.all(color: proprio ? sv.colore : Colors.transparent, width: 2)),
-      child: SpedizioniCard(
-        fascia: testa,
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          alignment: Alignment.topCenter,
-          child: aperto
-              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final dentro = AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.topCenter,
+      child: aperto
+          ? Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Material(
+                color: context.colori.card,
+                shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: context.colori.bordo)),
+                clipBehavior: Clip.antiAlias,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (var i = 0; i < sv.card.length; i++) ...[
                     if (i > 0) Divider(height: 1, color: tenue.withValues(alpha: 0.25)),
                     _rigaFornitore(sv.card[i], _num(sv.card.first['prezzo'])),
@@ -382,10 +408,24 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
                       padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
                       child: widget.piede!(sv.id, sv.card.where((c) => identical(c, _scelta)).firstOrNull),
                     ),
-                ])
-              : const SizedBox(width: double.infinity),
-        ),
-      ),
+                ]),
+              ),
+            )
+          : const SizedBox(width: double.infinity),
+    );
+    return ServizioCard(
+      nome: sv.nome.isEmpty ? '-' : sv.nome,
+      colore: sv.colore,
+      prezzo: vendita == null ? '' : _euro(vendita),
+      testoIva: sv.ivaInclusa ? TestiAdmin.t('iva_inclusa') : null,
+      sottotitolo: _quanti(sv),
+      scelto: identical(sv, acceso),
+      spento: acceso != null && !identical(sv, acceso) && !aperto,
+      aperto: aperto,
+      conSpedisci: false,
+      testoSpedisci: '',
+      onTap: () => setState(() => aperto ? _aperti.remove(sv.id) : _aperti.add(sv.id)),
+      sotto: dentro,
     );
   }
 
@@ -524,7 +564,18 @@ List<(String, num)> vociCosti(Map<String, dynamic> c) {
 
 /// Nota 510 V12: un servizio coi suoi fornitori (un box del gestionale)
 class _Servizio {
-  _Servizio({required this.id, required this.nome, required this.colore, required this.vendita, required this.card});
+  _Servizio(
+      {required this.id,
+      required this.nome,
+      required this.colore,
+      required this.vendita,
+      required this.card,
+      this.listino,
+      this.ivaInclusa = false});
+
+  /// Nota 530: totale da listino (base quando si sceglie un'altra card); null = come prima
+  final dynamic listino;
+  final bool ivaInclusa;
 
   final String id;
   final String nome;

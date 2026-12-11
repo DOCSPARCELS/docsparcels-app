@@ -23,7 +23,25 @@ class ServizioCard extends StatelessWidget {
     this.sottotitolo,
     this.tempo,
     this.areaRemota,
+    this.sotto,
+    this.spento = false,
+    this.aperto,
+    this.conSpedisci = true,
   });
+
+  /// Nota 530 (staff): contenuto dentro la card, sotto nome e prezzo (le card dei fornitori): la
+  /// riga del colore resta alta quanto tutto il box
+  final Widget? sotto;
+
+  /// Nota 530: card «spenta» (meno luminosa) quando un altro servizio e' quello scelto, come i box
+  /// .dimmed del gestionale
+  final bool spento;
+
+  /// Nota 530: non null = la card si apre e si chiude (freccia sotto il prezzo)
+  final bool? aperto;
+
+  /// Nota 530: false = niente «Spedisci» anche se la card e' scelta (box dei fornitori dello staff)
+  final bool conSpedisci;
 
   /// Nota 461 V3 / 464 V7: scritta sotto il nome («Consegna a domicilio», «Consegna in un centro
   /// autorizzato»...)
@@ -59,7 +77,7 @@ class ServizioCard extends StatelessWidget {
     final coloreScritta = context.temaScuro ? Colors.white : Colors.black;
     final conScritta = sottotitolo != null && sottotitolo!.isNotEmpty;
     final conTempo = tempo != null && tempo!.isNotEmpty;
-    return Padding(
+    final card = Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: context.colori.card,
@@ -144,10 +162,13 @@ class ServizioCard extends StatelessWidget {
                                           fontWeight: FontWeight.w600,
                                           fontSize: 12)),
                                 if (testoIva != null) Text(testoIva!, style: TextStyle(color: tenue, fontSize: 12)),
+                                if (aperto != null)
+                                  Icon(aperto! ? Icons.expand_less : Icons.expand_more, color: tenue, size: 22),
                               ]),
                         ]),
                       ),
-                      if (scelto) ...[
+                      if (sotto != null) sotto!,
+                      if (scelto && conSpedisci) ...[
                         const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerRight,
@@ -171,6 +192,8 @@ class ServizioCard extends StatelessWidget {
         ),
       ),
     );
+    // Nota 530: spenta ma leggibile, come i box non scelti del gestionale
+    return spento ? Opacity(opacity: 0.55, child: card) : card;
   }
 }
 
