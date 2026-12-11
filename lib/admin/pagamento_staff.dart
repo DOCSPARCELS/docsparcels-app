@@ -31,9 +31,19 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
   Map<String, dynamic>? _opzioni;
   bool _attesa = false;
 
+  /// Nota 510 V16: data e modalita' di pagamento (solo occasionale)
+  Map<String, dynamic>? _pagamento;
+
+  void _caricaPagamento() {
+    Api.pagamentoSpedizioneStaff(widget.spedizioneId).then((p) {
+      if (mounted) setState(() => _pagamento = p);
+    }).catchError((_) {});
+  }
+
   @override
   void initState() {
     super.initState();
+    if (widget.occasionale) _caricaPagamento();
     Api.opzioniPagamentoStaff(widget.spedizioneId).then((o) {
       if (mounted) setState(() => _opzioni = o);
     }).catchError((_) {});
@@ -96,6 +106,68 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
     final o = _opzioni;
     if (o == null) return const SizedBox.shrink();
     final attesa = (o['attesa'] as Map?)?.cast<String, dynamic>();
+    // Nota 510 V14: occasionale: come il pulsante «Richiesta» del form della spedizione del gestionale.
+    // Nota 510 V16: e come i campi Data e Modalita' di pagamento dello stesso form (contanti, carta...)
+    if (widget.occasionale) {
+      final p = _pagamento;
+      final pagata = p != null && '${p['data_pagamento'] ?? ''}'.isNotEmpty;
+      final chiesta = attesa != null || o['inviata'] == true;
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (pagata)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                  TestiAdmin.t('pagata_il')
+                      .replaceAll('{d}', _dataBreve('${p['data_pagamento']}'))
+                      .replaceAll('{m}', '${p['modalita_nome'] ?? ''}'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 14)),
+            )
+          else if (chiesta)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                  attesa?['inviata'] != null
+                      ? TestiAdmin.t('pagamento_gia_chiesto').replaceAll('{q}', '${attesa!['inviata']}')
+                      : TestiAdmin.t('richiesta_pagamento_inviata'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Stile.grigio, fontSize: 13)),
+            ),
+          if (!pagata && !chiesta) ...[
+            PulsanteInRilievo(
+              altezza: 44,
+              onPressed: () async {
+                final fatta = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                    builder: (_) => SchermataRichiestaPagamento(spedizioneId: widget.spedizioneId, spedizione: widget.spedizione)));
+                if (fatta == true && mounted) setState(() => _opzioni = {..._opzioni!, 'inviata': true});
+              },
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.request_quote_outlined, size: 20),
+                const SizedBox(width: 10),
+                Text(TestiAdmin.t('richiesta_pagamento')),
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (p != null && p['fatturata'] != true)
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), shape: const RoundedRectangleBorder(borderRadius: Stile.angoli)),
+              icon: const Icon(Icons.payments_outlined, size: 20),
+              label: Text(TestiAdmin.t(pagata ? 'modifica_pagamento' : 'registra_pagamento')),
+              onPressed: () async {
+                final fatto = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                    builder: (_) => SchermataRegistraPagamento(spedizioneId: widget.spedizioneId, stato: p)));
+                if (fatto == true && mounted) _caricaPagamento();
+              },
+            ),
+          const SizedBox(height: 6),
+          Text(TestiAdmin.t('occasionale_pagamento'),
+              textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio, fontSize: 12)),
+        ]),
+      );
+    }
     if (attesa != null || o['inviata'] == true) {
       // gia' chiesta: si dice quando, come nel gestionale
       return Padding(
@@ -106,30 +178,6 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
                 : TestiAdmin.t('richiesta_pagamento_inviata'),
             textAlign: TextAlign.center,
             style: TextStyle(color: Stile.grigio, fontSize: 13)),
-      );
-    }
-    // Nota 510 V14: occasionale: come il pulsante «Richiesta» del form della spedizione del gestionale
-    if (widget.occasionale) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          PulsanteInRilievo(
-            altezza: 44,
-            onPressed: () async {
-              final fatta = await Navigator.of(context).push<bool>(MaterialPageRoute(
-                  builder: (_) => SchermataRichiestaPagamento(spedizioneId: widget.spedizioneId, spedizione: widget.spedizione)));
-              if (fatta == true && mounted) setState(() => _opzioni = {..._opzioni!, 'inviata': true});
-            },
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.request_quote_outlined, size: 20),
-              const SizedBox(width: 10),
-              Text(TestiAdmin.t('richiesta_pagamento')),
-            ]),
-          ),
-          const SizedBox(height: 6),
-          Text(TestiAdmin.t('occasionale_pagamento'),
-              textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio, fontSize: 12)),
-        ]),
       );
     }
     // cliente con codice: solo prima di generare (V10)
@@ -145,6 +193,170 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
               : const Icon(Icons.request_quote_outlined, size: 20),
           const SizedBox(width: 10),
           Text(TestiAdmin.t('richiedi_pagamento')),
+        ]),
+      ),
+    );
+  }
+}
+
+/// gg.mm.aa da YYYY-MM-DD
+String _dataBreve(String iso) {
+  final p = iso.split('-');
+  return p.length == 3 ? '${p[2].padLeft(2, '0')}.${p[1].padLeft(2, '0')}.${p[0].substring(2)}' : iso;
+}
+
+/// Nota 510 V16: «Data pagamento» e «Modalita' pagamento» del form della spedizione del gestionale,
+/// per l'occasionale: stesse voci (tabella modalita_pagamento, in ordine di nome), stessa regola
+/// (insieme o nessuna, mai su una spedizione fatturata), stesso salvataggio lato server.
+class SchermataRegistraPagamento extends StatefulWidget {
+  const SchermataRegistraPagamento({super.key, required this.spedizioneId, required this.stato});
+
+  final int spedizioneId;
+  final Map<String, dynamic> stato;
+
+  @override
+  State<SchermataRegistraPagamento> createState() => _SchermataRegistraPagamentoState();
+}
+
+class _SchermataRegistraPagamentoState extends State<SchermataRegistraPagamento> {
+  late DateTime _data;
+  String? _modalita;
+  String _filtro = '';
+  String? _errore;
+  bool _invio = false;
+
+  List<Map<String, dynamic>> get _elenco =>
+      ((widget.stato['modalita'] as List?) ?? []).cast<Map<String, dynamic>>();
+
+  @override
+  void initState() {
+    super.initState();
+    _data = DateTime.tryParse('${widget.stato['data_pagamento'] ?? ''}') ?? DateTime.now();
+    final m = '${widget.stato['modalita_pagamento'] ?? ''}';
+    _modalita = m.isEmpty ? null : m;
+  }
+
+  String get _iso =>
+      '${_data.year}-${_data.month.toString().padLeft(2, '0')}-${_data.day.toString().padLeft(2, '0')}';
+
+  String _nome(String? id) => '${_elenco.where((m) => '${m['id']}' == id).firstOrNull?['nome'] ?? ''}';
+
+  Future<void> _salva() async {
+    if (_modalita == null) {
+      setState(() => _errore = TestiAdmin.t('manca_modalita'));
+      return;
+    }
+    final t = Testi.di(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        content: Text(
+            TestiAdmin.t('pagamento_domanda').replaceAll('{d}', _dataBreve(_iso)).replaceAll('{m}', _nome(_modalita)),
+            textAlign: TextAlign.center),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t.t('annulla'))),
+          ElevatedButton(onPressed: () => Navigator.pop(c, true), child: Text(TestiAdmin.t('salva_pagamento'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _invio = true);
+    try {
+      final r = await Api.registraPagamentoStaff(widget.spedizioneId, _iso, _modalita!);
+      final avviso = (r['data'] as Map?)?['avviso'];
+      if (!mounted) return;
+      if (avviso != null) {
+        setState(() => _errore = '$avviso');
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(TestiAdmin.t('pagamento_registrato'), textAlign: TextAlign.center)));
+      Navigator.pop(context, true);
+    } on ErroreApi catch (e) {
+      if (mounted) setState(() => _errore = e.messaggio ?? t.errore(e.codice));
+    } finally {
+      if (mounted) setState(() => _invio = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtro = _filtro.trim().toLowerCase();
+    final voci = _elenco.where((m) => filtro.isEmpty || '${m['nome']}'.toLowerCase().contains(filtro)).toList();
+    return Scaffold(
+      appBar: barraApp(context, titolo: TestiAdmin.t('pagamento_ricevuto')),
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(TestiAdmin.t('pagamento_spiegazione'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+              const SizedBox(height: 14),
+              InkWell(
+                onTap: () async {
+                  final scelto = await showDatePicker(
+                      context: context,
+                      initialDate: _data,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now().add(const Duration(days: 1)));
+                  if (scelto != null) setState(() => _data = scelto);
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                      labelText: TestiAdmin.t('data_pagamento'), prefixIcon: const Icon(Icons.event_outlined)),
+                  child: Text(_dataBreve(_iso)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                decoration: InputDecoration(
+                    labelText: TestiAdmin.t('modalita_pagamento'),
+                    hintText: TestiAdmin.t('cerca_modalita'),
+                    prefixIcon: const Icon(Icons.search)),
+                onChanged: (v) => setState(() => _filtro = v),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+              for (final m in voci)
+                RadioListTile<String>(
+                  dense: true,
+                  value: '${m['id']}',
+                  groupValue: _modalita,
+                  onChanged: (v) => setState(() {
+                    _modalita = v;
+                    _errore = null;
+                  }),
+                  title: Text('${m['nome']}'),
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_errore != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(_errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso)),
+                ),
+              if (_modalita != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('${_dataBreve(_iso)} · ${_nome(_modalita)}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700)),
+                ),
+              PulsanteInRilievo(
+                altezza: 48,
+                onPressed: _invio ? null : _salva,
+                child: _invio
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Text(TestiAdmin.t('salva_pagamento')),
+              ),
+            ]),
+          ),
         ]),
       ),
     );

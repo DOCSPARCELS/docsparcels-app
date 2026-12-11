@@ -646,6 +646,15 @@ class Api {
   static Future<Map<String, dynamic>> whatsappRichiestaPagamento(String fornitore, int id, String telefono) async =>
       _getCorpo('/api/wallet_pagamenti/$fornitore/$id/whatsapp?telefono=${Uri.encodeComponent(telefono)}');
 
+  /// Nota 510 V16: data e modalita' di pagamento (i due campi del form della spedizione), con
+  /// l'elenco delle modalita' del gestionale. Solo per le spedizioni senza codice cliente.
+  static Future<Map<String, dynamic>> pagamentoSpedizioneStaff(int id) async =>
+      ((await _getCorpo('/app/api/admin/spedizione/$id/pagamento'))['data'] as Map<String, dynamic>?) ?? {};
+
+  /// Nota 510 V16: registra il pagamento ricevuto (contanti, carta, bancomat...), come il form
+  static Future<Map<String, dynamic>> registraPagamentoStaff(int id, String data, String modalita) async =>
+      _postCorpo('/app/api/admin/spedizione/$id/pagamento', {'data_pagamento': data, 'modalita_pagamento': modalita});
+
   /// Nota 510 V10: come puo' essere pagata una spedizione non generata (popup di Genera del gestionale)
   static Future<Map<String, dynamic>> opzioniPagamentoStaff(int id) async =>
       ((await _getCorpo('/api/spedizione/$id/opzioni-pagamento'))['data'] as Map<String, dynamic>?) ?? {};
