@@ -565,8 +565,15 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       // Nota 530 V2 (staff): il fornitore scelto nel preventivo si salva nella bozza; se si e'
       // cambiato servizio si toglie. Solo fornitore e codice: non genera niente
       if (Api.staff && _bozzaId != null && (_fornitorePreventivo != null || _fornitoreNellaBozza)) {
-        await Api.fornitoreBozzaStaff(_bozzaId!, _fornitorePreventivo);
-        _fornitoreNellaBozza = _fornitorePreventivo != null;
+        try {
+          await Api.fornitoreBozzaStaff(_bozzaId!, _fornitorePreventivo);
+          _fornitoreNellaBozza = _fornitorePreventivo != null;
+        } on ErroreApi catch (_) {
+          // non salvato (es. server non ancora aggiornato): la scelta si toglie, il totale resta
+          // quello del listino, come lo salvera' il server; il fornitore si sceglie da «Fornitori»
+          _fornitorePreventivo = null;
+          _ricaricoFornitore = 0;
+        }
       }
       return true;
     } on ErroreApi catch (e) {
