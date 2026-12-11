@@ -16,13 +16,14 @@ import 'testi_admin.dart';
 /// Nota 510 V12: come nel gestionale, un riquadro per servizio con dentro le card dei suoi
 /// fornitori. I dati sono gli stessi del gestionale (gia' raggruppati per servizio dal server):
 /// servizi dal prezzo di vendita piu' basso (renderizzaBoxServizi), card dal prezzo d'acquisto
-/// piu' basso (renderTariffeCompatte). Il servizio della spedizione e' aperto e segnato.
+/// piu' basso (renderTariffeCompatte). Il servizio della spedizione e' segnato.
+/// Nota 510 V13: all'inizio tutti i servizi chiusi; si aprono e si chiudono con un tocco.
 class SchermataFornitori extends StatefulWidget {
   const SchermataFornitori({super.key, required this.spedizioneId, required this.generata, this.servizio});
 
   final int spedizioneId;
 
-  /// Nome del servizio della spedizione (quello del gestionale), per aprirne il riquadro
+  /// Nome del servizio della spedizione (quello del gestionale), per segnarne il riquadro
   final String? servizio;
 
   /// Spedizione gia' generata: le card si vedono, ma non si conferma piu'
@@ -36,9 +37,7 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
   /// (id del servizio, card)
   List<(String, Map<String, dynamic>)> _card = [];
 
-  /// Nota 510 V12: i riquadri dei servizi, nell'ordine del gestionale
-  List<_Servizio> _servizi = [];
-  final Set<String> _aperti = {};
+  Map<String, dynamic> _perServizio = {};
   String? _salvateIl;
   bool _attesa = true;
   bool _invio = false;
@@ -59,40 +58,16 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
     try {
       final r = await Api.quotazioniFornitori(widget.spedizioneId);
       final per = ((r['tariffe_per_servizio'] as Map?) ?? {}).cast<String, dynamic>();
-      final servizi = <_Servizio>[];
-      for (final e in per.entries) {
-        final card = ((e.value as List?) ?? []).cast<Map<String, dynamic>>().toList();
-        if (card.isEmpty) continue;
-        // dentro il riquadro: dal prezzo d'acquisto piu' basso, come nel gestionale
-        card.sort((a, b) => _num(a['prezzo']).compareTo(_num(b['prezzo'])));
-        final primo = card.first;
-        servizi.add(_Servizio(
-          id: e.key,
-          nome: '${primo['servizio_interno'] ?? ''}'.trim(),
-          colore: StrisciaServizio.daTesto(primo['servizio_colore']),
-          vendita: primo['tariffa_vendita'],
-          card: card,
-        ));
-      }
-      // i riquadri: dal prezzo di vendita piu' basso, come i box del gestionale
-      servizi.sort((a, b) => _num(a.vendita).compareTo(_num(b.vendita)));
       final card = <(String, Map<String, dynamic>)>[
-        for (final sv in servizi)
-          for (final c in sv.card) (sv.id, c),
+        for (final e in per.entries)
+          for (final c in ((e.value as List?) ?? []).cast<Map<String, dynamic>>()) (e.key, c),
       ];
-      final scelta = card.where((c) => c.$2['scelta'] == true || c.$2['scelta'] == 1).firstOrNull;
-      final proprio = servizi.where(_dellaSpedizione).firstOrNull;
       if (!mounted) return;
       setState(() {
-        _servizi = servizi;
+        _perServizio = per;
         _card = card;
         _salvateIl = r['salvate_il'] as String?;
-        _scelta = scelta?.$2;
-        _aperti
-          ..clear()
-          ..addAll([if (proprio != null) proprio.id, if (scelta != null) scelta.$1]);
-        // servizio della spedizione non trovato e nessuna scelta: tutto aperto
-        if (_aperti.isEmpty) _aperti.addAll(servizi.map((s) => s.id));
+        _scelta = card.where((c) => c.$2['scelta'] == true || c.$2['scelta'] == 1).firstOrNull?.$2;
       });
     } on ErroreApi catch (e) {
       if (mounted) setState(() => _errore = e.messaggio ?? TestiAdmin.t('errore_caricamento'));
@@ -100,16 +75,6 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
       if (mounted) setState(() => _attesa = false);
     }
   }
-
-  String _quanti(_Servizio s) =>
-      TestiAdmin.t(s.card.length == 1 ? 'fornitori_1' : 'fornitori_n').replaceAll('{n}', '${s.card.length}');
-
-  bool _dellaSpedizione(_Servizio s) =>
-      (widget.servizio ?? '').trim().isNotEmpty && s.nome.toLowerCase() == widget.servizio!.trim().toLowerCase();
-
-  static num _num(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
-
-  String _euro(dynamic v) => SchermataProfiloState.euro(_num(v), 'it');
 
   /// Conferma: salva il fornitore scelto e genera la spedizione col fornitore (come «Genera»)
   Future<void> _conferma() async {
@@ -197,17 +162,95 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                               child: Text('${TestiAdmin.t('calcolate_il')} ${Api.dataBreve(_salvateIl!)}',
                                   style: TextStyle(color: spedizioniTenue(context), fontSize: 13)),
                             ),
-                          for (final sv in _servizi) ...[_riquadroServizio(sv), const SizedBox(height: 16)],
+                          ElencoServiziFornitori(
+                            perServizio: _perServizio,
+                            servizioProprio: widget.servizio,
+                            scelta: _scelta,
+                            onScegli: widget.generata || !HomeStaff.puoGenerare ? null : (c) => setState(() => _scelta = c),
+                          ),
                         ]),
                       ),
       );
+}
 
-  /// Nota 510 V12: riquadro di un servizio, come il box del gestionale: nome col suo colore e
-  /// prezzo di vendita in testa, le card dei fornitori dentro. Si apre e si chiude toccando la testa.
+/// Nota 510 V12/V13: i servizi coi loro fornitori, come i box del gestionale. Lo usano la schermata
+/// Fornitori (Da confermare, Spedizioni, Trova) e il Preventivo dello staff.
+/// - Servizi dal prezzo di vendita piu' basso (renderizzaBoxServizi), card dal prezzo d'acquisto
+///   piu' basso (renderTariffeCompatte), nome e colore dalla tabella servizi del gestionale.
+/// - All'inizio tutti chiusi: una riga per servizio col nome, quanti fornitori e la vendita (quella
+///   della card scelta, se c'e', altrimenti la piu' bassa). Un tocco apre, un altro chiude.
+/// - Piu' servizi possono restare aperti insieme: sul telefono si confrontano senza riaprire.
+class ElencoServiziFornitori extends StatefulWidget {
+  const ElencoServiziFornitori(
+      {super.key, required this.perServizio, this.servizioProprio, this.scelta, this.onScegli, this.nomi = const {}});
+
+  /// tariffe_per_servizio del gestionale: id del servizio -> card
+  final Map<String, dynamic> perServizio;
+
+  /// Nome del servizio della spedizione: il suo riquadro e' segnato
+  final String? servizioProprio;
+  final Map<String, dynamic>? scelta;
+
+  /// null = le card non si scelgono (si guardano soltanto)
+  final void Function(Map<String, dynamic>)? onScegli;
+
+  /// id -> (nome, colore, vendita) del servizio quando le card non li portano (Preventivo)
+  final Map<String, Map<String, dynamic>> nomi;
+
+  @override
+  State<ElencoServiziFornitori> createState() => _ElencoServiziFornitoriState();
+}
+
+class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
+  final Set<String> _aperti = {};
+
+  static num _num(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+
+  String _euro(dynamic v) => SchermataProfiloState.euro(_num(v), 'it');
+
+  List<_Servizio> get _servizi {
+    final servizi = <_Servizio>[];
+    for (final e in widget.perServizio.entries) {
+      final card = ((e.value as List?) ?? []).cast<Map<String, dynamic>>().toList();
+      if (card.isEmpty) continue;
+      // dentro il riquadro: dal prezzo d'acquisto piu' basso, come nel gestionale
+      card.sort((a, b) => _num(a['prezzo']).compareTo(_num(b['prezzo'])));
+      final primo = card.first;
+      final altro = widget.nomi[e.key] ?? const {};
+      final vendite = card.map((c) => c['tariffa_vendita']).where((v) => v != null && _num(v) > 0).toList();
+      final minima = vendite.isEmpty ? altro['vendita'] : vendite.reduce((a, b) => _num(a) <= _num(b) ? a : b);
+      final scelta = card.where((c) => identical(c, widget.scelta)).firstOrNull;
+      servizi.add(_Servizio(
+        id: e.key,
+        nome: '${primo['servizio_interno'] ?? altro['nome'] ?? ''}'.trim(),
+        colore: StrisciaServizio.daTesto(primo['servizio_colore'] ?? altro['colore']),
+        vendita: scelta?['tariffa_vendita'] ?? minima,
+        card: card,
+      ));
+    }
+    // i riquadri: dal prezzo di vendita piu' basso, come i box del gestionale
+    servizi.sort((a, b) => _num(a.vendita).compareTo(_num(b.vendita)));
+    return servizi;
+  }
+
+  bool _proprio(_Servizio s) =>
+      (widget.servizioProprio ?? '').trim().isNotEmpty &&
+      s.nome.toLowerCase() == widget.servizioProprio!.trim().toLowerCase();
+
+  String _quanti(_Servizio s) =>
+      TestiAdmin.t(s.card.length == 1 ? 'fornitori_1' : 'fornitori_n').replaceAll('{n}', '${s.card.length}');
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final sv in _servizi) ...[_riquadroServizio(sv), const SizedBox(height: 10)],
+      ]);
+
   Widget _riquadroServizio(_Servizio sv) {
     final aperto = _aperti.contains(sv.id);
-    final proprio = _dellaSpedizione(sv);
+    final proprio = _proprio(sv);
     final tenue = spedizioniTenue(context);
+    final haScelta = sv.card.any((c) => identical(c, widget.scelta));
     final testa = InkWell(
       onTap: () => setState(() => aperto ? _aperti.remove(sv.id) : _aperti.add(sv.id)),
       child: Row(children: [
@@ -216,43 +259,55 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(sv.nome.isEmpty ? '-' : sv.nome,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.colori.testo)),
             Text(
-                proprio
-                    ? '${TestiAdmin.t('servizio_spedizione')} · ${_quanti(sv)}'
-                    : _quanti(sv),
-                style: TextStyle(fontSize: 12, color: proprio ? Stile.verdeTesto : tenue,
-                    fontWeight: proprio ? FontWeight.w600 : FontWeight.w400)),
+                [
+                  if (proprio) TestiAdmin.t('servizio_spedizione'),
+                  _quanti(sv),
+                  if (haScelta) TestiAdmin.t('scelta'),
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    color: proprio || haScelta ? Stile.verdeTesto : tenue,
+                    fontWeight: proprio || haScelta ? FontWeight.w600 : FontWeight.w400)),
           ]),
         ),
+        const SizedBox(width: 8),
         Text(sv.vendita == null ? '' : _euro(sv.vendita),
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Stile.verdeTesto)),
-        const SizedBox(width: 4),
         Icon(aperto ? Icons.expand_less : Icons.expand_more, color: tenue),
       ]),
     );
-    final riquadro = DecoratedBox(
+    return DecoratedBox(
       // il servizio della spedizione ha il bordo del suo colore, come il box scelto del gestionale
       decoration: BoxDecoration(
           borderRadius: Stile.angoli, border: Border.all(color: proprio ? sv.colore : Colors.transparent, width: 2)),
       child: SpedizioniCard(
         fascia: testa,
-        child: aperto
-            ? Column(children: [
-                for (var i = 0; i < sv.card.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: tenue.withValues(alpha: 0.25)),
-                  _rigaFornitore(sv.card[i]),
-                ],
-              ])
-            : const SizedBox.shrink(),
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: aperto
+              ? Column(children: [
+                  for (var i = 0; i < sv.card.length; i++) ...[
+                    if (i > 0) Divider(height: 1, color: tenue.withValues(alpha: 0.25)),
+                    _rigaFornitore(sv.card[i], sv.vendita),
+                  ],
+                ])
+              : const SizedBox(width: double.infinity),
+        ),
       ),
     );
-    // gli altri servizi un po' attenuati finche' sono chiusi, come i box del gestionale
-    return Opacity(opacity: proprio || aperto ? 1 : 0.8, child: riquadro);
   }
 
-  Widget _rigaFornitore(Map<String, dynamic> c) {
-    final scelta = identical(c, _scelta);
+  /// [venditaServizio]: se la card non ha la sua vendita (Preventivo) vale quella del servizio,
+  /// come nel box del gestionale
+  Widget _rigaFornitore(Map<String, dynamic> c, dynamic venditaServizio) {
+    final scelta = identical(c, widget.scelta);
     final tenue = spedizioniTenue(context);
     final logo = '${c['logo_url'] ?? ''}';
     final tempi = '${c['tempi'] ?? ''}'.trim();
@@ -260,28 +315,30 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(etichetta, style: TextStyle(fontSize: 11, color: tenue)),
           Text(valore == null ? '-' : _euro(valore),
-              style: TextStyle(fontSize: forte ? 16 : 14, fontWeight: forte ? FontWeight.w700 : FontWeight.w500,
+              style: TextStyle(fontSize: forte ? 15 : 13, fontWeight: forte ? FontWeight.w700 : FontWeight.w500,
                   color: forte ? Stile.verdeTesto : context.colori.testo)),
         ]);
     return InkWell(
-      onTap: widget.generata || !HomeStaff.puoGenerare ? null : () => setState(() => _scelta = c),
+      onTap: widget.onScegli == null ? null : () => widget.onScegli!(c),
       child: Container(
         // la card scelta ha il bordo verde, come nel gestionale
         decoration: BoxDecoration(
             borderRadius: Stile.angoli,
             border: Border.all(color: scelta ? Stile.verde : Colors.transparent, width: 2),
             color: scelta ? Stile.verde.withValues(alpha: 0.08) : null),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           if (logo.startsWith('http') || logo.startsWith('/'))
             Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 10),
               child: Image.network(logo.startsWith('/') ? Api.indirizzo(logo) : logo,
-                  width: 44, height: 28, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(width: 44)),
+                  width: 40, height: 26, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(width: 40)),
             ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${c['corriere'] ?? c['vettore'] ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.colori.testo)),
               if ('${c['servizio'] ?? ''}'.trim().isNotEmpty)
                 Text('${c['servizio']}', style: TextStyle(fontSize: 12, color: tenue)),
@@ -291,9 +348,10 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Stile.verdeTesto)),
             ]),
           ),
+          const SizedBox(width: 6),
           cifra(TestiAdmin.t('acquisto'), c['prezzo']),
-          const SizedBox(width: 14),
-          cifra(TestiAdmin.t('vendita'), c['tariffa_vendita'], forte: true),
+          const SizedBox(width: 10),
+          cifra(TestiAdmin.t('vendita'), c['tariffa_vendita'] ?? venditaServizio, forte: true),
         ]),
       ),
     );

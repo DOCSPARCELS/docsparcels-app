@@ -625,6 +625,11 @@ class Api {
           as Map<String, dynamic>?) ??
       {};
 
+  /// Nota 510 V13: card dei fornitori per il preventivo dello staff, lo stesso indirizzo del form
+  /// del preventivo del gestionale (chiede i prezzi ai corrieri; senza preventivo_id non salva).
+  static Future<Map<String, dynamic>> fornitoriPreventivoStaff(Map<String, dynamic> dati) async =>
+      _postCorpo('/api/preventivo/tariffe_corriere', dati, tempo: const Duration(seconds: 90));
+
   /// Nota 510 V10: come puo' essere pagata una spedizione non generata (popup di Genera del gestionale)
   static Future<Map<String, dynamic>> opzioniPagamentoStaff(int id) async =>
       ((await _getCorpo('/api/spedizione/$id/opzioni-pagamento'))['data'] as Map<String, dynamic>?) ?? {};

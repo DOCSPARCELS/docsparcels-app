@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../admin/fornitori.dart';
 import '../admin/per_cliente.dart';
+import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
@@ -96,6 +98,12 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   Set<String> _mancanti = {};
   String? _errore;
   bool _attesa = false;
+
+  /// Nota 510 V13: staff, i fornitori di ogni servizio (stesso indirizzo del gestionale)
+  Map<String, dynamic>? _fornitori;
+  bool _fornitoriAttesa = false;
+  String? _fornitoriErrore;
+  int _giroFornitori = 0;
 
   /// Nota 434 V6: azienda (0) o privato (1), come nella nuova spedizione, cosi' il prezzo e' lo stesso
   int? _residenziale;
@@ -310,6 +318,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         ];
         if (tariffe.isEmpty) _errore = testi.t('errore_nessuna_tariffa');
       });
+      if (Api.staff && !widget.pubblico && tariffe.isNotEmpty) _caricaFornitori(dati, tariffe);
       if (tariffe.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final destinazione = _chiaveTariffe.currentContext;
@@ -326,6 +335,76 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     }
   }
 
+  /// Nota 510 V13: le card dei fornitori di ogni servizio, come nel form del preventivo del
+  /// gestionale (POST /api/preventivo/tariffe_corriere, stessi campi; senza preventivo_id non salva
+  /// niente). ATTENZIONE: il gestionale chiede i prezzi ai corrieri in quel momento.
+  Future<void> _caricaFornitori(Map<String, dynamic> dati, List<Map<String, dynamic>> tariffe) async {
+    final giro = ++_giroFornitori;
+    setState(() {
+      _fornitori = null;
+      _fornitoriErrore = null;
+      _fornitoriAttesa = true;
+    });
+    try {
+      final colli = (dati['colli'] as List).cast<Map<String, dynamic>>();
+      final r = await Api.fornitoriPreventivoStaff({
+        'servizi_ids': [for (final t in tariffe) t['id']],
+        'servizi': [
+          for (final t in tariffe) {'id': t['id'], 'nome': t['nome'], 'tariffa_base': t['tariffa'] ?? t['nolo']}
+        ],
+        'mitt_cap': dati['mitt_cap'],
+        'mitt_citta': dati['mitt_citta'],
+        'mitt_codice_nazione': dati['mitt_codice_nazione'],
+        'dest_cap': dati['dest_cap'],
+        'dest_citta': dati['dest_citta'],
+        'dest_codice_nazione': dati['dest_codice_nazione'],
+        'tipo_spedizione': _tipologiaDaUsare == _tipologiaDocumenti ? 'DOCS' : 'PKG',
+        'residenziale_radio': _residenziale == true ? 1 : 0,
+        'fatturazione': 1,
+        'mitt_codice_cliente': Api.perCliente == SchermataSceltaCliente.codiceOccasionale ? '' : (Api.perCliente ?? ''),
+        'colli_form': [
+          for (final c in colli)
+            {
+              'peso': c['peso'],
+              'lunghezza': c['lunghezza'],
+              'larghezza': c['larghezza'],
+              'altezza': c['altezza'],
+              'imballaggio': c['imballaggio'],
+            }
+        ],
+      });
+      if (!mounted || giro != _giroFornitori) return;
+      setState(() => _fornitori = ((r['tariffe_per_servizio'] as Map?) ?? {}).cast<String, dynamic>());
+    } on ErroreApi catch (e) {
+      if (mounted && giro == _giroFornitori) {
+        setState(() => _fornitoriErrore = e.messaggio ?? TestiAdmin.t('errore_caricamento'));
+      }
+    } finally {
+      if (mounted && giro == _giroFornitori) setState(() => _fornitoriAttesa = false);
+    }
+  }
+
+  /// Nota 510 V13: sezione «Fornitori» del preventivo dello staff
+  List<Widget> _sezioneFornitori(Testi testi) {
+    if (!Api.staff || widget.pubblico) return const [];
+    final nomi = {
+      for (final t in _tariffe ?? const <Map<String, dynamic>>[])
+        '${t['id']}': {'nome': t['nome'], 'colore': t['colore'], 'vendita': t['totale']},
+    };
+    return [
+      const SizedBox(height: 20),
+      _titolo(TestiAdmin.t('fornitori')),
+      if (_fornitoriAttesa)
+        const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: CircularProgressIndicator()))
+      else if (_fornitoriErrore != null)
+        Text(_fornitoriErrore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso))
+      else if (_fornitori == null || _fornitori!.isEmpty)
+        Text(TestiAdmin.t('nessuna_card_fornitori'), textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio))
+      else
+        ElencoServiziFornitori(perServizio: _fornitori!, nomi: nomi),
+    ];
+  }
+
   /// I dati sono cambiati: le tariffe mostrate non valgono piu'.
   void _cambiato() {
     if (_tariffe != null || _errore != null || _mancanti.isNotEmpty) {
@@ -334,6 +413,10 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         _tariffaScelta = null;
         _errore = null;
         _mancanti = {};
+        _fornitori = null;
+        _fornitoriErrore = null;
+        _fornitoriAttesa = false;
+        _giroFornitori++;
       });
     }
   }
@@ -786,6 +869,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               const SizedBox(height: 12),
               KeyedSubtree(key: _chiaveTariffe, child: _titolo(testi.t('tariffe'))),
               for (final t in _tariffe!) _tariffa(testi, t),
+              ..._sezioneFornitori(testi),
               // Nota 434 V7: senza accesso valgono i prezzi pubblici. Nota 434 V20: niente pulsante unico
               // sotto (si spedisce dal box toccato); «Accedi» e' nel menu in basso
               if (widget.pubblico) ...[
