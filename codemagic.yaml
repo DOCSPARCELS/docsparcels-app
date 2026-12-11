@@ -74,6 +74,64 @@ workflows:
         release_type: AFTER_APPROVAL
         cancel_previous_submissions: true
 
+  # Nota 510 V22: versione di PROVA per l'iPhone di Luca, collegata al sito di prova
+  # (https://prova.docsparcels.com). Va SOLO su TestFlight: niente revisione, niente App Store.
+  # Si avvia a mano dal sito di Codemagic, dal ramo nota-510-admin. Sull'iPhone sostituisce l'app
+  # dello store; per tornare a quella vera basta reinstallarla dall'App Store.
+  ios-prova:
+    name: iPhone prova (TestFlight interno)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: codemagic_asc
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - firebase
+        - ios_firma
+      vars:
+        APP_STORE_APPLE_ID: "6837154046"   # numero dell'app in App Store Connect
+        SERVER_PROVA: "https://prova.docsparcels.com"
+    scripts:
+      - name: File di Firebase (solo durante la compilazione, mai nel repository)
+        script: |
+          echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+      - name: Librerie dell'app
+        script: |
+          flutter pub get
+      - name: Prove automatiche
+        script: |
+          flutter test
+      - name: Firma dell'app (certificato e profilo App Store creati se mancano)
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "com.docsparcels.app" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Compilazione per iPhone collegata al sito di prova (numero di build = ultimo in App Store Connect + 1)
+        script: |
+          VERSIONE_APP=$(grep '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')
+          ULTIMA=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          echo "Versione $VERSIONE_APP, build $((ULTIMA + 1)), server $SERVER_PROVA"
+          flutter build ipa --release \
+            --build-name="$VERSIONE_APP" \
+            --build-number=$((ULTIMA + 1)) \
+            --dart-define=SERVER="$SERVER_PROVA" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Solo TestFlight. Niente submit_to_app_store, release_type o cancel_previous_submissions:
+        # questa build non va mai in revisione ne' in vendita.
+        submit_to_testflight: true
+        # Niente beta_groups: i tester interni (gli utenti del team App Store Connect) la vedono gia'
+        # in TestFlight; un gruppo esterno la manderebbe alla revisione beta di Apple.
+
   android-play-store:
     name: Android per il Play Store
     instance_type: mac_mini_m2
