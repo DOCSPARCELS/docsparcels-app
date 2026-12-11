@@ -295,7 +295,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
               ? Column(children: [
                   for (var i = 0; i < sv.card.length; i++) ...[
                     if (i > 0) Divider(height: 1, color: tenue.withValues(alpha: 0.25)),
-                    _rigaFornitore(sv.card[i], sv.vendita),
+                    _rigaFornitore(sv.card[i], sv.vendita, _num(sv.card.first['prezzo'])),
                   ],
                 ])
               : const SizedBox(width: double.infinity),
@@ -306,10 +306,22 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
 
   /// [venditaServizio]: se la card non ha la sua vendita (Preventivo) vale quella del servizio,
   /// come nel box del gestionale
-  Widget _rigaFornitore(Map<String, dynamic> c, dynamic venditaServizio) {
+  ///
+  /// Nota 510 V15: logo e titolo del corriere che porta il pacco (resolveCarrierLogo del gestionale);
+  /// per gli aggregatori sotto «servizio · tramite <fornitore>». [costoMin]: la card piu' economica
+  /// del servizio, per la differenza di costo del gestionale (calcolaRicaricoFornitore).
+  Widget _rigaFornitore(Map<String, dynamic> c, dynamic venditaServizio, num costoMin) {
     final scelta = identical(c, widget.scelta);
     final tenue = spedizioniTenue(context);
-    final logo = '${c['logo_url'] ?? ''}';
+    final corriere = CorriereCard.di(c);
+    final logo = corriere.logo;
+    final fornitore = '${c['corriere'] ?? c['vettore'] ?? ''}'.trim();
+    final servizio = '${c['servizio'] ?? ''}'.trim();
+    final tramite = corriere.tramite ? TestiAdmin.t('tramite').replaceAll('{f}', CorriereCard.nomeFornitore(fornitore)) : '';
+    final sottotitolo = [if (servizio.isNotEmpty) servizio, if (tramite.isNotEmpty) tramite].join(' · ');
+    // gestionale: +€ (costo della card - costo della piu' economica) sul totale, in arancio
+    final costo = _num(c['prezzo']);
+    final ricarico = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
     final tempi = '${c['tempi'] ?? ''}'.trim();
     Widget cifra(String etichetta, dynamic valore, {bool forte = false}) =>
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -336,12 +348,14 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
             ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${c['corriere'] ?? c['vettore'] ?? ''}',
+              Text(corriere.tramite ? corriere.nome : fornitore,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.colori.testo)),
-              if ('${c['servizio'] ?? ''}'.trim().isNotEmpty)
-                Text('${c['servizio']}', style: TextStyle(fontSize: 12, color: tenue)),
+              if (sottotitolo.isNotEmpty) Text(sottotitolo, style: TextStyle(fontSize: 12, color: tenue)),
+              if (ricarico > 0)
+                Text(TestiAdmin.t('sul_totale').replaceAll('{e}', _euro(ricarico)),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: CorriereCard.arancio)),
               if (tempi.isNotEmpty) Text(tempi, style: TextStyle(fontSize: 12, color: tenue)),
               if (scelta)
                 Text(TestiAdmin.t('scelta'),
@@ -368,3 +382,89 @@ class _Servizio {
   final dynamic vendita;
   final List<Map<String, dynamic>> card;
 }
+
+/// Nota 510 V15: il corriere vero di una card dei fornitori, con la stessa regola del gestionale
+/// (resolveCarrierLogo in custom-form-servizi.js): prima il nome del fornitore, poi codice e nome
+/// del servizio; International Plus di Poste e' DHL solo dove consegna DHL (rete_consegna).
+class CorriereCard {
+  const CorriereCard(this.nome, this.logo, {this.tramite = false});
+
+  final String nome;
+  final String logo;
+
+  /// vero se il pacco lo porta un corriere diverso dal fornitore (aggregatore)
+  final bool tramite;
+
+  /// colore della differenza di costo nel gestionale (badge «+€ sul totale»)
+  static const arancio = Color(0xFFFFA726);
+
+  static const _l = '/static/img/corrieri/';
+
+  // (parola cercata, nome del corriere, logo): nell'ordine del gestionale
+  static const _dalFornitore = [
+    ('BRT', 'BRT', 'brt.png'),
+    ('DPD', 'DPD', 'dpd.png'),
+    ('UPS', 'UPS', 'ups.png'),
+    ('DHL', 'DHL', 'dhl.png'),
+    ('FEDEX', 'FedEx', 'fedex.png'),
+    ('SDA', 'Poste Italiane', 'poste_italiane.png'),
+    ('POSTE', 'Poste Italiane', 'poste_italiane.png'),
+    ('INPOST', 'InPost', 'inpost.png'),
+  ];
+  static const _dalServizio = [
+    ('DPD', 'DPD', 'dpd.png'),
+    ('BRT', 'BRT', 'brt.png'),
+    ('UPS', 'UPS', 'ups.png'),
+    ('DHL', 'DHL', 'dhl.png'),
+    ('FEDEX', 'FedEx', 'fedex.png'),
+    ('INPOST', 'InPost', 'inpost.png'),
+    ('POSTNL', 'PostNL', 'postnl.png'),
+    ('SEUR', 'SEUR', 'seur.png'),
+    ('CORREOS', 'Correos', 'correos.png'),
+    ('SDA', 'Poste Italiane', 'poste_italiane.png'),
+    ('POSTE', 'Poste Italiane', 'poste_italiane.png'),
+    ('TNT', 'TNT', 'fedex.png'), // TNT e' FedEx: nel gestionale ha il logo FedEx
+  ];
+
+  /// Nomi dei fornitori scritti come nel gestionale
+  static const _nomiFornitori = {
+    'SPEDIREPRO': 'SpedirePro',
+    'SPEDIRE PRO': 'SpedirePro',
+    'SPEDIAMOPRO': 'SpediamoPro',
+    'MONDOSPEDIZIONI': 'MondoSpedizioni',
+    'MONDO SPEDIZIONI': 'MondoSpedizioni',
+    'PACKLINK': 'Packlink',
+    'EASY RIDER': 'EasyRider',
+    'EASYRIDER': 'EasyRider',
+    'CARGO': 'Cargo',
+    'KUEHNE NAGEL': 'Kuehne+Nagel',
+  };
+
+  static String nomeFornitore(String f) => _nomiFornitori[f.trim().toUpperCase()] ?? f;
+
+  static CorriereCard di(Map<String, dynamic> c) {
+    final corriere = '${c['corriere'] ?? ''}'.toUpperCase();
+    final sc = '${c['fornitore_service_code'] ?? ''}'.toUpperCase();
+    final sn = '${c['servizio_fornitore'] ?? c['nome_servizio'] ?? c['servizio'] ?? ''}'.toUpperCase();
+    final ripiego = '${c['logo_url'] ?? ''}';
+    if (sc.contains('POSTE_DHL_INT')) {
+      return c['rete_consegna'] == 'POSTE'
+          ? const CorriereCard('Poste Italiane', '${_l}poste_italiane.png', tramite: true)
+          : const CorriereCard('DHL', '${_l}dhl.png', tramite: true);
+    }
+    for (final (parola, nome, logo) in _dalFornitore) {
+      if (corriere.contains(parola)) return CorriereCard(nome, '$_l$logo');
+    }
+    for (final (parola, nome, logo) in _dalServizio) {
+      if (sc.contains(parola) || sn.contains(parola)) return CorriereCard(nome, '$_l$logo', tramite: true);
+    }
+    // il vettore salvato con la quotazione (Cargo: Kuehne Nagel), se diverso dal fornitore
+    final vettore = '${c['vettore'] ?? ''}'.trim();
+    if (vettore.isNotEmpty && vettore.toUpperCase() != corriere.trim()) {
+      final kn = vettore.toUpperCase().contains('KUEHNE');
+      return CorriereCard(kn ? 'Kuehne+Nagel' : vettore, kn ? '${_l}kuehne_nagel.png' : ripiego, tramite: true);
+    }
+    return CorriereCard('${c['corriere'] ?? ''}', ripiego);
+  }
+}
+

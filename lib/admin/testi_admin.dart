@@ -67,6 +67,8 @@ class TestiAdmin {
     'fornitori_n': '{n} fornitori',
     'fornitori_1': '1 fornitore',
     'occasionale': 'Occasionale',
+    'tramite': 'tramite {f}',
+    'sul_totale': '+{e} sul totale',
     'richiesta_pagamento': 'Richiesta di pagamento',
     'fornitore_pagamento': 'Come paga',
     'carta_link': 'carta, link di pagamento',
