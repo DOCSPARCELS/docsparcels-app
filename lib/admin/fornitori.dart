@@ -241,6 +241,9 @@ class ElencoServiziFornitori extends StatefulWidget {
 class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
   final Set<String> _aperti = {};
 
+  /// Nota 510 V24: card col «Dettaglio costi» aperto
+  final Set<Map<String, dynamic>> _costiAperti = Set.identity();
+
   /// scelta locale quando il genitore non la tiene (Preventivo)
   Map<String, dynamic>? _locale;
 
@@ -411,7 +414,9 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
               style: TextStyle(fontSize: forte ? 15 : 13, fontWeight: forte ? FontWeight.w700 : FontWeight.w500,
                   color: forte ? Stile.verdeTesto : context.colori.testo)),
         ]);
-    return InkWell(
+    final voci = vociCosti(c);
+    final costiAperti = _costiAperti.contains(c);
+    final scheda = InkWell(
       onTap: () => _tocca(c),
       child: Container(
         // la card scelta ha il bordo verde, come nel gestionale
@@ -449,7 +454,72 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
         ]),
       ),
     );
+    if (voci.isEmpty) return scheda;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      scheda,
+      // Nota 510 V24: il «Dettaglio Costi» del gestionale (suggerimento al passaggio del mouse),
+      // qui col collapse: le voci del fornitore nel loro ordine e il Totale
+      InkWell(
+        onTap: () => setState(() => costiAperti ? _costiAperti.remove(c) : _costiAperti.add(c)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(60, 0, 10, 6),
+          child: Row(children: [
+            Text(TestiAdmin.t('dettaglio_costi'),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Stile.verdeTesto)),
+            Icon(costiAperti ? Icons.expand_less : Icons.expand_more, size: 18, color: Stile.verdeTesto),
+          ]),
+        ),
+      ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        alignment: Alignment.topCenter,
+        child: costiAperti
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(60, 0, 10, 10),
+                child: Column(children: [
+                  for (final (descrizione, importo) in voci)
+                    _rigaCosto(descrizione, importo, tenue),
+                  Divider(height: 8, color: tenue.withValues(alpha: 0.4)),
+                  _rigaCosto(TestiAdmin.t('totale'), voci.fold<num>(0, (a, v) => a + v.$2), tenue, forte: true),
+                ]),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    ]);
   }
+
+  Widget _rigaCosto(String descrizione, num importo, Color tenue, {bool forte = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(children: [
+          Expanded(
+            child: Text(descrizione,
+                style: TextStyle(fontSize: 12, color: forte ? context.colori.testo : tenue,
+                    fontWeight: forte ? FontWeight.w700 : FontWeight.w400)),
+          ),
+          Text(_euro(importo),
+              style: TextStyle(fontSize: 12, color: context.colori.testo,
+                  fontWeight: forte ? FontWeight.w700 : FontWeight.w500)),
+        ]),
+      );
+}
+
+/// Nota 510 V24: voci del «Dettaglio Costi» di una card, come mostraTooltipBreakdown del gestionale
+/// (custom-form-servizi.js): il breakdown del fornitore nel suo ordine, descrizione (o name) e
+/// importo (o amount), senza la riga TOTALE del fornitore (il Totale e' la somma delle voci).
+/// Senza breakdown nessun dettaglio, come nel gestionale.
+List<(String, num)> vociCosti(Map<String, dynamic> c) {
+  final dettaglio = c['breakdown'];
+  if (dettaglio is! List) return const [];
+  final voci = <(String, num)>[];
+  for (final v in dettaglio) {
+    if (v is! Map) continue;
+    final descrizione = '${v['descrizione'] ?? v['name'] ?? ''}'.trim();
+    if (descrizione.toUpperCase() == 'TOTALE') continue;
+    final grezzo = v['importo'] ?? v['amount'];
+    final importo = grezzo is num ? grezzo : num.tryParse('${grezzo ?? ''}') ?? 0;
+    voci.add((descrizione, importo));
+  }
+  return voci;
 }
 
 /// Nota 510 V12: un servizio coi suoi fornitori (un box del gestionale)

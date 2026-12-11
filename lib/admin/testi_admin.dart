@@ -102,6 +102,8 @@ class TestiAdmin {
     'occasionale_pagamento': 'Spedizione senza codice cliente: si chiede il pagamento come nel gestionale',
     'occasionale_spiegazione': 'Senza codice cliente: listini predefiniti, come nel gestionale',
     'acquisto': 'Acquisto',
+    // Nota 510 V24: «Dettaglio Costi» delle card del gestionale
+    'dettaglio_costi': 'Dettaglio costi',
     'vendita': 'Vendita',
     'conferma': 'Conferma',
     'conferma_domanda': 'Confermi la spedizione con questo fornitore? Si crea l\'etichetta vera.',
