@@ -178,6 +178,35 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     return '€ ${valore < 0 ? '-' : ''}$intero$decimali${parti[1]}';
   }
 
+  /// Nota 540: uscita del cliente dalla home, con la stessa domanda del profilo («Il mio profilo»)
+  Future<void> _esciCliente() async {
+    final t = Testi.di(context);
+    final si = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        content: Text(t.t('conferma_uscita'), textAlign: TextAlign.center),
+        actions: [
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(t.t('no')),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: ElevatedButton(onPressed: () => Navigator.pop(c, true), child: Text(t.t('si')))),
+          ]),
+        ],
+      ),
+    );
+    if (si != true || !mounted) return;
+    await Api.esci();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const SchermataEntrata()), (_) => false);
+  }
+
   Future<void> _apri(Widget schermata) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => schermata));
     // credito, ultima spedizione e nome possono essere cambiati
@@ -543,6 +572,16 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                       label: Text(numero > 99 ? '99+' : '$numero'),
                       child: const Icon(Symbols.notifications, color: Colors.white, size: 26),
                     ),
+                  ),
+                ),
+                if (!widget.staff) const SizedBox(width: 24),
+                // Nota 540: freccia di uscita anche nella home, con la conferma come nel profilo
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _io == null ? null : (widget.staff ? () => esciStaff(context) : _esciCliente),
+                  child: Tooltip(
+                    message: widget.staff ? TestiAdmin.t('esci') : t.t('esci'),
+                    child: const Icon(Symbols.logout, color: Colors.white, size: 26),
                   ),
                 ),
                 const SizedBox(width: 24), // nota 434 V50 V54: piu' spazio fra campanella e menu (era 16)
