@@ -555,7 +555,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       else
         _Riga('EORI IT', t.t('eori_non_attivo'),
             colore: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00), stretta: true),
-      // Oggi il server non manda l'EORI GB (contatti.eori_gb): resta «–» finche' non arriva
+      // EORI GB del contatto (contatti.eori_gb), mandato da /cliente/api/mia_scheda (nota 437)
       _Riga('EORI GB', _testo(fisc['eori_gb']).toUpperCase(), stretta: true),
       _Sottotitolo(t.t('condizioni')),
       _Riga(t.t('termini_pagamento'), _testo(cond['termini']), stretta: true),
@@ -598,7 +598,8 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       PulsanteInRilievo(
         colore: Stile.cestino,
         altezza: 44,
-        onPressed: _solaLettura ? null : _eliminaAccount,
+        // Nota 510 V28: solo l'utente dei revisori di Apple puo' eliminare l'account da visualizzatore
+        onPressed: _solaLettura && _testo(a['nome_utente']) != 'revisori.app' ? null : _eliminaAccount,
         child: Text(t.t('elimina_account'), style: const TextStyle(fontSize: 16)),
       ),
       const SizedBox(height: 8),
