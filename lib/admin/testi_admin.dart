@@ -127,6 +127,7 @@ class TestiAdmin {
     'conferma_domanda': 'Confermi la spedizione con questo fornitore? Si crea l\'etichetta vera.',
     'confermata': 'Spedizione confermata.',
     // Nota 510 V29: generazione subito dopo l'invio dello staff
+    'solo_consultazione': "Con «Genera» spento puoi solo consultare: dall'app non si fanno spedizioni.",
     'genera_card_assente': 'Spedizione {n} salvata ma non generata: il fornitore scelto non risulta fra le quotazioni. Confermala da «Fornitori» nella scheda della spedizione.',
     'genera_spedizione': 'Genera la spedizione',
     'genera_avviso': 'La spedizione si genera subito col fornitore scelto: si crea l\'etichetta vera.',

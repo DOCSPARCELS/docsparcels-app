@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../admin/fornitori.dart';
 import '../admin/per_cliente.dart';
+import '../admin/home_staff.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
@@ -417,11 +418,21 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         // Nota 510 V26: «Spedisci» dentro la card del fornitore scelto (la piu' economica se non
         // se n'e' toccata una); la card toccata resta scelta anche nella nuova spedizione (nota 530)
         predefinita: true,
-        spedisci: (id, scelta) {
-          final tariffa = (_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == id).firstOrNull;
-          if (tariffa != null) _spedisci(tariffa, fornitore: scelta);
-        },
+        // Nota 510 V30: con «Genera» spento solo consultazione, niente «Spedisci»
+        spedisci: HomeStaff.puoSpedire
+            ? (id, scelta) {
+                final tariffa =
+                    (_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == id).firstOrNull;
+                if (tariffa != null) _spedisci(tariffa, fornitore: scelta);
+              }
+            : null,
       ),
+      if (!HomeStaff.puoSpedire)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(TestiAdmin.t('solo_consultazione'),
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.orange.shade700)),
+        ),
     ];
   }
 
@@ -819,6 +830,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       tempo: t['tempo_consegna'] as String?,
       // Nota 434 V28: senza account si spedisce e si paga con la carta
       onSpedisci: () => widget.pubblico ? _spedisciOspite(t) : _spedisci(t),
+      // Nota 510 V30: lo staff con «Genera» spento consulta soltanto
+      conSpedisci: !(_preventivoStaff && !HomeStaff.puoSpedire),
     );
   }
 

@@ -45,12 +45,17 @@ class HomeStaff {
   /// «Genera» acceso e il permesso del gestionale). Lo decide il server; senza, resta richiesta
   static bool generaSubito = false;
 
+  /// Nota 510 V30: con «Genera» spento l'operatore consulta soltanto: niente Nuova spedizione e
+  /// niente «Spedisci» dal preventivo o dalla scheda del contatto (il server rifiuta comunque)
+  static bool puoSpedire = true;
+
   static Future<DatiHomeStaff> carica() async {
     final permessi = await Api.adminPermessi();
     final card = ((permessi['card'] as Map?) ?? {}).cast<String, dynamic>();
     // Nota 510 V10: «Genera spedizioni» spento nella sezione Utenti = niente Conferma
     puoGenerare = (permessi['interruttori'] as Map?)?['genera_spedizioni'] != false;
     generaSubito = permessi['genera_subito'] == true;
+    puoSpedire = permessi['puo_spedire'] != false;
     // le letture facoltative non fermano la home (solo la chiave non valida riporta all'entrata)
     Future<Map<String, dynamic>?> facoltativa(Future<Map<String, dynamic>> chiamata) async {
       try {

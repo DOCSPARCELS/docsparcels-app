@@ -550,13 +550,12 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       _Riga('SDI', _testo(fisc['codice_univoco']), stretta: true),
       // Nota 373 V24: come nella scheda admin, 1 = attivo, tutto il resto non attivo
       // Nota 434 V50 V35: «EORI IT» ed «EORI GB» al posto dell'unico «EORI»
-      if (_testo(fisc['codice_eori']) == '1')
-        _Riga('EORI IT', t.t('eori_attivo'), colore: Stile.verdeTesto, stretta: true)
-      else
-        _Riga('EORI IT', t.t('eori_non_attivo'),
-            colore: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00), stretta: true),
-      // EORI GB del contatto (contatti.eori_gb), mandato da /cliente/api/mia_scheda (nota 437)
-      _Riga('EORI GB', _testo(fisc['eori_gb']).toUpperCase(), stretta: true),
+      // Nota 510 V30: come nel form del gestionale, «Attivo» se attivo, altrimenti vuoto (niente «Non attivo»)
+      _Riga('EORI IT', _testo(fisc['codice_eori']) == '1' ? t.t('eori_attivo') : '',
+          colore: Stile.verdeTesto, stretta: true),
+      // EORI GB del contatto (contatti.eori_gb, GB + 12 cifre): diventa uno stato come l'EORI IT
+      _Riga('EORI GB', _eoriGbAttivo(fisc['eori_gb']) ? t.t('eori_attivo') : '',
+          colore: Stile.verdeTesto, stretta: true),
       _Sottotitolo(t.t('condizioni')),
       _Riga(t.t('termini_pagamento'), _testo(cond['termini']), stretta: true),
       _Riga(t.t('assicurazione'), _percentuale(cond['assicurazione'], t), stretta: true),
@@ -776,6 +775,10 @@ class _Sottotitolo extends StatelessWidget {
         child: Text(testo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
       );
 }
+
+/// Nota 510 V30: EORI GB attivo quando il contatto ha il codice (GB + 12 cifre)
+bool _eoriGbAttivo(dynamic valore) =>
+    RegExp(r'^GB\d{12}$').hasMatch((valore ?? '').toString().replaceAll(RegExp(r'[\s.\-]'), '').toUpperCase());
 
 class _Riga extends StatelessWidget {
   const _Riga(this.etichetta, this.valore, {this.stretta = false, this.colore, this.grassettoPrimaRiga = false});
@@ -1122,6 +1125,8 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
             const SizedBox(height: 28),
             // Nota 510 V8: lo staff ha Spedisci e Preventivo, con questo cliente gia' scelto
             if (widget.staff) ...[
+              // Nota 510 V30: con «Genera» spento niente Spedisci, resta il Preventivo
+              if (HomeStaff.puoSpedire) ...[
               PulsanteInRilievo(
                 altezza: 48,
                 onPressed: () => Navigator.of(context)
@@ -1133,6 +1138,7 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
                 ]),
               ),
               const SizedBox(height: 14),
+              ],
               PulsanteInRilievo(
                 altezza: 48,
                 onPressed: () =>
