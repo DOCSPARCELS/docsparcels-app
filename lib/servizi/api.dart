@@ -305,6 +305,23 @@ class Api {
       _corpo(await _manda(() async => http.post(_url(percorso), headers: await _intestazioni(), body: jsonEncode(dati)),
           tempo: tempo));
 
+  // ------------------------------------------------------------ assistenza remota (nota 538 V2)
+
+  /// Niente, codice da dettare (in_attesa) o sessione attiva: come sul sito.
+  static Future<Map<String, dynamic>> assistenzaStato() async =>
+      (await _getCorpo('/cliente/api/assistenza/stato'))['data'] as Map<String, dynamic>? ?? {};
+
+  /// «Richiedi assistenza»: torna lo stato con il codice da dettare.
+  static Future<Map<String, dynamic>> assistenzaRichiedi() async =>
+      (await _postCorpo('/cliente/api/assistenza/richiedi', {}))['data'] as Map<String, dynamic>? ?? {};
+
+  /// Biglietto e indirizzo del collegamento continuo (scripts/assistenza_collegamento.py).
+  static Future<Map<String, dynamic>> assistenzaBiglietto() async =>
+      (await _getCorpo('/cliente/api/assistenza/biglietto'))['data'] as Map<String, dynamic>? ?? {};
+
+  /// Chiude la sessione o rifiuta la richiesta.
+  static Future<void> assistenzaChiudi() async => _postCorpo('/cliente/api/assistenza/chiudi', {});
+
   // ------------------------------------------------------------ notifiche (nota 392 V2)
 
   /// Ultime notifiche del cliente e quante non lette degli ultimi 30 giorni (non_lette_recenti).

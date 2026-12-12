@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../servizi/assistenza_remota.dart';
 import '../servizi/api.dart';
 import '../servizi/apple.dart';
 import '../servizi/chiave.dart';
@@ -362,6 +363,15 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
   // ------------------------------------------------------------------ lingua
 
   /// Esci da questo telefono (prima era nella pagina principale)
+  Future<void> _richiediAssistenza() async {
+    try {
+      await AssistenzaRemota.richiedi();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(Testi.di(context).t('assistenza_non_riuscita'))));
+    }
+  }
+
   Future<void> _esci() async {
     final t = Testi.di(context);
     final si = await showDialog<bool>(
@@ -584,6 +594,11 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         // Nota 373 V11: uguali all'accesso
         _spento(SceltaLingua(scegli: _lingua)),
       ]),
+      // Nota 538 V2: assistenza remota come sul sito (non per il visualizzatore dimostrativo ne' per lo staff)
+      if (!_solaLettura && !Api.staff) ...[
+        _Titolo(t.t('assistenza_remota')),
+        _VoceProfilo(icona: Icons.support_agent, titolo: t.t('assistenza_richiedi'), onTap: _richiediAssistenza),
+      ],
       const SizedBox(height: 12),
       OutlinedButton.icon(
         style: OutlinedButton.styleFrom(

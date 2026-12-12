@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'admin/home_staff.dart';
+import 'servizi/assistenza_remota.dart';
 import 'servizi/biometria.dart';
 import 'servizi/chiave.dart';
 import 'servizi/lingua.dart';
@@ -68,7 +69,8 @@ class AppDocsParcels extends StatelessWidget {
             Stile.temaScuro = Theme.of(contesto).brightness == Brightness.dark;
             // Nota 434 V20: barra blu in cima e riga «Doc's & Parcels ®» in fondo su tutte le schermate
             // Nota 434 V29: a ogni apertura 3 secondi di mappamondo, poi l'app
-            return VeloAvvio(child: CorniceApp(child: figlio ?? const SizedBox.shrink()));
+            // Nota 538 V2: assistenza remota (codice, copia delle schermate, freccia di Luca)
+            return AssistenzaRemota(child: VeloAvvio(child: CorniceApp(child: figlio ?? const SizedBox.shrink())));
           },
           locale: lingua,
           supportedLocales: const [Locale('it'), Locale('en', 'GB'), Locale('es'), Locale('fr'), Locale('de')],

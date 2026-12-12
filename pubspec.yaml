@@ -35,6 +35,8 @@ dependencies:
   material_symbols_icons: ^4.2960.0
   app_badge_plus: ^1.4.0
   mobile_scanner: ^7.5.0
+  # Assistenza remota: collegamento continuo con il servizio dell'assistenza (nota 538 V2)
+  web_socket_channel: ^3.0.3
 
 dev_dependencies:
   flutter_test:

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../servizi/api.dart';
+import '../servizi/assistenza_remota.dart';
 import '../stile.dart';
 import '../widget/barra.dart';
 import '../testi.dart';
@@ -78,7 +79,8 @@ class _SchermataPagamentoCartaState extends State<SchermataPagamentoCarta> {
       ),
       body: Stack(
         children: [
-          WebViewWidget(controller: _controller),
+          // Nota 538 V2: nell'assistenza remota la pagina della carta arriva a Luca coperta
+          Riservato(child: WebViewWidget(controller: _controller)),
           if (_caricamento) const LinearProgressIndicator(color: Stile.verde),
         ],
       ),
