@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../widget/condividi_tracciamento.dart';
 import '../widget/elimina_spedizione.dart';
@@ -401,8 +402,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     final coloreStato = _coloreStato(s);
     final punti = s['punti'] is Map
         ? [
-            _punto(t.t('punto_partenza'), (s['punti'] as Map)['mittente']),
-            _punto(t.t('punto_arrivo'), (s['punti'] as Map)['destinazione']),
+            _punto(t.t('punto_partenza'), (s['punti'] as Map)['mittente'], 'mittente', s),
+            _punto(t.t('punto_arrivo'), (s['punti'] as Map)['destinazione'], 'destinazione', s),
           ].whereType<Widget>().toList()
         : <Widget>[];
     final servizio = '${s['servizio'] ?? ''}'.trim();
@@ -491,7 +492,12 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           const SizedBox(height: 16),
           SpedizioniCard(
             fascia: null,
-            child: Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 10), child: Column(children: punti)),
+            // Nota 510 V27: ogni punto leggibile, su righe sue, allineato come «Da» e «A»
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (i, p) in punti.indexed) ...[if (i > 0) const SizedBox(height: 14), p],
+                ])),
           ),
         ],
         const SizedBox(height: 16),
@@ -783,28 +789,61 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     );
   }
 
-  /// Punto scelto: etichetta grigia a sinistra, nome, indirizzo, luogo e orari a destra
-  Widget? _punto(String etichetta, dynamic p) {
+  /// Punto scelto. Nota 510 V27: come «Da» e «A» (etichetta, nome, indirizzo, luogo e orari
+  /// su righe loro, a sinistra); per lo staff, finche' la spedizione non e' generata, la X per
+  /// toglierlo (la stessa funzione della X del form del gestionale)
+  Widget? _punto(String etichetta, dynamic p, String ruolo, Map<String, dynamic> s) {
     if (p is! Map) return null;
     final nome = '${p['nome'] ?? ''}'.trim();
     final tipo = '${p['tipo'] ?? ''}'.trim();
-    final righe = [
-      tipo.isNotEmpty && !nome.toLowerCase().startsWith(tipo.toLowerCase()) ? '$tipo · $nome' : nome,
-      '${p['indirizzo'] ?? ''}'.trim(),
-      '${p['luogo'] ?? ''}'.trim(),
-      '${p['orari'] ?? ''}'.trim(),
-    ].where((v) => v.isNotEmpty).join('\n');
-    if (righe.isEmpty) return null;
-    final mappa = _googleIndirizzo([p['nome'], p['indirizzo'], p['luogo']]);
-    return _voce(
-      etichetta,
-      Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Flexible(
-          child: Text(righe, textAlign: TextAlign.right, style: TextStyle(fontSize: 14, color: context.colori.testo)),
+    final titolo = tipo.isNotEmpty && nome.isNotEmpty && !nome.toLowerCase().startsWith(tipo.toLowerCase())
+        ? '$tipo · $nome'
+        : (nome.isNotEmpty ? nome : tipo);
+    final righe = ['${p['indirizzo'] ?? ''}'.trim(), '${p['luogo'] ?? ''}'.trim(), '${p['orari'] ?? ''}'.trim()];
+    if (titolo.isEmpty && righe.every((r) => r.isEmpty)) return null;
+    final togli = Api.staff && !widget.richiesta && !widget.vecchia && s['generata'] == false;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: SpedizioniLato(
+          etichetta: etichetta,
+          nome: titolo,
+          righe: righe,
+          azione: _googleIndirizzo([p['nome'], p['indirizzo'], p['luogo']]),
         ),
-        if (mappa != null) ...[const SizedBox(width: 4), mappa],
-      ]),
-    );
+      ),
+      if (togli)
+        Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Tooltip(
+            message: TestiAdmin.t('togli_punto'),
+            child: Material(
+              color: Stile.rosso.withValues(alpha: 0.08),
+              shape: RoundedRectangleBorder(
+                  borderRadius: Stile.angoli, side: BorderSide(color: Stile.rosso.withValues(alpha: 0.5))),
+              child: InkWell(
+                borderRadius: Stile.angoli,
+                onTap: () => _togliPunto(ruolo),
+                child: const SizedBox(width: 40, height: 40, child: Icon(Icons.close, color: Stile.rosso, size: 24)),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+
+  /// Nota 510 V27: toglie il punto salvato (POST /api/delivery-point/remove del gestionale)
+  Future<void> _togliPunto(String ruolo) async {
+    final si = await chiediTogliPunto(context);
+    if (si != true || !mounted) return;
+    try {
+      await Api.togliPunto(widget.id, ruolo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(TestiAdmin.t('punto_tolto'), textAlign: TextAlign.center)));
+      await _carica();
+    } on ErroreApi catch (e) {
+      if (mounted) _avviso(e.messaggio ?? TestiAdmin.t('errore_caricamento'));
+    }
   }
 
   /// Nota 434 V50 V35: stato in grassetto leggero, sotto «data · ora · luogo» in grigio;

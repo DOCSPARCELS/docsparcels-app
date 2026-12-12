@@ -62,11 +62,22 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
   bool _cambiato = false;
   String? _errore;
 
+  /// Nota 532: il visualizzatore vede il profilo ma non cambia niente (resta solo «Esci»);
+  /// il server rifiuta comunque
+  bool _solaLettura = false;
+
   @override
   void initState() {
     super.initState();
+    ArchivioChiave.ruolo().then((r) {
+      if (mounted && r == 'visualizzatore') setState(() => _solaLettura = true);
+    });
     _carica();
   }
+
+  /// Nota 532: sezione spenta per il visualizzatore (grigia, non risponde ai tocchi)
+  Widget _spento(Widget figlio) =>
+      _solaLettura ? IgnorePointer(child: Opacity(opacity: 0.45, child: figlio)) : figlio;
 
   Future<void> _carica() async {
     setState(() {
@@ -74,7 +85,18 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       _errore = null;
     });
     try {
-      final r = await Future.wait([Api.mioAccount(), Api.miaScheda(), Api.intestazioniImmagine()]);
+      // Nota 532: il visualizzatore non ha una scheda cliente (codice dimostrativo): senza
+      // scheda il profilo si apre lo stesso, con la sezione «La mia scheda» vuota
+      Future<Map<String, dynamic>> scheda() async {
+        try {
+          return await Api.miaScheda();
+        } on ErroreApi catch (e) {
+          if (_solaLettura || e.stato == 404) return <String, dynamic>{};
+          rethrow;
+        }
+      }
+
+      final r = await Future.wait([Api.mioAccount(), scheda(), Api.intestazioniImmagine()]);
       if (!mounted) return;
       setState(() {
         _account = r[0];
@@ -409,11 +431,22 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
         .join();
     // Nota 434 V21 (proposta V10): sezioni raccolte, si aprono con un tocco
     return ListView(padding: const EdgeInsets.all(16), children: [
+      if (_solaLettura)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: CardApp(
+            child: Row(children: [
+              const Icon(Icons.lock_outline, color: Stile.matita, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(t.t('profilo_sola_lettura'), style: const TextStyle(fontSize: 14))),
+            ]),
+          ),
+        ),
       CardApp(
         child: Row(children: [
         // Nota 434 V50 V35: resta la foto vera; senza foto le iniziali su un cerchio grigio chiaro
         GestureDetector(
-          onTap: _foto,
+          onTap: _solaLettura ? null : _foto,
           child: Stack(children: [
             CircleAvatar(
               radius: 30,
@@ -425,6 +458,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
                       fontSize: 20,
                       fontWeight: FontWeight.w600)),
             ),
+            if (!_solaLettura)
             Positioned(
               right: -1,
               bottom: -1,
@@ -443,7 +477,10 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
             Text(_testo(a['email']), style: TextStyle(color: Stile.grigio, fontSize: 13)),
           ]),
         ),
-        IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modificaAccount),
+        IconButton(
+            tooltip: t.t('modifica'),
+            icon: Icon(Icons.edit, color: _solaLettura ? Stile.grigio : Stile.matita),
+            onPressed: _solaLettura ? null : _modificaAccount),
       ]),
       ),
       // Nota 434 V50 V35: «Account» al posto di «Il mio account»
@@ -459,14 +496,14 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
             minimumSize: const Size.fromHeight(42), textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w600)),
         icon: const Icon(Icons.lock_outline, size: 18),
         label: Text(t.t('cambia_password')),
-        onPressed: _cambiaPassword,
+        onPressed: _solaLettura ? null : _cambiaPassword,
       ),
       ]),
       // Face ID / impronta: accensione e spegnimento (prima stava sotto il tema)
-      const Padding(
+      _spento(const Padding(
         padding: EdgeInsets.only(bottom: 8),
         child: CardApp(padding: EdgeInsets.fromLTRB(12, 2, 8, 2), child: _InterruttoreBiometria()),
-      ),
+      )),
       _SezioneRaccolta(icona: Icons.badge_outlined, titolo: t.t('la_mia_scheda'), figli: [
       // --------------------------------------------------------- la mia scheda
       Row(children: [
@@ -477,8 +514,8 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
-          icon: const Icon(Icons.edit, color: Stile.matita),
-          onPressed: s['id'] == null
+          icon: Icon(Icons.edit, color: s['id'] == null || _solaLettura ? Stile.grigio : Stile.matita),
+          onPressed: s['id'] == null || _solaLettura
               ? null
               : () async {
                   final salvato = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -538,14 +575,15 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
             .push(MaterialPageRoute(builder: (_) => SchermataRubrica(codiceCliente: _testo(a['codice'])))),
       ),
       _Titolo(t.t('notifiche')),
-      _SezioneRaccolta(icona: Icons.notifications_none, titolo: t.t('scegli_notifiche'), figli: const [
-        PreferenzeNotifiche(),
+      _SezioneRaccolta(icona: Icons.notifications_none, titolo: t.t('scegli_notifiche'), figli: [
+        _spento(const PreferenzeNotifiche()),
       ]),
       _Titolo(t.t('aspetto_lingua')),
-      _SezioneRaccolta(icona: Icons.contrast, titolo: t.t('tema'), figli: const [SceltaTema(iconeColorate: true)]),
+      _SezioneRaccolta(
+          icona: Icons.contrast, titolo: t.t('tema'), figli: [_spento(const SceltaTema(iconeColorate: true))]),
       _SezioneRaccolta(icona: Icons.translate, titolo: t.t('lingua'), figli: [
         // Nota 373 V11: uguali all'accesso
-        SceltaLingua(scegli: _lingua),
+        _spento(SceltaLingua(scegli: _lingua)),
       ]),
       const SizedBox(height: 12),
       OutlinedButton.icon(
@@ -560,7 +598,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       PulsanteInRilievo(
         colore: Stile.cestino,
         altezza: 44,
-        onPressed: _eliminaAccount,
+        onPressed: _solaLettura ? null : _eliminaAccount,
         child: Text(t.t('elimina_account'), style: const TextStyle(fontSize: 16)),
       ),
       const SizedBox(height: 8),

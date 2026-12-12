@@ -1748,6 +1748,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     final s = (_servizi ?? []).where((x) => '${x['id']}' == id).firstOrNull;
     if (s == null) return;
     final altra = s['id'] != _servizio?['id'];
+    final avevaPunto = _puntoMittente != null || _puntoDestinazione != null;
     setState(() {
       _servizio = s;
       if (altra) {
@@ -1761,7 +1762,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
       _errore = null;
     });
-    if (_serviziPoint.contains(s['id'])) _apriPuntoMancante();
+    if (_serviziPoint.contains(s['id'])) {
+      _apriPuntoMancante();
+    } else if (altra && avevaPunto) {
+      _avvisoRubrica(_t.t('punto_tolto_servizio')); // nota 510 V27
+    }
   }
 
   /// Nota 510 V26: la card del fornitore toccata (null = tolta): vale anche il suo servizio
@@ -1889,6 +1894,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           // card con il punto si apre subito la lista
           onTap: () {
             final altra = s['id'] != id;
+            final avevaPunto = _puntoMittente != null || _puntoDestinazione != null;
             setState(() {
               _servizio = s;
               if (altra) {
@@ -1897,7 +1903,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               }
               _errore = null;
             });
-            if (_serviziPoint.contains(s['id'])) _apriPuntoMancante();
+            if (_serviziPoint.contains(s['id'])) {
+              _apriPuntoMancante();
+            } else if (altra && avevaPunto) {
+              // Nota 510 V27: il punto tolto si dice chiaro, e il messaggio resta finche' non si chiude
+              _avvisoRubrica(_t.t('punto_tolto_servizio'));
+            }
           },
           onInfo: _infoPoint(s['id']) != null ? () => _spiegaPoint(s) : null,
           // Nota 464 V7: scritta sotto il nome e tempo di consegna, decisi dal server

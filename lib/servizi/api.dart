@@ -860,6 +860,11 @@ class Api {
   /// Nota 510 V8: Conferma dalle card dei fornitori, con le stesse chiamate del gestionale:
   /// PATCH /api/spedizioni/<id>/set-fornitore (fornitore, servizio e vendita della card), poi
   /// POST /api/genera-spedizione-fornitore. ATTENZIONE: genera la spedizione vera col corriere.
+  /// Nota 510 V27: toglie il punto salvato della spedizione, come la X del form del gestionale
+  /// (POST /api/delivery-point/remove; ruolo 'destinazione' o 'mittente')
+  static Future<Map<String, dynamic>> togliPunto(int spedizioneId, String ruolo) =>
+      _postCorpo('/api/delivery-point/remove', {'spedizione_id': spedizioneId, 'ruolo': ruolo});
+
   static Future<Map<String, dynamic>> confermaFornitore(int id, String servizioId, Map<String, dynamic> card) async {
     _corpo(await _manda(() async => http.patch(_url('/api/spedizioni/$id/set-fornitore'),
         headers: await _intestazioni(),

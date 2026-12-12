@@ -92,6 +92,8 @@ class Testi {
       'etichetta_point_point': "Partenza e consegna in un centro autorizzato", // nota 461 V3
       'togli_punto': "Togli il punto", // nota 461 V3
       'cambia_punto': "Cambia", // nota 462 V2
+      'profilo_sola_lettura': "Profilo dimostrativo: puoi guardarlo, ma non modificarlo.", // nota 532
+      'punto_tolto_servizio': "Il punto scelto è stato tolto: questo servizio consegna all'indirizzo del destinatario.", // nota 510 V27
       'punto_non_valido': "Il punto scelto non è più disponibile con questo servizio o con i nuovi dati: scegline un altro.", // nota 461 V3
       'servizio_preventivo_non_disponibile': "Il servizio scelto nel preventivo non è disponibile con questi dati: scegli un altro servizio.", // nota 530
       'prezzo_ricalcolato': "Il prezzo è stato ricalcolato con le tue scelte: controlla il totale e premi di nuovo Invia.", // nota 530
@@ -611,6 +613,8 @@ class Testi {
       'etichetta_point_point': "Drop-off and delivery at an authorised centre", // nota 461 V3
       'togli_punto': "Remove the point", // nota 461 V3
       'cambia_punto': "Change", // nota 462 V2
+      'profilo_sola_lettura': "Demo profile: you can look at it, but not change it.", // nota 532
+      'punto_tolto_servizio': "The chosen point has been removed: this service delivers to the recipient's address.", // nota 510 V27
       'punto_non_valido': "The chosen point is no longer available with this service or with the new details: choose another one.", // nota 461 V3
       'servizio_preventivo_non_disponibile': "The service chosen in the quote is not available with these details: choose another service.", // nota 530
       'prezzo_ricalcolato': "The price has been recalculated with your choices: check the total and tap Send again.", // nota 530
@@ -1121,6 +1125,8 @@ class Testi {
       'etichetta_point_point': "Salida y entrega en un centro autorizado", // nota 461 V3
       'togli_punto': "Quitar el punto", // nota 461 V3
       'cambia_punto': "Cambiar", // nota 462 V2
+      'profilo_sola_lettura': "Perfil de demostración: puedes verlo, pero no modificarlo.", // nota 532
+      'punto_tolto_servizio': "Se ha quitado el punto elegido: este servicio entrega en la dirección del destinatario.", // nota 510 V27
       'punto_non_valido': "El punto elegido ya no está disponible con este servicio o con los nuevos datos: elige otro.", // nota 461 V3
       'servizio_preventivo_non_disponibile': "El servicio elegido en el presupuesto no está disponible con estos datos: elige otro servicio.", // nota 530
       'prezzo_ricalcolato': "El precio se ha recalculado con tus elecciones: revisa el total y pulsa Enviar de nuevo.", // nota 530
@@ -1631,6 +1637,8 @@ class Testi {
       'etichetta_point_point': "Départ et livraison dans un centre agréé", // nota 461 V3
       'togli_punto': "Retirer le point", // nota 461 V3
       'cambia_punto': "Modifier", // nota 462 V2
+      'profilo_sola_lettura': "Profil de démonstration : vous pouvez le consulter, mais pas le modifier.", // nota 532
+      'punto_tolto_servizio': "Le point choisi a été retiré : ce service livre à l'adresse du destinataire.", // nota 510 V27
       'punto_non_valido': "Le point choisi n'est plus disponible avec ce service ou avec les nouvelles données : choisissez-en un autre.", // nota 461 V3
       'servizio_preventivo_non_disponibile': "Le service choisi dans le devis n'est pas disponible avec ces données : choisissez un autre service.", // nota 530
       'prezzo_ricalcolato': "Le prix a été recalculé avec vos choix : vérifiez le total et appuyez à nouveau sur Envoyer.", // nota 530
@@ -2141,6 +2149,8 @@ class Testi {
       'etichetta_point_point': "Abgabe und Zustellung an einer autorisierten Stelle", // nota 461 V3
       'togli_punto': "Punkt entfernen", // nota 461 V3
       'cambia_punto': "Ändern", // nota 462 V2
+      'profilo_sola_lettura': "Demo-Profil: Sie können es ansehen, aber nicht ändern.", // nota 532
+      'punto_tolto_servizio': "Der gewählte Punkt wurde entfernt: Dieser Service liefert an die Adresse des Empfängers.", // nota 510 V27
       'punto_non_valido': "Der gewählte Punkt ist mit diesem Service oder den neuen Daten nicht mehr verfügbar: Wählen Sie einen anderen.", // nota 461 V3
       'servizio_preventivo_non_disponibile': "Der im Angebot gewählte Service ist mit diesen Daten nicht verfügbar: Wählen Sie einen anderen Service.", // nota 530
       'prezzo_ricalcolato': "Der Preis wurde mit Ihren Angaben neu berechnet: Prüfen Sie den Gesamtbetrag und tippen Sie erneut auf Senden.", // nota 530

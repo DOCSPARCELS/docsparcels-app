@@ -108,11 +108,12 @@ class ServizioCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                    // Nota 510 V27: box un po' piu' bassi (meno spazio sopra e sotto)
+                    padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       // tutte le card alte uguali, con o senza scritta: il nome resta centrato
                       ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 59),
+                        constraints: const BoxConstraints(minHeight: 52),
                         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                           Expanded(
                             child: Column(
@@ -177,8 +178,8 @@ class ServizioCard extends StatelessWidget {
                         Align(
                           alignment: Alignment.centerRight,
                           child: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Icon(aperto! ? Icons.expand_less : Icons.expand_more, color: Stile.verdeTesto, size: 26),
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Icon(aperto! ? Icons.expand_less : Icons.expand_more, color: Stile.verdeTesto, size: 24),
                           ),
                         ),
                       if (scelto && conSpedisci) ...[

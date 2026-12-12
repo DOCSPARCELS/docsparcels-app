@@ -91,6 +91,11 @@ class TestiAdmin {
     // Nota 510 V26: la fattura (stessa cosa del gestionale: stato e spedizioni della fattura)
     'pagamento_spiegazione_fattura':
         'Come «Data pagamento» e «Modalità pagamento» della fattura nel gestionale: la fattura diventa pagata e con lei le sue spedizioni.',
+    // Nota 510 V27: il punto salvato che non va col servizio
+    'togli_punto': 'Togli il punto',
+    'togli_punto_domanda': 'Vuoi togliere il punto scelto? La spedizione sarà consegnata all\'indirizzo.',
+    'punto_tolto': 'Punto tolto',
+    'punto_tolto_riprova': 'Punto tolto. Ora premi di nuovo «Conferma».',
     'manca_modalita': 'Scegli la modalità di pagamento',
     'tramite': 'tramite {f}',
     'fornitori_in_arrivo': 'fornitori in arrivo…',

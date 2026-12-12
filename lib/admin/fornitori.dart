@@ -132,12 +132,55 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
       );
       if (mounted) Navigator.pop(context, true);
     } on ErroreApi catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.messaggio ?? TestiAdmin.t('errore_caricamento'))));
-      }
+      // Nota 510 V27: l'errore resta finche' non si chiude; se e' il punto salvato che non va
+      // col servizio, il pulsante «Togli il punto» lo toglie subito
+      if (mounted) await _erroreConferma(e);
     } finally {
       if (mounted) setState(() => _invio = false);
+    }
+  }
+
+  Future<void> _erroreConferma(ErroreApi e) async {
+    final ruolo = e.corpo?['punto_da_togliere'] as String?;
+    final togli = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (d) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        icon: const Icon(Icons.info_outline, color: CorriereCard.arancio, size: 44),
+        content: Text(e.messaggio ?? TestiAdmin.t('errore_caricamento'), textAlign: TextAlign.center),
+        actions: [
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.pop(d, false),
+                child: Text(TestiAdmin.t('chiudi')),
+              ),
+            ),
+            if (ruolo != null) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => Navigator.pop(d, true),
+                  child: Text(TestiAdmin.t('togli_punto')),
+                ),
+              ),
+            ],
+          ]),
+        ],
+      ),
+    );
+    if (togli != true || ruolo == null || !mounted) return;
+    try {
+      await Api.togliPunto(widget.spedizioneId, ruolo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(TestiAdmin.t('punto_tolto_riprova'), textAlign: TextAlign.center)));
+    } on ErroreApi catch (e2) {
+      if (mounted) await _erroreConferma(e2);
     }
   }
 
@@ -191,6 +234,34 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                       ),
       );
 }
+
+/// Nota 510 V27: conferma prima di togliere il punto salvato (scheda della spedizione)
+Future<bool?> chiediTogliPunto(BuildContext context) => showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        content: Text(TestiAdmin.t('togli_punto_domanda'), textAlign: TextAlign.center),
+        actions: [
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.pop(d, false),
+                child: Text(TestiAdmin.t('annulla')),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.pop(d, true),
+                child: Text(TestiAdmin.t('togli_punto')),
+              ),
+            ),
+          ]),
+        ],
+      ),
+    );
 
 /// Nota 510 V12/V13: i servizi coi loro fornitori, come i box del gestionale. Lo usano la schermata
 /// Fornitori (Da confermare, Spedizioni, Trova), il Preventivo e la Nuova spedizione dello staff.
