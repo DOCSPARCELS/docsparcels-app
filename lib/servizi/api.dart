@@ -322,6 +322,17 @@ class Api {
   /// Chiude la sessione o rifiuta la richiesta.
   static Future<void> assistenzaChiudi() async => _postCorpo('/cliente/api/assistenza/chiudi', {});
 
+  // ------------------------------------------------------------ email alla generazione (nota 545)
+
+  /// {disponibile, email_generazione}: lo stesso interruttore del sito e della scheda contatto.
+  static Future<Map<String, dynamic>> preferenzeEmail() async =>
+      (await _getCorpo('/cliente/api/preferenze-email'))['data'] as Map<String, dynamic>? ?? {};
+
+  static Future<Map<String, dynamic>> salvaPreferenzeEmail(bool generazione) async =>
+      (await _postCorpo('/cliente/api/preferenze-email', {'email_generazione': generazione}))['data']
+          as Map<String, dynamic>? ??
+      {};
+
   // ------------------------------------------------------------ notifiche (nota 392 V2)
 
   /// Ultime notifiche del cliente e quante non lette degli ultimi 30 giorni (non_lette_recenti).

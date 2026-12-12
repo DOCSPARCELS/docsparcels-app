@@ -586,6 +586,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       _Titolo(t.t('notifiche')),
       _SezioneRaccolta(icona: Icons.notifications_none, titolo: t.t('scegli_notifiche'), figli: [
         _spento(const PreferenzeNotifiche()),
+        _spento(const PreferenzaEmailGenerazione()), // nota 545
       ]),
       _Titolo(t.t('aspetto_lingua')),
       _SezioneRaccolta(

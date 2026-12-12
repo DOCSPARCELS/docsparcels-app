@@ -458,6 +458,8 @@ class Testi {
       'scegli_notifiche': 'Notifiche sul telefono', // nota 434 V21
       'notifiche_telefono': 'Ricevi le notifiche', // nota 434 V21
       'notifiche_telefono_testo': 'Spedizioni, ritiri, credito e fatture su questo telefono', // nota 434 V21
+      'email_generazione': 'email alla generazione', // nota 545
+      'email_generazione_testo': 'Quando una spedizione a tuo carico è generata ti scriviamo, con il pulsante per scaricare il documento di trasporto', // nota 545
       'privacy': 'Privacy', // nota 434 V21
       'condizioni_trasporto': 'Condizioni generali di trasporto', // nota 434 V21
       'scegli_documenti_merce': 'Scegli «Documenti» o «Merce»', // nota 434 V21
@@ -979,6 +981,8 @@ class Testi {
       'scegli_notifiche': 'Notifications on this phone', // nota 434 V21
       'notifiche_telefono': 'Receive notifications', // nota 434 V21
       'notifiche_telefono_testo': 'Shipments, pickups, credit and invoices on this phone', // nota 434 V21
+      'email_generazione': 'email when generated', // nota 545
+      'email_generazione_testo': 'When a shipment you pay for is generated we write to you, with a button to download the transport document', // nota 545
       'privacy': 'Privacy', // nota 434 V21
       'condizioni_trasporto': 'General terms of carriage', // nota 434 V21
       'scegli_documenti_merce': 'Choose «Documents» or «Goods»', // nota 434 V21
@@ -1500,6 +1504,8 @@ class Testi {
       'scegli_notifiche': 'Notificaciones en el teléfono', // nota 434 V21
       'notifiche_telefono': 'Recibir notificaciones', // nota 434 V21
       'notifiche_telefono_testo': 'Envíos, recogidas, crédito y facturas en este teléfono', // nota 434 V21
+      'email_generazione': 'email al generarse', // nota 545
+      'email_generazione_testo': 'Cuando se genera un envío a tu cargo te escribimos, con el botón para descargar el documento de transporte', // nota 545
       'privacy': 'Privacidad', // nota 434 V21
       'condizioni_trasporto': 'Condiciones generales de transporte', // nota 434 V21
       'scegli_documenti_merce': 'Elige «Documentos» o «Mercancía»', // nota 434 V21
@@ -2021,6 +2027,8 @@ class Testi {
       'scegli_notifiche': 'Notifications sur le téléphone', // nota 434 V21
       'notifiche_telefono': 'Recevoir les notifications', // nota 434 V21
       'notifiche_telefono_testo': 'Envois, enlèvements, crédit et factures sur ce téléphone', // nota 434 V21
+      'email_generazione': 'email à la génération', // nota 545
+      'email_generazione_testo': 'Quand un envoi à votre charge est généré, nous vous écrivons, avec le bouton pour télécharger le document de transport', // nota 545
       'privacy': 'Confidentialité', // nota 434 V21
       'condizioni_trasporto': 'Conditions générales de transport', // nota 434 V21
       'scegli_documenti_merce': 'Choisissez «Documents» ou «Marchandise»', // nota 434 V21
@@ -2542,6 +2550,8 @@ class Testi {
       'scegli_notifiche': 'Benachrichtigungen auf dem Telefon', // nota 434 V21
       'notifiche_telefono': 'Benachrichtigungen erhalten', // nota 434 V21
       'notifiche_telefono_testo': 'Sendungen, Abholungen, Guthaben und Rechnungen auf diesem Telefon', // nota 434 V21
+      'email_generazione': 'email bei Erstellung', // nota 545
+      'email_generazione_testo': 'Wenn eine Sendung zu Ihren Lasten erstellt wird, schreiben wir Ihnen, mit der Schaltfläche zum Herunterladen des Transportdokuments', // nota 545
       'privacy': 'Datenschutz', // nota 434 V21
       'condizioni_trasporto': 'Allgemeine Beförderungsbedingungen', // nota 434 V21
       'scegli_documenti_merce': 'Wählen Sie «Dokumente» oder «Ware»', // nota 434 V21
