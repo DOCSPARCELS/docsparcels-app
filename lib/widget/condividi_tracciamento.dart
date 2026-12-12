@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../config.dart';
 import '../stile.dart';
 import '../testi.dart';
 import 'pulsanti.dart';
@@ -11,7 +10,8 @@ import 'pulsanti.dart';
 /// Nota 527: «Condividi» il tracciamento di una spedizione, per email o WhatsApp.
 /// Lo stesso pulsante per tutti: tracciamento pubblico (ospite, QR) e dettaglio della spedizione
 /// (cliente e staff). Il messaggio ha solo quello che si vede gia' nel tracciamento pubblico:
-/// numero, stato, corriere e il link alla pagina pubblica /traccia?numero=... del sito.
+/// numero, stato, corriere e il link alla pagina del tracciamento del sito Doc's & Parcels
+/// (www.docsparcels.com/ricerca?numero=..., nota 544).
 /// Niente indirizzi, telefoni o importi. Non si manda niente da solo: si apre la posta o WhatsApp
 /// con il testo gia' scritto e chi condivide sceglie a chi mandarlo.
 class PulsanteCondividiTracciamento extends StatelessWidget {
@@ -37,10 +37,14 @@ class PulsanteCondividiTracciamento extends StatelessWidget {
   }
 }
 
-/// Link alla pagina pubblica del tracciamento sul sito (la stessa del QR delle email)
+/// Nota 544: il link porta al sito Doc's & Parcels (www.docsparcels.com, con la sua grafica), non a My Docs.
+/// La pagina «Traccia la spedizione» del sito legge ?numero= e mostra subito l'esito: /ricerca in italiano,
+/// /tracking (la copia inglese) per le altre lingue, perche' il sito ha solo italiano e inglese.
+const sitoTracciamento = 'https://www.docsparcels.com';
+
 String linkTracciamento(String numero, String lingua) {
-  final parametri = {'numero': numero, if (lingua != 'it') 'lang': lingua};
-  return Uri.parse('${Config.indirizzo}/traccia').replace(queryParameters: parametri).toString();
+  final pagina = lingua == 'it' ? '/ricerca' : '/tracking';
+  return Uri.parse('$sitoTracciamento$pagina').replace(queryParameters: {'numero': numero}).toString();
 }
 
 /// Fornitori e ripieghi che non sono un corriere: copia di NON_VETTORI in

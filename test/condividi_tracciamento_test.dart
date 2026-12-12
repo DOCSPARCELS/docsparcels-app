@@ -9,7 +9,7 @@ void main() {
     expect(testo, contains('Numero di tracciamento: 1Z999AA10123456784'));
     expect(testo, contains('In consegna'));
     expect(testo, contains('UPS'));
-    expect(testo, contains('/traccia?numero=1Z999AA10123456784'));
+    expect(testo, contains('https://www.docsparcels.com/ricerca?numero=1Z999AA10123456784'));
     expect(testo, isNot(contains('lang=')));
   });
 
@@ -20,7 +20,7 @@ void main() {
     expect(vettorePubblico(' DHL '), 'DHL');
   });
 
-  test('nelle altre lingue il link porta la lingua', () {
-    expect(linkTracciamento('12345678', 'de'), endsWith('/traccia?numero=12345678&lang=de'));
+  test('nelle altre lingue il link porta alla pagina inglese del sito', () {
+    expect(linkTracciamento('12345678', 'de'), 'https://www.docsparcels.com/tracking?numero=12345678');
   });
 }
