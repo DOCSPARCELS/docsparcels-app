@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../config.dart';
 import '../admin/fornitori.dart' show ElencoServiziFornitori;
+import '../admin/home_staff.dart';
 import '../admin/per_cliente.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
@@ -370,6 +371,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   int _giroFornitoriNuova = 0;
 
   /// Differenza del fornitore che vale adesso (solo staff, servizio del preventivo)
+  /// Nota 510 V29: inviando, la spedizione dello staff si genera subito
+  bool get _generaAllInvio => Api.staff && HomeStaff.generaSubito && !_fuoriUe && _fornitorePreventivo != null;
+
   num get _ricaricoAttivo => Api.staff && _fornitorePreventivo != null ? _ricaricoFornitore : 0;
 
   /// Nota 373 V11: «Spedisci» dal Preventivo veloce. Partenza e arrivo (dalla rubrica, con tutti i
@@ -991,6 +995,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         await _mostraBonifico(numero, pagamento!);
         return;
       }
+      // Nota 510 V29: l'admin (e l'operatore con «Genera» e il permesso) genera subito,
+      // senza lasciare una richiesta a se' stesso
+      if (Api.staff && HomeStaff.generaSubito) {
+        await _generaDopoInvio(numero, int.tryParse('${r['nuova_id'] ?? ''}') ?? _bozzaId!);
+        return;
+      }
       await _esito(t.t('spedizione_inviata').replaceAll('{n}', numero), riuscito: true);
     } on ErroreApi catch (e) {
       if (e.corpo?['prezzo_aggiornato'] == true) {
@@ -1003,6 +1013,52 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       await _gestisciErrore(e);
     } finally {
       if (mounted) setState(() => _attesa = false);
+    }
+  }
+
+  /// Nota 510 V29: dopo l'invio dello staff la spedizione si genera subito, con lo stesso codice
+  /// della conferma del gestionale (e della schermata Fornitori): si rileggono le card salvate
+  /// della spedizione, si prende quella scelta (stesso corriere e codice servizio) e si chiama
+  /// Api.confermaFornitore (set-fornitore + genera-spedizione-fornitore, con il controllo della
+  /// vendita e dei pagamenti del server). Con la dogana (merce fuori UE) non si genera: resta da
+  /// completare al computer. Se qualcosa non va la spedizione resta una richiesta, come prima.
+  Future<void> _generaDopoInvio(String numero, int id) async {
+    String testo(String chiave, [String motivo = '']) =>
+        TestiAdmin.t(chiave).replaceAll('{n}', numero).replaceAll('{motivo}', motivo);
+    if (_fuoriUe) {
+      await _esito(testo('genera_serve_dogana'), riuscito: false);
+      return;
+    }
+    final scelta = _fornitorePreventivo;
+    final servizioId = '${_servizio?['id'] ?? ''}';
+    if (scelta == null || servizioId.isEmpty) {
+      await _esito(testo('genera_senza_fornitore'), riuscito: false);
+      return;
+    }
+    setState(() => _attesa = true);
+    try {
+      // Le card fornitori della spedizione nuova le calcola il server in un thread subito dopo
+      // l'invio (avvia_precalcolo_fornitori): si aspetta che compaia quella scelta, fino a 45 s
+      Map<String, dynamic>? card;
+      for (var giro = 0; giro < 15 && card == null; giro++) {
+        if (giro > 0) await Future.delayed(const Duration(seconds: 3));
+        final r = await Api.quotazioniFornitori(id);
+        card = (((r['tariffe_per_servizio'] as Map?)?[servizioId] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .where((c) => c['corriere'] == scelta['corriere'] && c['fornitore_service_code'] == scelta['fornitore_service_code'])
+            .firstOrNull;
+      }
+      if (card == null) {
+        if (mounted) setState(() => _attesa = false);
+        await _esito(testo('genera_card_assente'), riuscito: false);
+        return;
+      }
+      final esito = await Api.confermaFornitore(id, servizioId, card);
+      if (mounted) setState(() => _attesa = false);
+      await _esito(testo('genera_fatta').replaceAll('{awb}', '${esito['tracking_number'] ?? ''}'), riuscito: true);
+    } on ErroreApi catch (e) {
+      if (mounted) setState(() => _attesa = false);
+      await _esito(testo('genera_non_riuscita', e.messaggio ?? TestiAdmin.t('errore_caricamento')), riuscito: false);
     }
   }
 
@@ -2339,6 +2395,19 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         ],
         _riga(t.t('totale'), _euro(totale), forte: true),
       ]),
+      // Nota 510 V29: lo staff che genera subito sa prima cosa succede inviando
+      if (Api.staff && HomeStaff.generaSubito)
+        riquadro([
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(_fuoriUe ? Icons.info_outline : Icons.bolt, color: _fuoriUe ? Colors.orange.shade700 : Stile.verde),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(TestiAdmin.t(_fuoriUe
+                  ? 'genera_avviso_dogana'
+                  : (_fornitorePreventivo == null ? 'genera_avviso_fornitore' : 'genera_avviso'))),
+            ),
+          ]),
+        ]),
       if (_servePagamento && _solaLettura == null) riquadro([
         Text(t.t('come_paghi'), style: TextStyle(color: Stile.grigio)),
         if (p['prepagato'] == true)
@@ -2500,7 +2569,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                 : FittedBox(
                                     fit: BoxFit.scaleDown,
-                                    child: Text(t.t(ultimo ? 'invia_richiesta' : 'avanti'),
+                                    // Nota 510 V29: chi genera subito (senza dogana e col fornitore scelto) legge «Genera»
+                                    child: Text(
+                                        ultimo && _generaAllInvio ? TestiAdmin.t('genera_spedizione') : t.t(ultimo ? 'invia_richiesta' : 'avanti'),
                                         maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                                   ),
                           ),

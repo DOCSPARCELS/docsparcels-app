@@ -41,11 +41,16 @@ class HomeStaff {
   /// Nota 510 V10: interruttore «Genera spedizioni» dell'utente (il server rifiuta comunque)
   static bool puoGenerare = true;
 
+  /// Nota 510 V29: la nuova spedizione fatta dall'app si genera subito (admin; operatore con
+  /// «Genera» acceso e il permesso del gestionale). Lo decide il server; senza, resta richiesta
+  static bool generaSubito = false;
+
   static Future<DatiHomeStaff> carica() async {
     final permessi = await Api.adminPermessi();
     final card = ((permessi['card'] as Map?) ?? {}).cast<String, dynamic>();
     // Nota 510 V10: «Genera spedizioni» spento nella sezione Utenti = niente Conferma
     puoGenerare = (permessi['interruttori'] as Map?)?['genera_spedizioni'] != false;
+    generaSubito = permessi['genera_subito'] == true;
     // le letture facoltative non fermano la home (solo la chiave non valida riporta all'entrata)
     Future<Map<String, dynamic>?> facoltativa(Future<Map<String, dynamic>> chiamata) async {
       try {
