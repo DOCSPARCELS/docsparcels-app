@@ -186,6 +186,7 @@ class Testi {
       'notifiche': 'Notifiche', // nota 392 V2
       'segna_tutte_lette': 'Segna tutte come lette',
       'nessuna_notifica': 'Nessuna notifica',
+      'x_di_y': '{x} di {y}', // nota 550
       'spedisci_a_contatto': 'Spedisci a questo indirizzo',
       'ricevi_da_contatto': 'Ricevi da questo indirizzo', // nota 434 V50 V35
       'account_sezione': 'Account', // nota 434 V50 V35
@@ -554,6 +555,7 @@ class Testi {
       'notifiche': 'Notifications', // nota 392 V2
       'segna_tutte_lette': 'Mark all as read',
       'nessuna_notifica': 'No notifications',
+      'x_di_y': '{x} of {y}', // nota 550
       'spedisci_a_contatto': 'Ship to this address',
       'ricevi_da_contatto': 'Receive from this address', // nota 434 V50 V35
       'account_sezione': 'Account', // nota 434 V50 V35
@@ -1077,6 +1079,7 @@ class Testi {
       'notifiche': 'Notificaciones', // nota 392 V2
       'segna_tutte_lette': 'Marcar todas como leídas',
       'nessuna_notifica': 'Ninguna notificación',
+      'x_di_y': '{x} de {y}', // nota 550
       'spedisci_a_contatto': 'Enviar a esta dirección',
       'ricevi_da_contatto': 'Recibir desde esta dirección', // nota 434 V50 V35
       'account_sezione': 'Cuenta', // nota 434 V50 V35
@@ -1600,6 +1603,7 @@ class Testi {
       'notifiche': 'Notifications', // nota 392 V2
       'segna_tutte_lette': 'Tout marquer comme lu',
       'nessuna_notifica': 'Aucune notification',
+      'x_di_y': '{x} sur {y}', // nota 550
       'spedisci_a_contatto': 'Expédier à cette adresse',
       'ricevi_da_contatto': 'Recevoir de cette adresse', // nota 434 V50 V35
       'account_sezione': 'Compte', // nota 434 V50 V35
@@ -2123,6 +2127,7 @@ class Testi {
       'notifiche': 'Benachrichtigungen', // nota 392 V2
       'segna_tutte_lette': 'Alle als gelesen markieren',
       'nessuna_notifica': 'Keine Benachrichtigungen',
+      'x_di_y': '{x} von {y}', // nota 550
       'spedisci_a_contatto': 'An diese Adresse senden',
       'ricevi_da_contatto': 'Von dieser Adresse empfangen', // nota 434 V50 V35
       'account_sezione': 'Konto', // nota 434 V50 V35

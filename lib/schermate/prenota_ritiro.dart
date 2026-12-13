@@ -6,6 +6,7 @@ import '../stile.dart';
 import '../testi.dart';
 import '../widget/avvisi_ritiro.dart';
 import '../widget/barra.dart';
+import '../widget/accordo_cap_citta.dart';
 import '../widget/campo_cap.dart';
 import '../widget/indirizzo_google.dart';
 import '../widget/pulisci_campi.dart';
@@ -143,8 +144,20 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
     _carica();
   }
 
+  /// Nota 550 V2: CAP e citta' d'accordo anche nel ritiro
+  late final _accordo = AccordoCapCitta(
+      cap: _cap,
+      citta: _citta,
+      provincia: _provincia,
+      nazione: () => '${_nazione?['codice'] ?? ''}',
+      sbagliati: (messaggio, campo) => setState(() {
+            _mancanti = {campo};
+            _errore = messaggio;
+          }));
+
   @override
   void dispose() {
+    _accordo.dispose();
     for (final c in [_societa, _contatto, _indirizzo, _cap, _citta, _provincia, _telefono, _email, _punto, _note]) {
       c.dispose();
     }
@@ -254,6 +267,11 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       mostraPrimoMancante(context);
       return;
     }
+    if (!await _accordo.controlla()) {
+      if (mounted) mostraPrimoMancante(context);
+      return;
+    }
+    if (!mounted) return;
     // nota 434 V27: con UPS (oggi non si puo' scegliere) lo stesso avviso del ritiro a pagamento;
     // con «Annulla» il ritiro nasce «Da prenotare», senza prenotazione
     final confermaUps = _vettore == 'UPS' ? await confermaRitiroUps(context) : true;
@@ -513,18 +531,40 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                       _mancanti.clear();
                     }),
                   ),
-                  _campo(_citta, t.t('citta'), 'citta', maiuscole: TextCapitalization.words),
+                  IndirizzoGoogle(
+                    controller: _citta,
+                    codiceNazione: '${_nazione?['codice'] ?? ''}',
+                    localita: true,
+                    cap: _accordo.capFiltro,
+                    campo: (controller, focus) =>
+                        _campo(controller, t.t('citta'), 'citta', maiuscole: TextCapitalization.words, focus: focus),
+                    scelto: (d) => setState(() {
+                      _mancanti = {};
+                      _accordo.scelta(d, daCitta: true);
+                    }),
+                  ),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     // Nota 434 V21: CAP e provincia sulla stessa riga, citta' sotto a tutta larghezza
                     if (CampoCap.serve(_nazione)) ...[
                       Expanded(
-                        child: CampoCap(
+                        child: IndirizzoGoogle(
                           controller: _cap,
-                          nazione: _nazione,
-                          decorazione: _decorazione(t.t('cap'), 'cap'),
-                          cambiato: () {
-                            if (_mancanti.contains('cap')) setState(() => _mancanti.remove('cap'));
-                          },
+                          codiceNazione: '${_nazione?['codice'] ?? ''}',
+                          localita: true,
+                          scelto: (d) => setState(() {
+                            _mancanti = {};
+                            _accordo.scelta(d, daCitta: false);
+                          }),
+                          campo: (controller, focus) => CampoCap(
+                            controller: controller,
+                            focus: focus,
+                            nazione: _nazione,
+                            decorazione: _decorazione(t.t('cap'), 'cap'),
+                            cambiato: () {
+                              if (_mancanti.contains('cap')) setState(() => _mancanti.remove('cap'));
+                              _accordo.capScritto();
+                            },
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),

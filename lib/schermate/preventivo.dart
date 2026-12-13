@@ -17,6 +17,7 @@ import 'profilo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/pulsanti.dart';
 import '../widget/servizio_card.dart';
+import '../widget/accordo_cap_citta.dart';
 import '../widget/campo_cap.dart';
 import '../widget/indirizzo_google.dart';
 import 'spedizione_ospite.dart';
@@ -128,6 +129,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
 
   @override
   void dispose() {
+    for (final a in _accordi.values) {
+      a.dispose();
+    }
     _partenza.dispose();
     _arrivo.dispose();
     for (final c in _colli) {
@@ -165,6 +169,29 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     } on ErroreApi catch (e) {
       await _gestisciErrore(e);
     }
+  }
+
+  /// Nota 550: scelto un altro cliente dalla riga Società: rubrica, imballaggi, prezzi e partenza
+  /// (l'indirizzo del cliente) sono del nuovo cliente; l'arrivo resta quello scritto
+  void _clienteCambiato() {
+    setState(() {
+      _rubrica = null;
+      _tuttiImballaggi = [];
+      _imballaggio = null;
+      _partenza.nazione = null;
+      _partenza.cap.clear();
+      _partenza.citta.clear();
+      _partenza.contatto = null;
+      _tariffe = null;
+      _tariffaScelta = null;
+      _errore = null;
+      _mancanti = {};
+      _fornitori = null;
+      _fornitoriErrore = null;
+      _fornitoriAttesa = false;
+      _giroFornitori++;
+    });
+    _caricaNazioni();
   }
 
   Future<void> _gestisciErrore(ErroreApi e) async {
@@ -267,6 +294,15 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     FocusScope.of(context).unfocus();
     final testi = Testi.di(context);
     final mancanti = _campiMancanti();
+    // Nota 550: CAP e citta' scritti a mano devono andare d'accordo anche senza aver scelto un suggerimento
+    if (mancanti.isEmpty) {
+      for (final a in _accordi.values) {
+        if (!await a.controlla()) {
+          if (mounted) mostraPrimoMancante(context);
+          return;
+        }
+      }
+    }
     if (mancanti.isEmpty && !await _misureConfermate()) return;
     if (!mounted) return;
     setState(() {
@@ -453,16 +489,28 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
   }
 
   /// Nota 510 V19: scelta da CAP o Citta': si scrivono tutti e due (il preventivo non ha la provincia)
-  void _localitaScelta(_Luogo luogo, Map<String, dynamic> d) {
+  void _localitaScelta(_Luogo luogo, Map<String, dynamic> d, String prefisso, {required bool daCitta}) {
     setState(() {
-      String v(String k) => '${d[k] ?? ''}'.trim();
-      if (v('citta').isNotEmpty) luogo.citta.text = v('citta');
-      if (v('cap').isNotEmpty) luogo.cap.text = v('cap');
       luogo.contatto = null;
       _mancanti = {};
     });
+    _accordi[prefisso]!.scelta(d, daCitta: daCitta);
     _cambiato();
   }
+
+  /// Nota 550: CAP e citta' non restano mai in disaccordo (regola comune: AccordoCapCitta)
+  late final Map<String, AccordoCapCitta> _accordi = {
+    for (final (prefisso, luogo) in [('p', _partenza), ('a', _arrivo)])
+      prefisso: AccordoCapCitta(
+          cap: luogo.cap,
+          citta: luogo.citta,
+          pubblico: widget.pubblico,
+          nazione: () => '${luogo.nazione?['codice'] ?? ''}',
+          sbagliati: (messaggio, campo) => setState(() {
+                _mancanti = {'${prefisso}_$campo'};
+                _errore = messaggio;
+              })),
+  };
 
   Future<void> _dallaRubrica(_Luogo luogo) async {
     final t = Testi.di(context);
@@ -644,7 +692,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                   codiceNazione: '${nazione?['codice'] ?? ''}',
                   localita: true,
                   pubblico: widget.pubblico,
-                  scelto: (d) => _localitaScelta(luogo, d),
+                  scelto: (d) => _localitaScelta(luogo, d, prefisso, daCitta: false),
                   campo: (controller, focus) => CampoCap(
                     controller: controller,
                     focus: focus,
@@ -653,6 +701,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                     cambiato: () {
                       luogo.contatto = null;
                       _cambiato();
+                      _accordi[prefisso]!.capScritto();
                     },
                   ),
                 ),
@@ -665,7 +714,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                 codiceNazione: '${nazione?['codice'] ?? ''}',
                 localita: true,
                 pubblico: widget.pubblico,
-                scelto: (d) => _localitaScelta(luogo, d),
+                // Nota 550: dopo il CAP solo le citta' di quel CAP
+                cap: _accordi[prefisso]!.capFiltro,
+                scelto: (d) => _localitaScelta(luogo, d, prefisso, daCitta: true),
                 campo: (controller, focus) => TextField(
                   controller: controller,
                   focusNode: focus,
@@ -851,7 +902,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // Nota 510 V8: staff, il cliente per cui si fa il preventivo
-            const RigaSocietaStaff(),
+            // Nota 550: la Società si cambia anche se il preventivo e' partito da un contatto
+            RigaSocietaStaff(cambiato: _clienteCambiato),
             _titolo(testi.t('partenza'), rubrica: widget.pubblico ? null : () => _dallaRubrica(_partenza)),
             _luogo(testi, _partenza, 'p'),
             // Nota 373 V18: inverte partenza e arrivo

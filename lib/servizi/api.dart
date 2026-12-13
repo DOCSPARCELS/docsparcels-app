@@ -336,7 +336,9 @@ class Api {
   // ------------------------------------------------------------ notifiche (nota 392 V2)
 
   /// Ultime notifiche del cliente e quante non lette degli ultimi 30 giorni (non_lette_recenti).
-  static Future<Map<String, dynamic>> notifiche() async => _getCorpo('/cliente/api/notifiche');
+  /// Nota 550: con [pagina] 50 alla volta, con {pagina, pagine, totale}.
+  static Future<Map<String, dynamic>> notifiche({int? pagina}) async =>
+      _getCorpo('/cliente/api/notifiche${pagina == null ? '' : '?page=$pagina'}');
 
   /// Segna lette una notifica ([id]), quelle di una spedizione ([spedizioneId]) o tutte (nessuno dei due).
   static Future<void> segnaNotificheLette({int? id, int? spedizioneId}) async {
@@ -394,12 +396,14 @@ class Api {
   /// [pubblico]: senza account (registrazione nell'app, nota 434 V30), stessa funzione del server
   static Future<List<Map<String, dynamic>>> suggerimentiIndirizzo(
       String testo, String nazione, String lingua, String sessione,
-      {bool pubblico = false, bool localita = false, String? citta}) async {
+      {bool pubblico = false, bool localita = false, String? citta, String? cap}) async {
     // Nota 510 V19: tipo=localita per i campi CAP e Citta' (zone postali e localita', come il gestionale)
     // Nota 530: con la citta' gia' scritta solo le vie di quella citta'
+    // Nota 550: campo Citta' col CAP gia' scritto: solo le citta' di quel CAP
     final tipo = {
       if (localita) 'tipo': 'localita',
       if (!localita && (citta ?? '').isNotEmpty) 'citta': citta!,
+      if (localita && (cap ?? '').isNotEmpty) 'cap': cap!,
     };
     if (pubblico) {
       final r = _corpo(await _manda(() async => http.get(
@@ -416,6 +420,21 @@ class Api {
       ...tipo,
     }).toString());
     return ((corpo['suggerimenti'] as List?) ?? []).cast<Map<String, dynamic>>();
+  }
+
+  /// Nota 550: CAP e citta' d'accordo? (GET /api/nazioni/cap-citta, la regola unica del gestionale).
+  /// Il messaggio da mostrare se non lo sono, null se vanno bene o non si possono controllare.
+  static Future<String?> capCittaSbagliati(String citta, String cap, String nazione, {bool pubblico = false}) async {
+    if (citta.trim().isEmpty || cap.trim().isEmpty) return null;
+    try {
+      final q = Uri(queryParameters: {'citta': citta.trim(), 'cap': cap.trim(), 'nazione': nazione}).query;
+      final corpo = _corpo(await _manda(() async =>
+          http.get(_url('/api/nazioni/cap-citta?$q'), headers: await _intestazioni(conChiave: !pubblico))));
+      final d = (corpo['data'] as Map?) ?? {};
+      return d['ok'] == false ? '${d['messaggio'] ?? ''}' : null;
+    } catch (_) {
+      return null; // senza risposta non si blocca: il controllo resta sul server
+    }
   }
 
   /// Nota 434 V22: GET /cliente/api/indirizzi/dettaglio, via e civico, CAP, citta', provincia e nazione

@@ -13,8 +13,10 @@ import '../servizi/chiave.dart';
 import '../servizi/google.dart';
 import '../servizi/lingua.dart';
 import '../stile.dart';
+import '../widget/codice_contatto.dart';
 import '../widget/barra.dart';
 import '../testi.dart';
+import '../widget/accordo_cap_citta.dart';
 import '../widget/campo_cap.dart';
 import '../widget/indirizzo_google.dart';
 import '../widget/scelta_nazione.dart';
@@ -864,6 +866,13 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
   Timer? _ritardo;
   int _totaleStaff = 0;
 
+  /// Nota 550: lo staff riceve 50 contatti alla volta; scorrendo in fondo arrivano i successivi,
+  /// con la stessa ricerca. [_giro] scarta le risposte di una ricerca gia' cambiata.
+  int _pagina = 1;
+  int _pagine = 1;
+  bool _altriAttesa = false;
+  int _giro = 0;
+
   @override
   void dispose() {
     _ritardo?.cancel();
@@ -884,14 +893,20 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
   }
 
   Future<void> _carica() async {
-    setState(() => _attesa = true);
+    final giro = ++_giro;
+    setState(() {
+      _attesa = true;
+      _altriAttesa = false;
+    });
     try {
       if (widget.staff) {
         final r = await Api.contattiStaff(_cerca);
-        if (!mounted) return;
+        if (!mounted || giro != _giro) return;
         setState(() {
           _contatti = ((r['contatti'] as List?) ?? []).cast<Map<String, dynamic>>();
           _totaleStaff = (r['totale'] as int?) ?? _contatti.length;
+          _pagina = (r['pagina'] as int?) ?? 1;
+          _pagine = (r['pagine'] as int?) ?? 1;
         });
         return;
       }
@@ -901,9 +916,34 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
           .where((c) => c['tipo'] != 'indirizzo' && _testo(c['codice']).toUpperCase() != widget.codiceCliente.toUpperCase())
           .toList());
     } on ErroreApi catch (e) {
-      if (mounted) await _esitoErrore(context, e);
+      if (mounted && giro == _giro) await _esitoErrore(context, e);
     } finally {
-      if (mounted) setState(() => _attesa = false);
+      if (mounted && giro == _giro) setState(() => _attesa = false);
+    }
+  }
+
+  /// Nota 550: i 50 contatti successivi, arrivati in fondo all'elenco (stessa ricerca)
+  Future<void> _altri() async {
+    if (!widget.staff || _attesa || _altriAttesa || _pagina >= _pagine) return;
+    final giro = _giro;
+    setState(() => _altriAttesa = true);
+    try {
+      final r = await Api.contattiStaff(_cerca, pagina: _pagina + 1);
+      if (!mounted || giro != _giro) return;
+      final gia = _contatti.map((c) => c['id']).toSet();
+      setState(() {
+        _contatti = [
+          ..._contatti,
+          ...((r['contatti'] as List?) ?? []).cast<Map<String, dynamic>>().where((c) => !gia.contains(c['id'])),
+        ];
+        _pagina = (r['pagina'] as int?) ?? _pagina + 1;
+        _pagine = (r['pagine'] as int?) ?? _pagina;
+        _totaleStaff = (r['totale'] as int?) ?? _totaleStaff;
+      });
+    } on ErroreApi catch (e) {
+      if (mounted && giro == _giro) await _esitoErrore(context, e);
+    } finally {
+      if (mounted && giro == _giro) setState(() => _altriAttesa = false);
     }
   }
 
@@ -950,12 +990,13 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
               onChanged: _cercaCambiata,
             ),
           ),
-          if (widget.staff && !_attesa && _totaleStaff > _contatti.length)
+          // Nota 550: quanti se ne vedono su quanti ce ne sono («50 di 4.120»)
+          if (widget.staff && !_attesa && _totaleStaff > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('${_contatti.length} / $_totaleStaff · ${TestiAdmin.t('affina_ricerca')}',
+                child: Text(TestiAdmin.xDiY(_contatti.length, _totaleStaff),
                     style: TextStyle(color: Stile.grigio, fontSize: 12)),
               ),
             ),
@@ -966,18 +1007,35 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
                     ? Center(child: Text(t.t('rubrica_vuota'), style: TextStyle(color: Stile.grigio)))
                     : RefreshIndicator(
                         onRefresh: _carica,
+                        // Nota 550: in fondo all'elenco si caricano i 50 successivi
+                        child: NotificationListener<ScrollNotification>(
+                        onNotification: (n) {
+                          if (n.metrics.pixels > n.metrics.maxScrollExtent - 300) _altri();
+                          return false;
+                        },
                         child: ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
-                          itemCount: elenco.length,
+                          itemCount: elenco.length + (widget.staff && _pagina < _pagine ? 1 : 0),
                           separatorBuilder: (_, __) => Divider(height: 1, color: context.colori.bordo),
                           itemBuilder: (_, i) {
+                            if (i == elenco.length) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 20),
+                                child: Center(
+                                    child: SizedBox(
+                                        width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))),
+                              );
+                            }
                             final c = elenco[i];
                             // Nota 434 V50 V35: nome leggermente in grassetto, sotto in grigio referente · citta' · nazione
                             return ListTile(
                               contentPadding: EdgeInsets.zero,
                               minVerticalPadding: 12,
-                              title: Text(Api.nomeProprio(_testo(c['societa_op'])),
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                              // Nota 550: il codice del contatto in verde accanto al nome
+                              title: NomeConCodice(
+                                  nome: Api.nomeProprio(_testo(c['societa_op'])),
+                                  codice: _testo(c['codice']),
+                                  stile: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                               subtitle: Text(
                                 [Api.nomeProprio(_testo(c['contatto'])), Api.nomeProprio(_testo(c['citta_op'])), _testo(c['codice_nazione_op'])]
                                     .where((v) => v.isNotEmpty)
@@ -988,6 +1046,7 @@ class _SchermataRubricaState extends State<SchermataRubrica> {
                               onTap: () => _apri(contatto: c),
                             );
                           },
+                        ),
                         ),
                       ),
           ),
@@ -1107,8 +1166,11 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
             // Nota 434 V50 V35: nome in verde, matita arancione e cestino rosso
             Row(children: [
               Expanded(
-                child: Text(Api.nomeProprio(v('societa_op')),
-                    style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
+                // Nota 550: anche nella scheda aperta il codice accanto al nome
+                child: NomeConCodice(
+                    nome: Api.nomeProprio(v('societa_op')),
+                    codice: v('codice'),
+                    stile: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
               ),
               if (!widget.staff) ...[
                 IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modifica),
@@ -1229,8 +1291,17 @@ class _SchermataContattoState extends State<SchermataContatto> {
   List<Map<String, dynamic>>? _nazioni;
   bool _attesa = false;
 
+  /// Nota 550 V2: CAP e citta' d'accordo anche nella rubrica e nella propria scheda
+  late final _accordo = AccordoCapCitta(
+      cap: _campi['cap_op']!,
+      citta: _campi['citta_op']!,
+      provincia: _campi['provincia_op'],
+      nazione: () => _codiceNazione,
+      sbagliati: (messaggio, _) => _avviso(context, messaggio));
+
   @override
   void dispose() {
+    _accordo.dispose();
     for (final c in _campi.values) {
       c.dispose();
     }
@@ -1272,6 +1343,15 @@ class _SchermataContattoState extends State<SchermataContatto> {
       return;
     }
     setState(() => _attesa = true);
+    // Nota 550 V2: solo se CAP, citta' o nazione sono nuovi o cambiati: un contatto vecchio si
+    // corregge (telefono, email...) anche se il suo CAP non torna
+    final localitaCambiata = widget.id == null ||
+        const ['cap_op', 'citta_op', 'codice_nazione_op'].any((k) => valori[k] != _testo(widget.iniziale[k]));
+    if (localitaCambiata && !await _accordo.controlla()) {
+      if (mounted) setState(() => _attesa = false);
+      return;
+    }
+    if (!mounted) return;
     try {
       if (widget.id == null) {
         final r = await Api.nuovoContatto(valori);
@@ -1318,7 +1398,7 @@ class _SchermataContattoState extends State<SchermataContatto> {
   }
 
   Widget _campo(String chiave, String etichetta,
-          {TextInputType? tastiera, bool ora = false, List<TextInputFormatter>? formati, int? massimo, FocusNode? focus}) =>
+          {TextInputType? tastiera, bool ora = false, List<TextInputFormatter>? formati, int? massimo, FocusNode? focus, VoidCallback? cambiato}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
@@ -1327,6 +1407,7 @@ class _SchermataContattoState extends State<SchermataContatto> {
           keyboardType: tastiera,
           inputFormatters: formati,
           maxLength: massimo,
+          onChanged: cambiato == null ? null : (_) => cambiato(),
           decoration: InputDecoration(labelText: etichetta, hintText: ora ? 'hh:mm' : null, counterText: ''),
         ),
       );
@@ -1377,10 +1458,27 @@ class _SchermataContattoState extends State<SchermataContatto> {
             }),
           ),
           _campo('indirizzo2_op', t.t('indirizzo_2')),
-          _campo('citta_op', t.t('citta')),
+          // Nota 550 V2: Citta' e CAP coi suggerimenti, come nel preventivo
+          IndirizzoGoogle(
+            controller: _campi['citta_op']!,
+            codiceNazione: _codiceNazione,
+            localita: true,
+            cap: _accordo.capFiltro,
+            campo: (_, focus) => _campo('citta_op', t.t('citta'), focus: focus),
+            scelto: (d) => _accordo.scelta(d, daCitta: true),
+          ),
           // Nota 434 V21: CAP (fino a 10 caratteri, senza spazi) e provincia (3) sulla stessa riga
           Row(children: [
-            Expanded(child: _campo('cap_op', t.t('cap'), formati: [CampoCap.senzaSpazi], massimo: 10)),
+            Expanded(
+              child: IndirizzoGoogle(
+                controller: _campi['cap_op']!,
+                codiceNazione: _codiceNazione,
+                localita: true,
+                campo: (_, focus) => _campo('cap_op', t.t('cap'),
+                    formati: [CampoCap.senzaSpazi], massimo: 10, focus: focus, cambiato: _accordo.capScritto),
+                scelto: (d) => _accordo.scelta(d, daCitta: false),
+              ),
+            ),
             const SizedBox(width: 12),
             SizedBox(width: 96, child: _campo('provincia_op', t.t('prov'), massimo: 3)),
           ]),

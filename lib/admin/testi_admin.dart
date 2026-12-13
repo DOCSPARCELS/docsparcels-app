@@ -157,6 +157,8 @@ class TestiAdmin {
     'invia': 'Invia',
     'fattura_inviata': 'Fattura inviata',
     'affina_ricerca': 'scrivi per cercare',
+    // nota 550: in cima agli elenchi che si caricano 50 alla volta scorrendo
+    'x_di_y': '{x} di {y}',
     // entrata e sblocco
     'biometria_obbligatoria':
         'Per usare l\'app come admin o operatore servono Face ID o l\'impronta attivi sul telefono.',
@@ -164,4 +166,10 @@ class TestiAdmin {
   };
 
   static String t(String chiave) => _testi[chiave] ?? chiave;
+
+  /// Nota 550: «50 di 4.120» in cima agli elenchi che si caricano scorrendo
+  static String xDiY(int x, int y) => t('x_di_y').replaceFirst('{x}', migliaia(x)).replaceFirst('{y}', migliaia(y));
+
+  /// 4120 -> «4.120»
+  static String migliaia(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
 }

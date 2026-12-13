@@ -22,6 +22,13 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
   bool _attesa = true;
   String? _errore;
 
+  /// Nota 550: 50 alla volta, le successive scorrendo in fondo (prima solo le ultime 30)
+  int _pagina = 1;
+  int _pagine = 1;
+  int _totale = 0;
+  bool _altriAttesa = false;
+  int _giro = 0;
+
   @override
   void initState() {
     super.initState();
@@ -29,19 +36,50 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
   }
 
   Future<void> _carica() async {
+    final giro = ++_giro;
     setState(() {
+      _altriAttesa = false;
       _attesa = _righe.isEmpty;
       _errore = null;
     });
     try {
-      final r = await Api.notifiche();
+      final r = await Api.notifiche(pagina: 1);
       Notifiche.mostraNumero((r['non_lette_recenti'] as num?)?.toInt() ?? 0);
-      if (!mounted) return;
-      setState(() => _righe = ((r['notifiche'] as List?) ?? []).cast<Map<String, dynamic>>());
+      if (!mounted || giro != _giro) return;
+      setState(() {
+        _righe = ((r['notifiche'] as List?) ?? []).cast<Map<String, dynamic>>();
+        _pagina = 1;
+        _pagine = (r['pagine'] as num?)?.toInt() ?? 1;
+        _totale = (r['totale'] as num?)?.toInt() ?? _righe.length;
+      });
     } on ErroreApi catch (e) {
       if (mounted) setState(() => _errore = Testi.di(context).errore(e.codice));
     } finally {
       if (mounted) setState(() => _attesa = false);
+    }
+  }
+
+  Future<void> _altre() async {
+    if (_attesa || _altriAttesa || _pagina >= _pagine) return;
+    final giro = _giro;
+    setState(() => _altriAttesa = true);
+    try {
+      final r = await Api.notifiche(pagina: _pagina + 1);
+      if (!mounted || giro != _giro) return;
+      final gia = _righe.map((n) => n['id']).toSet();
+      setState(() {
+        _righe = [
+          ..._righe,
+          ...((r['notifiche'] as List?) ?? []).cast<Map<String, dynamic>>().where((n) => !gia.contains(n['id'])),
+        ];
+        _pagina++;
+        _pagine = (r['pagine'] as num?)?.toInt() ?? _pagina;
+        _totale = (r['totale'] as num?)?.toInt() ?? _totale;
+      });
+    } on ErroreApi catch (_) {
+      // resta l'elenco gia' caricato: si riprova scorrendo
+    } finally {
+      if (mounted && giro == _giro) setState(() => _altriAttesa = false);
     }
   }
 
@@ -63,7 +101,17 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
       await Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => SchermataDettaglioSpedizione(id: spedizione)));
     }
-    if (mounted) _carica();
+    if (!mounted) return;
+    if (_pagina == 1) {
+      _carica();
+    } else {
+      // Nota 550: elenco gia' scorso, non si riparte da capo: la spedizione aperta segna lette le sue
+      setState(() {
+        for (final r in _righe) {
+          if (spedizione != null && r['spedizione_id'] == n['spedizione_id']) r['letta'] = 1;
+        }
+      });
+    }
   }
 
   /// Il gestionale manda «24.11.2026 - 15:40»: qui «24.11.26 · 15:40»
@@ -94,10 +142,22 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
                   )
                 : RefreshIndicator(
                     onRefresh: _carica,
-                    child: ListView(
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (s) {
+                        if (s.metrics.pixels > s.metrics.maxScrollExtent - 300) _altre();
+                        return false;
+                      },
+                      child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                       children: [
+                        if (_righe.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                                t.t('x_di_y').replaceFirst('{x}', '${_righe.length}').replaceFirst('{y}', '$_totale'),
+                                style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                          ),
                         if (nuove > 0)
                           Align(
                             alignment: Alignment.centerRight,
@@ -121,7 +181,15 @@ class _SchermataNotificheState extends State<SchermataNotifiche> {
                                     style: TextStyle(color: context.colori.grigioLeggero))),
                           ),
                         for (final n in _righe) _riga(n),
+                        if (_pagina < _pagine)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 20),
+                            child: Center(
+                                child:
+                                    SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))),
+                          ),
                       ],
+                    ),
                     ),
                   ),
       ),

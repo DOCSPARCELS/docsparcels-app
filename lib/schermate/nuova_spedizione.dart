@@ -20,7 +20,9 @@ import '../widget/striscia_servizio.dart';
 import 'entrata.dart';
 import 'pagamento_carta.dart';
 import 'profilo.dart';
+import '../widget/accordo_cap_citta.dart';
 import '../widget/campo_cap.dart';
+import '../widget/codice_contatto.dart';
 import '../widget/indirizzo_google.dart';
 import '../widget/pulisci_campi.dart';
 import '../widget/sezione_dogana.dart';
@@ -226,6 +228,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   @override
   void dispose() {
+    for (final a in _accordi.values) {
+      a.dispose();
+    }
     _mitt.dispose();
     _dest.dispose();
     _dogana.dispose();
@@ -729,6 +734,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     if (errore != null) {
       mostraPrimoMancante(context);
       return;
+    }
+    // Nota 550 V2: CAP e citta' scritti a mano, senza toccare un suggerimento
+    if (_passo == 0 || _passo == 1) {
+      if (!await _accordi[_passo == 0 ? 'mitt' : 'dest']!.controlla()) {
+        if (mounted) mostraPrimoMancante(context);
+        return;
+      }
+      if (!mounted) return;
     }
     // Nota 373 V19: misure sospette (solo un avviso, si puo' confermare)
     if (_passo == 2 && !await _misureConfermate()) return;
@@ -1341,15 +1354,27 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       );
 
   /// Nota 510 V19: scelta da Citta' o CAP: citta', CAP e provincia (come i campi del gestionale)
-  void _localitaScelta(_Sezione s, Map<String, dynamic> d) => setState(() {
-        String v(String k) => '${d[k] ?? ''}'.trim();
-        if (v('citta').isNotEmpty) s.citta.text = v('citta');
-        if (v('cap').isNotEmpty) s.cap.text = v('cap');
-        final prov = v('provincia');
-        if (prov.isNotEmpty) s.provincia.text = prov.length > 3 ? '' : prov.toUpperCase();
-        s.codiceRubrica = null;
-        _mancanti = {};
-      });
+  void _localitaScelta(String pre, _Sezione s, Map<String, dynamic> d, {required bool daCitta}) {
+    setState(() {
+      s.codiceRubrica = null;
+      _mancanti = {};
+    });
+    _accordi[pre]!.scelta(d, daCitta: daCitta);
+  }
+
+  /// Nota 550 V2: CAP e citta' d'accordo anche qui, per mittente e destinatario
+  late final Map<String, AccordoCapCitta> _accordi = {
+    for (final (pre, s) in [('mitt', _mitt), ('dest', _dest)])
+      pre: AccordoCapCitta(
+          cap: s.cap,
+          citta: s.citta,
+          provincia: s.provincia,
+          nazione: () => '${s.nazione?['codice'] ?? ''}',
+          sbagliati: (messaggio, campo) => setState(() {
+                _mancanti = {'${pre}_$campo'};
+                _errore = messaggio;
+              })),
+  };
 
   Widget _campo(TextEditingController c, String etichetta, String campo,
           {TextInputType? tipo,
@@ -1456,9 +1481,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         controller: s.citta,
         codiceNazione: '${s.nazione?['codice'] ?? ''}',
         localita: true,
+        cap: _accordi[pre]!.capFiltro, // nota 550 V2: dopo il CAP solo le citta' di quel CAP
         campo: (controller, focus) =>
             _campo(controller, t.t('citta'), '${pre}_citta', sezione: s, maiuscole: TextCapitalization.words, focus: focus),
-        scelto: (d) => _localitaScelta(s, d),
+        scelto: (d) => _localitaScelta(pre, s, d, daCitta: true),
       ),
       // Nota 434 V21: CAP (fino a 10 caratteri) e provincia sulla stessa riga
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1469,7 +1495,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               controller: s.cap,
               codiceNazione: '${s.nazione?['codice'] ?? ''}',
               localita: true,
-              scelto: (d) => _localitaScelta(s, d),
+              scelto: (d) => _localitaScelta(pre, s, d, daCitta: false),
               campo: (controller, focus) => CampoCap(
                 controller: controller,
                 focus: focus,
@@ -1482,6 +1508,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                       _mancanti.remove('${pre}_cap');
                     });
                   }
+                  _accordi[pre]!.capScritto();
                 },
               ),
             ),
@@ -2644,7 +2671,10 @@ class SceltaRubricaStato extends State<SceltaRubrica> {
                       return ListTile(
                         dense: true,
                         leading: Icon(v['tipo'] == 'contatto' ? Icons.person : Icons.history, color: Stile.grigio),
-                        title: Text('${v['societa_op'] ?? v['contatto'] ?? ''}'),
+                        // Nota 550: codice in verde accanto al nome (gli indirizzi gia' usati non ne hanno)
+                        title: NomeConCodice(
+                            nome: '${v['societa_op'] ?? v['contatto'] ?? ''}',
+                            codice: v['tipo'] == 'contatto' ? '${v['codice'] ?? ''}' : ''),
                         subtitle: Text(
                             '${v['indirizzo_op'] ?? ''}, ${v['cap_op'] ?? ''} ${v['citta_op'] ?? ''} (${v['codice_nazione_op'] ?? ''})',
                             style: TextStyle(color: Stile.grigio, fontSize: 12)),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
+import '../widget/accordo_cap_citta.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../testi.dart';
@@ -69,8 +70,21 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
     }).catchError((_) {});
   }
 
+  /// Nota 550 V2: CAP e citta' d'accordo anche nella registrazione
+  late final _accordo = AccordoCapCitta(
+      cap: _cap,
+      citta: _citta,
+      provincia: _provincia,
+      pubblico: true,
+      nazione: () => '${_nazione?['codice'] ?? ''}',
+      sbagliati: (messaggio, campo) => setState(() {
+            _mancanti = {campo};
+            _errore = messaggio;
+          }));
+
   @override
   void dispose() {
+    _accordo.dispose();
     for (final c in _campi) {
       c.dispose();
     }
@@ -100,6 +114,11 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
       mostraPrimoMancante(context);
       return;
     }
+    if (!await _accordo.controlla()) {
+      if (mounted) mostraPrimoMancante(context);
+      return;
+    }
+    if (!mounted) return;
     setState(() => _attesa = true);
     String v(TextEditingController c) => c.text.trim();
     try {
@@ -152,16 +171,18 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
       );
 
   Widget _campo(TextEditingController c, String etichetta, String chiave,
-          {TextInputType? tastiera, int? massimo, bool maiuscole = false}) =>
+          {TextInputType? tastiera, int? massimo, bool maiuscole = false, FocusNode? focus, VoidCallback? cambiato}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: c,
+          focusNode: focus,
           keyboardType: tastiera,
           maxLength: massimo,
           textCapitalization: maiuscole ? TextCapitalization.characters : TextCapitalization.none,
           onChanged: (_) {
             if (_mancanti.contains(chiave)) setState(() => _mancanti.remove(chiave));
+            cambiato?.call();
           },
           decoration: _decorazione(etichetta, chiave).copyWith(counterText: ''),
         ),
@@ -242,9 +263,33 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
                       _mancanti.removeAll({'indirizzo', 'citta', 'cap', 'provincia'});
                     }),
                   ),
-                  _campo(_citta, t.t('citta'), 'citta'),
+                  IndirizzoGoogle(
+                    controller: _citta,
+                    codiceNazione: '${_nazione?['codice'] ?? ''}',
+                    localita: true,
+                    pubblico: true,
+                    cap: _accordo.capFiltro,
+                    campo: (controller, focus) => _campo(controller, t.t('citta'), 'citta', focus: focus),
+                    scelto: (d) => setState(() {
+                      _mancanti.removeAll({'citta', 'cap', 'provincia'});
+                      _accordo.scelta(d, daCitta: true);
+                    }),
+                  ),
                   Row(children: [
-                    Expanded(child: _campo(_cap, t.t('cap'), 'cap')),
+                    Expanded(
+                      child: IndirizzoGoogle(
+                        controller: _cap,
+                        codiceNazione: '${_nazione?['codice'] ?? ''}',
+                        localita: true,
+                        pubblico: true,
+                        campo: (controller, focus) =>
+                            _campo(controller, t.t('cap'), 'cap', focus: focus, cambiato: _accordo.capScritto),
+                        scelto: (d) => setState(() {
+                          _mancanti.removeAll({'citta', 'cap', 'provincia'});
+                          _accordo.scelta(d, daCitta: false);
+                        }),
+                      ),
+                    ),
                     if (_italia) ...[
                       const SizedBox(width: 8),
                       Expanded(child: _campo(_provincia, t.t('provincia'), 'provincia', massimo: 2, maiuscole: true)),
