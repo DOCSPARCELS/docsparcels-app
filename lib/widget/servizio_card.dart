@@ -23,6 +23,7 @@ class ServizioCard extends StatelessWidget {
     this.sottotitolo,
     this.tempo,
     this.areaRemota,
+    this.picco,
     this.sotto,
     this.spento = false,
     this.aperto,
@@ -53,6 +54,9 @@ class ServizioCard extends StatelessWidget {
   /// Nota 457 V3: «Area remota» in arancione sotto l'importo, quando il prezzo comprende il
   /// supplemento; null = non si mostra
   final String? areaRemota;
+
+  /// Nota 561: «Picco stagionale +10%: € 3,75» sotto l'importo, quando il prezzo lo comprende
+  final String? picco;
 
   final String nome;
   final Color colore;
@@ -166,6 +170,12 @@ class ServizioCard extends StatelessWidget {
                                   Text(areaRemota!,
                                       style: TextStyle(
                                           color: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFE65100),
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 12)),
+                                if (picco != null)
+                                  Text(picco!,
+                                      style: TextStyle(
+                                          color: context.temaScuro ? const Color(0xFFFFB74D) : const Color(0xFFE65100),
                                           fontWeight: FontWeight.w600,
                                           fontSize: 12)),
                                 if (testoIva != null) Text(testoIva!, style: TextStyle(color: tenue, fontSize: 12)),
@@ -382,4 +392,20 @@ String? scrittaAreaRemota(Map<String, dynamic> s, String Function(String) t) {
   final v = s['area_remota'];
   final importo = v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
   return importo > 0 ? t('area_remota') : null;
+}
+
+/// Nota 561: «Picco stagionale +10%», null se il prezzo non comprende il picco
+/// (campi picco_stagionale e picco_percentuale del server, uguali a quelli del sito).
+String? etichettaPicco(Map<String, dynamic> s, String Function(String) t) {
+  num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+  if (n(s['picco_stagionale']) <= 0) return null;
+  final perc = n(s['picco_percentuale']).toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  return '${t('picco_stagionale')} +${perc.replaceAll('.', ',')}%';
+}
+
+/// Nota 561: la stessa scritta con l'importo, per il box del servizio
+String? scrittaPicco(Map<String, dynamic> s, String Function(String) t, String Function(num) euro) {
+  final etichetta = etichettaPicco(s, t);
+  final v = s['picco_stagionale'];
+  return etichetta == null ? null : '$etichetta: ${euro(v is num ? v : num.parse('$v'))}';
 }

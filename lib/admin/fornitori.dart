@@ -320,7 +320,7 @@ class ElencoServiziFornitori extends StatefulWidget {
 
   static num fattoreFiscale(Map<String, dynamic> f) {
     num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
-    var fattore = 1 + n(f['perc_carburante']) / 100;
+    var fattore = 1 + (n(f['perc_carburante']) + n(f['perc_picco'])) / 100; // nota 561: anche il picco
     final aliquota = f['aliquota_iva'] == null ? 22 : n(f['aliquota_iva']);
     if (f['imponibilita'] == 'I' && aliquota > 0) fattore = fattore * (1 + aliquota / 100);
     return fattore;
@@ -424,6 +424,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
           ivaInclusa: s['iva_inclusa'] == true,
           consegna: scrittaServizio(s, t.t),
           tempo: s['tempo_consegna'] as String?,
+          picco: scrittaPicco(s, t.t, _euro),
           card: card,
         ));
       }
@@ -455,6 +456,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
         ivaInclusa: altro['iva_inclusa'] == true, // nota 530
         consegna: altro['consegna'] as String?,
         tempo: altro['tempo'] as String?,
+        picco: altro['picco'] as String?,
       ));
     }
     // i riquadri: dal prezzo di vendita piu' basso, come i box del gestionale
@@ -512,6 +514,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       testoIva: sv.ivaInclusa ? TestiAdmin.t('iva_inclusa') : null,
       sottotitolo: sv.consegna,
       tempo: sv.tempo,
+      picco: sv.picco,
       scelto: identical(sv, acceso),
       spento: acceso != null && !identical(sv, acceso),
       aperto: aperto,
@@ -699,11 +702,15 @@ class _Servizio {
       this.listino,
       this.ivaInclusa = false,
       this.consegna,
-      this.tempo});
+      this.tempo,
+      this.picco});
 
   /// Nota 510 V26: tipo di consegna e giorni, sotto il nome come nel box del cliente
   final String? consegna;
   final String? tempo;
+
+  /// Nota 561: scritta del picco stagionale compreso nel prezzo
+  final String? picco;
 
   /// Nota 530: totale da listino (base quando si sceglie un'altra card); null = come prima
   final dynamic listino;

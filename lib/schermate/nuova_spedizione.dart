@@ -1799,6 +1799,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           'vendita': s['totale'],
           'iva_inclusa': s['iva_inclusa'],
           'consegna': scrittaServizio(s, t.t),
+          'picco': scrittaPicco(s, t.t, _euro), // nota 561
           'tempo': s['tempo_consegna'],
         },
     };
@@ -1972,6 +1973,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           prezzo: _euro(s['totale'] as num?),
           testoIva: s['iva_inclusa'] == true ? t.t('iva_inclusa') : null,
           areaRemota: scrittaAreaRemota(s, t.t),
+          picco: scrittaPicco(s, t.t, _euro),
           scelto: s['id'] == id,
           // Nota 461 V3: un'altra card toglie i punti scelti (anche verso il domicilio); con una
           // card con il punto si apre subito la lista
@@ -2296,9 +2298,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   double get _costoAssicurazione => ((_prezzo?['costo_assicurazione'] as num?) ?? 0).toDouble();
 
-  /// Imponibile senza l'assicurazione: tariffa, carburante e supplementi
+  /// Nota 561: picco stagionale compreso nel prezzo, riga a parte nel riepilogo
+  double get _costoPicco => ((_prezzo?['picco_stagionale'] as num?) ?? 0).toDouble();
+
+  /// Imponibile senza l'assicurazione e il picco stagionale: tariffa, carburante e supplementi
   double get _costoSpedizione =>
-      ((_prezzo?['sub_totale'] as num?) ?? 0).toDouble() - _costoAssicurazione;
+      ((_prezzo?['sub_totale'] as num?) ?? 0).toDouble() - _costoAssicurazione - _costoPicco;
 
   Widget _rigaPuntoRiepilogo(String etichetta, Map<String, dynamic> p) {
     final parti = ['${p['name'] ?? ''}', '${p['address'] ?? ''}', '${p['zip_code'] ?? ''} ${p['city'] ?? ''}']
@@ -2415,6 +2420,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       riquadro([
         if (_prezzo != null) ...[
           _riga(t.t('tariffa'), _euro(_costoSpedizione)),
+          if (_costoPicco > 0) _riga(etichettaPicco(_prezzo!, t.t)!, _euro(_costoPicco)),
           if (_costoAssicurazione > 0) _riga(t.t('assicurazione'), _euro(_costoAssicurazione)),
           if (iva > 0) _riga(percIva == null ? t.t('iva') : '${t.t('iva')} $percIva%', _euro(iva)),
           if (_ricaricoAttivo > 0) _riga(TestiAdmin.t('differenza_fornitore'), '+ ${_euro(_ricaricoAttivo)}'),

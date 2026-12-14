@@ -437,6 +437,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           'iva_inclusa': t['iva_inclusa'],
           // Nota 510 V26: come il box del cliente, tipo di consegna e giorni sotto il nome
           'consegna': scrittaServizio(t, testi.t),
+          'picco': scrittaPicco(t, testi.t, (v) => SchermataProfiloState.euro(v, testi.lingua)), // nota 561
           'tempo': t['tempo_consegna'],
         },
     };
@@ -873,6 +874,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       prezzo: SchermataProfiloState.euro((t['totale'] as num?) ?? 0, testi.lingua),
       testoIva: t['iva_inclusa'] == true ? testi.t('iva_inclusa') : null,
       areaRemota: scrittaAreaRemota(t, testi.t),
+      picco: scrittaPicco(t, testi.t, (v) => SchermataProfiloState.euro(v, testi.lingua)),
       scelto: scelta,
       onTap: () => setState(() => _tariffaScelta = scelta ? null : t['id'] as int?),
       testoSpedisci: testi.t('spedisci'),

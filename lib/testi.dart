@@ -173,6 +173,7 @@ class Testi {
       'tariffe': 'Tariffe',
       'iva_inclusa': 'IVA incl.',
       'area_remota': 'Area remota', // nota 457 V3
+      'picco_stagionale': 'Picco stagionale', // nota 561
       'errore_campi_mancanti': 'Completa i campi in rosso',
       'errore_nessuna_tariffa': 'Nessuna tariffa per questa tratta',
       'errore_documenti_oltre_peso': 'I documenti possono pesare al massimo 2,5 kg: scegli Merce',
@@ -707,6 +708,7 @@ class Testi {
       'tariffe': 'Rates',
       'iva_inclusa': 'VAT incl.',
       'area_remota': 'Remote area', // nota 457 V3
+      'picco_stagionale': 'Peak season surcharge', // nota 561
       'errore_campi_mancanti': 'Fill in the fields in red',
       'errore_nessuna_tariffa': 'No rates for this route',
       'errore_documenti_oltre_peso': 'Documents can weigh up to 2.5 kg: choose Goods',
@@ -1231,6 +1233,7 @@ class Testi {
       'tariffe': 'Tarifas',
       'iva_inclusa': 'IVA incl.',
       'area_remota': 'Zona remota', // nota 457 V3
+      'picco_stagionale': 'Temporada alta', // nota 561
       'errore_campi_mancanti': 'Completa los campos en rojo',
       'errore_nessuna_tariffa': 'No hay tarifas para este trayecto',
       'errore_documenti_oltre_peso': 'Los documentos pueden pesar como máximo 2,5 kg: elige Mercancía',
@@ -1755,6 +1758,7 @@ class Testi {
       'tariffe': 'Tarifs',
       'iva_inclusa': 'TVA incl.',
       'area_remota': 'Zone éloignée', // nota 457 V3
+      'picco_stagionale': 'Haute saison', // nota 561
       'errore_campi_mancanti': "Remplissez les champs en rouge",
       'errore_nessuna_tariffa': 'Aucun tarif pour ce trajet',
       'errore_documenti_oltre_peso': 'Les documents pèsent au maximum 2,5 kg : choisissez Marchandise',
@@ -2279,6 +2283,7 @@ class Testi {
       'tariffe': 'Tarife',
       'iva_inclusa': 'inkl. MwSt.',
       'area_remota': 'Abgelegenes Gebiet', // nota 457 V3
+      'picco_stagionale': 'Hochsaisonzuschlag', // nota 561
       'errore_campi_mancanti': "Füllen Sie die rot markierten Felder aus",
       'errore_nessuna_tariffa': 'Keine Tarife für diese Strecke',
       'errore_documenti_oltre_peso': 'Dokumente dürfen höchstens 2,5 kg wiegen: wählen Sie Ware',
