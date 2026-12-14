@@ -320,7 +320,8 @@ class ElencoServiziFornitori extends StatefulWidget {
 
   static num fattoreFiscale(Map<String, dynamic> f) {
     num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
-    var fattore = 1 + (n(f['perc_carburante']) + n(f['perc_picco'])) / 100; // nota 561: anche il picco
+    // nota 561 V2: picco sulla tariffa, carburante su tariffa piu' picco
+    var fattore = (1 + n(f['perc_picco']) / 100) * (1 + n(f['perc_carburante']) / 100);
     final aliquota = f['aliquota_iva'] == null ? 22 : n(f['aliquota_iva']);
     if (f['imponibilita'] == 'I' && aliquota > 0) fattore = fattore * (1 + aliquota / 100);
     return fattore;
