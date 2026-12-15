@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widget/zoom_immagine.dart';
 import '../config.dart';
 import '../servizi/assistenza_remota.dart';
 import '../servizi/api.dart';
@@ -457,8 +458,12 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       CardApp(
         child: Row(children: [
         // Nota 434 V50 V35: resta la foto vera; senza foto le iniziali su un cerchio grigio chiaro
+        // Nota 567 V5: con la foto il tocco la apre grande (zoom); la matita la cambia.
+        // Senza foto il tocco fa quello di prima: sceglie la foto.
         GestureDetector(
-          onTap: _solaLettura ? null : _foto,
+          onTap: foto != null
+              ? () => apriZoomImmagine(context, NetworkImage('${Config.indirizzo}$foto', headers: _intestazioni))
+              : (_solaLettura ? null : _foto),
           child: Stack(children: [
             CircleAvatar(
               radius: 30,
@@ -474,10 +479,13 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
             Positioned(
               right: -1,
               bottom: -1,
-              child: CircleAvatar(
+              child: GestureDetector(
+                onTap: _foto,
+                child: CircleAvatar(
                   radius: 11,
                   backgroundColor: context.temaScuro ? Stile.verde : Stile.verdePulsanti,
                   child: const Icon(Icons.edit, size: 12, color: Colors.white)),
+              ),
             ),
           ]),
         ),

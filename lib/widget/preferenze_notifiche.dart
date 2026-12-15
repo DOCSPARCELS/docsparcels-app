@@ -78,6 +78,15 @@ class TabellaNotifiche extends StatefulWidget {
   static const tipi = ['generazione', 'partita', 'consegnata', 'alert', 'assistenza'];
   static const canali = ['email', 'app'];
 
+  /// Nota 567 V5: colore del nome della riga, come sul sito (la descrizione resta grigia).
+  static const colori = {
+    'generazione': Color(0xFF8BC34A),
+    'partita': Color(0xFF8BC34A),
+    'consegnata': Color(0xFF8BC34A),
+    'alert': Color(0xFFFF6600),
+    'assistenza': Color(0xFFFF0000),
+  };
+
   @override
   State<TabellaNotifiche> createState() => _TabellaNotificheState();
 }
@@ -130,12 +139,17 @@ class _TabellaNotificheState extends State<TabellaNotifiche> {
     if (!_disponibile) return const SizedBox.shrink();
     final t = Testi.di(context);
     final linea = BorderSide(color: Stile.grigio.withValues(alpha: 0.25));
-    const larghezzaColonna = 92.0;
-    Widget titolo(String testo) => SizedBox(
-          width: larghezzaColonna,
+    // Nota 567 V5: «email» stretta, «Programma/App» un po' piu' larga perche' stia su una riga;
+    // intestazioni grandi quanto il testo d'aiuto sopra (13)
+    const larghezze = {'email': 64.0, 'app': 112.0};
+    Widget titolo(String canale, String testo) => SizedBox(
+          width: larghezze[canale],
           child: Text(testo,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Stile.grigio, fontSize: 12, fontWeight: FontWeight.w600)),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              style: TextStyle(color: Stile.grigio, fontSize: 13, fontWeight: FontWeight.w600)),
         );
     return Padding(
       padding: const EdgeInsets.only(top: 14),
@@ -147,8 +161,8 @@ class _TabellaNotificheState extends State<TabellaNotifiche> {
           decoration: BoxDecoration(border: Border(bottom: linea)),
           child: Row(children: [
             const Expanded(child: SizedBox()),
-            titolo(t.t('notif_per_email')),
-            titolo(t.t('notif_nel_programma')),
+            titolo('email', t.t('notif_per_email')),
+            titolo('app', t.t('notif_nel_programma')),
           ]),
         ),
         for (final tipo in TabellaNotifiche.tipi)
@@ -158,14 +172,15 @@ class _TabellaNotificheState extends State<TabellaNotifiche> {
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t.t('notif_riga_$tipo'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text(t.t('notif_riga_$tipo'),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: TabellaNotifiche.colori[tipo])),
                   const SizedBox(height: 2),
                   Text(t.t('notif_riga_${tipo}_testo'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
                 ]),
               ),
               for (final canale in TabellaNotifiche.canali)
                 SizedBox(
-                  width: larghezzaColonna,
+                  width: larghezze[canale],
                   child: Center(
                     child: SwitchQuadrato(
                       acceso: _caselle['notif_${tipo}_$canale'] ?? false,

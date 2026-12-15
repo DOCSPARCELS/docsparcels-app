@@ -461,8 +461,8 @@ class Testi {
       'notifiche_telefono': 'Ricevi le notifiche', // nota 434 V21
       'notifiche_telefono_testo': 'Spedizioni, ritiri, credito e fatture su questo telefono', // nota 434 V21
       'notif_tabella_sotto': 'Scegli cosa ricevere per email e cosa nella campanella del sito e nell\'app', // nota 567 V3
-      'notif_per_email': 'Per email',
-      'notif_nel_programma': 'Nel programma/app',
+      'notif_per_email': 'email',
+      'notif_nel_programma': 'Programma/App',
       'notif_riga_generazione': 'Generazione',
       'notif_riga_generazione_testo': 'quando la spedizione è generata',
       'notif_riga_partita': 'Partita',
@@ -997,8 +997,8 @@ class Testi {
       'notifiche_telefono': 'Receive notifications', // nota 434 V21
       'notifiche_telefono_testo': 'Shipments, pickups, credit and invoices on this phone', // nota 434 V21
       'notif_tabella_sotto': 'Choose what to receive by email and what in the bell on the website and in the app', // nota 567 V3
-      'notif_per_email': 'By email',
-      'notif_nel_programma': 'In the program/app',
+      'notif_per_email': 'email',
+      'notif_nel_programma': 'Program/App',
       'notif_riga_generazione': 'Generation',
       'notif_riga_generazione_testo': 'when the shipment is generated',
       'notif_riga_partita': 'Dispatched',
@@ -1533,8 +1533,8 @@ class Testi {
       'notifiche_telefono': 'Recibir notificaciones', // nota 434 V21
       'notifiche_telefono_testo': 'Envíos, recogidas, crédito y facturas en este teléfono', // nota 434 V21
       'notif_tabella_sotto': 'Elige qué recibir por email y qué en la campana del sitio y en la app', // nota 567 V3
-      'notif_per_email': 'Por email',
-      'notif_nel_programma': 'En el programa/app',
+      'notif_per_email': 'email',
+      'notif_nel_programma': 'Programa/App',
       'notif_riga_generazione': 'Generación',
       'notif_riga_generazione_testo': 'cuando se genera el envío',
       'notif_riga_partita': 'Enviado',
@@ -2069,8 +2069,8 @@ class Testi {
       'notifiche_telefono': 'Recevoir les notifications', // nota 434 V21
       'notifiche_telefono_testo': 'Envois, enlèvements, crédit et factures sur ce téléphone', // nota 434 V21
       'notif_tabella_sotto': 'Choisissez ce que vous recevez par email et ce que vous recevez dans la cloche du site et dans l\'app', // nota 567 V3
-      'notif_per_email': 'Par email',
-      'notif_nel_programma': 'Dans le programme/app',
+      'notif_per_email': 'email',
+      'notif_nel_programma': 'Programme/App',
       'notif_riga_generazione': 'Génération',
       'notif_riga_generazione_testo': 'quand l\'envoi est généré',
       'notif_riga_partita': 'Parti',
@@ -2605,8 +2605,8 @@ class Testi {
       'notifiche_telefono': 'Benachrichtigungen erhalten', // nota 434 V21
       'notifiche_telefono_testo': 'Sendungen, Abholungen, Guthaben und Rechnungen auf diesem Telefon', // nota 434 V21
       'notif_tabella_sotto': 'Wählen Sie, was Sie per email und was in der Glocke der Website und in der App erhalten', // nota 567 V3
-      'notif_per_email': 'Per email',
-      'notif_nel_programma': 'Im Programm/in der App',
+      'notif_per_email': 'email',
+      'notif_nel_programma': 'Programm/App',
       'notif_riga_generazione': 'Erstellung',
       'notif_riga_generazione_testo': 'wenn die Sendung erstellt wird',
       'notif_riga_partita': 'Versendet',
