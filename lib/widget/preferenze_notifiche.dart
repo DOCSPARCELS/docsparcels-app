@@ -67,20 +67,25 @@ class _PreferenzeNotificheState extends State<PreferenzeNotifiche> {
   }
 }
 
-/// Nota 545: «email alla generazione». E' contatti.email_generazione del cliente, lo stesso
-/// interruttore del profilo del sito e della scheda contatto dell'admin. Senza codice cliente
-/// (staff) il server risponde disponibile: false e la riga non compare.
-class PreferenzaEmailGenerazione extends StatefulWidget {
-  const PreferenzaEmailGenerazione({super.key});
+/// Nota 567 V3: tabellina delle notifiche del cliente, le stesse caselle del profilo del sito
+/// e della scheda contatto dell'admin. Righe = tipi (generazione, partita, consegnata, alert,
+/// assistenza), colonne = «Per email» e «Nel programma/app»; la casella e' la colonna
+/// notif_<tipo>_<canale> di contatti. Prende il posto di «email alla generazione» (nota 545).
+/// Senza codice cliente (staff) o con un server che non la conosce ancora non compare.
+class TabellaNotifiche extends StatefulWidget {
+  const TabellaNotifiche({super.key});
+
+  static const tipi = ['generazione', 'partita', 'consegnata', 'alert', 'assistenza'];
+  static const canali = ['email', 'app'];
 
   @override
-  State<PreferenzaEmailGenerazione> createState() => _PreferenzaEmailGenerazioneState();
+  State<TabellaNotifiche> createState() => _TabellaNotificheState();
 }
 
-class _PreferenzaEmailGenerazioneState extends State<PreferenzaEmailGenerazione> {
-  bool? _acceso;
+class _TabellaNotificheState extends State<TabellaNotifiche> {
+  Map<String, bool> _caselle = {};
   bool _disponibile = false;
-  bool _attesa = false;
+  final Set<String> _inAttesa = {};
 
   @override
   void initState() {
@@ -88,24 +93,31 @@ class _PreferenzaEmailGenerazioneState extends State<PreferenzaEmailGenerazione>
     Api.preferenzeEmail().then((d) {
       if (!mounted) return;
       setState(() {
-        _disponibile = d['disponibile'] == true;
-        _acceso = d['email_generazione'] == true;
+        _disponibile = d['disponibile'] == true && d.containsKey('notif_generazione_email');
+        _caselle = {
+          for (final tipo in TabellaNotifiche.tipi)
+            for (final canale in TabellaNotifiche.canali)
+              'notif_${tipo}_$canale': d['notif_${tipo}_$canale'] == true,
+        };
       });
     }).catchError((_) {});
   }
 
-  Future<void> _cambia(bool acceso) async {
+  Future<void> _cambia(String chiave, bool acceso) async {
     final t = Testi.di(context);
-    setState(() => _attesa = true);
+    setState(() {
+      _inAttesa.add(chiave);
+      _caselle[chiave] = acceso;
+    });
     var ok = false;
     try {
-      final d = await Api.salvaPreferenzeEmail(acceso);
-      ok = d['email_generazione'] == acceso;
+      final d = await Api.salvaPreferenzaCliente(chiave, acceso);
+      ok = d[chiave] == acceso;
     } catch (_) {}
     if (!mounted) return;
     setState(() {
-      _attesa = false;
-      if (ok) _acceso = acceso;
+      _inAttesa.remove(chiave);
+      if (!ok) _caselle[chiave] = !acceso;
     });
     if (!ok) {
       ScaffoldMessenger.of(context)
@@ -117,25 +129,98 @@ class _PreferenzaEmailGenerazioneState extends State<PreferenzaEmailGenerazione>
   Widget build(BuildContext context) {
     if (!_disponibile) return const SizedBox.shrink();
     final t = Testi.di(context);
+    final linea = BorderSide(color: Stile.grigio.withValues(alpha: 0.25));
+    const larghezzaColonna = 92.0;
+    Widget titolo(String testo) => SizedBox(
+          width: larghezzaColonna,
+          child: Text(testo,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Stile.grigio, fontSize: 12, fontWeight: FontWeight.w600)),
+        );
     return Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t.t('email_generazione'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 2),
-            Text(t.t('email_generazione_testo'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(t.t('notif_tabella_sotto'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.only(bottom: 6),
+          decoration: BoxDecoration(border: Border(bottom: linea)),
+          child: Row(children: [
+            const Expanded(child: SizedBox()),
+            titolo(t.t('notif_per_email')),
+            titolo(t.t('notif_nel_programma')),
           ]),
         ),
-        const SizedBox(width: 12),
-        Switch(
-          activeThumbColor: Colors.white,
-          activeTrackColor: context.temaScuro ? Stile.verde : Stile.verdePulsanti,
-          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-          value: _acceso ?? false,
-          onChanged: _acceso == null || _attesa ? null : _cambia,
-        ),
+        for (final tipo in TabellaNotifiche.tipi)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(border: tipo == TabellaNotifiche.tipi.last ? null : Border(bottom: linea)),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t.t('notif_riga_$tipo'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(t.t('notif_riga_${tipo}_testo'), style: TextStyle(color: Stile.grigio, fontSize: 12)),
+                ]),
+              ),
+              for (final canale in TabellaNotifiche.canali)
+                SizedBox(
+                  width: larghezzaColonna,
+                  child: Center(
+                    child: SwitchQuadrato(
+                      acceso: _caselle['notif_${tipo}_$canale'] ?? false,
+                      onChanged: _inAttesa.contains('notif_${tipo}_$canale')
+                          ? null
+                          : (v) => _cambia('notif_${tipo}_$canale', v),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
       ]),
+    );
+  }
+}
+
+/// Nota 567 V3: interruttore quadrato piccolo, come quelli delle card del Pannello server
+/// (angoli 2px, acceso #1A6B3C, spento #4a5568), 28x14 con il quadratino da 10.
+class SwitchQuadrato extends StatelessWidget {
+  final bool acceso;
+  final ValueChanged<bool>? onChanged;
+  const SwitchQuadrato({super.key, required this.acceso, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: acceso,
+      enabled: onChanged != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onChanged == null ? null : () => onChanged!(!acceso),
+        // area di tocco piu' grande dello switch, che resta piccolo
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Opacity(
+            opacity: onChanged == null ? 0.6 : 1,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 28,
+              height: 14,
+              padding: const EdgeInsets.all(2),
+              alignment: acceso ? Alignment.centerRight : Alignment.centerLeft,
+              decoration: BoxDecoration(
+                color: acceso ? const Color(0xFF1A6B3C) : const Color(0xFF4A5568),
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

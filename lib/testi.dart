@@ -460,8 +460,19 @@ class Testi {
       'scegli_notifiche': 'Notifiche sul telefono', // nota 434 V21
       'notifiche_telefono': 'Ricevi le notifiche', // nota 434 V21
       'notifiche_telefono_testo': 'Spedizioni, ritiri, credito e fatture su questo telefono', // nota 434 V21
-      'email_generazione': 'email alla generazione', // nota 545
-      'email_generazione_testo': 'Quando una spedizione a tuo carico è generata ti scriviamo, con il pulsante per scaricare il documento di trasporto', // nota 545
+      'notif_tabella_sotto': 'Scegli cosa ricevere per email e cosa nella campanella del sito e nell\'app', // nota 567 V3
+      'notif_per_email': 'Per email',
+      'notif_nel_programma': 'Nel programma/app',
+      'notif_riga_generazione': 'Generazione',
+      'notif_riga_generazione_testo': 'quando la spedizione è generata',
+      'notif_riga_partita': 'Partita',
+      'notif_riga_partita_testo': 'quando la spedizione parte',
+      'notif_riga_consegnata': 'Consegnata',
+      'notif_riga_consegnata_testo': 'quando la spedizione è consegnata',
+      'notif_riga_alert': 'Alert',
+      'notif_riga_alert_testo': 'problemi e spedizioni da seguire',
+      'notif_riga_assistenza': 'Assistenza',
+      'notif_riga_assistenza_testo': 'quando serve il tuo intervento',
       'privacy': 'Privacy', // nota 434 V21
       'condizioni_trasporto': 'Condizioni generali di trasporto', // nota 434 V21
       'scegli_documenti_merce': 'Scegli «Documenti» o «Merce»', // nota 434 V21
@@ -985,8 +996,19 @@ class Testi {
       'scegli_notifiche': 'Notifications on this phone', // nota 434 V21
       'notifiche_telefono': 'Receive notifications', // nota 434 V21
       'notifiche_telefono_testo': 'Shipments, pickups, credit and invoices on this phone', // nota 434 V21
-      'email_generazione': 'email when generated', // nota 545
-      'email_generazione_testo': 'When a shipment you pay for is generated we write to you, with a button to download the transport document', // nota 545
+      'notif_tabella_sotto': 'Choose what to receive by email and what in the bell on the website and in the app', // nota 567 V3
+      'notif_per_email': 'By email',
+      'notif_nel_programma': 'In the program/app',
+      'notif_riga_generazione': 'Generation',
+      'notif_riga_generazione_testo': 'when the shipment is generated',
+      'notif_riga_partita': 'Dispatched',
+      'notif_riga_partita_testo': 'when the shipment leaves',
+      'notif_riga_consegnata': 'Delivered',
+      'notif_riga_consegnata_testo': 'when the shipment is delivered',
+      'notif_riga_alert': 'Alert',
+      'notif_riga_alert_testo': 'problems and shipments to keep an eye on',
+      'notif_riga_assistenza': 'Assistance',
+      'notif_riga_assistenza_testo': 'when your action is needed',
       'privacy': 'Privacy', // nota 434 V21
       'condizioni_trasporto': 'General terms of carriage', // nota 434 V21
       'scegli_documenti_merce': 'Choose «Documents» or «Goods»', // nota 434 V21
@@ -1510,8 +1532,19 @@ class Testi {
       'scegli_notifiche': 'Notificaciones en el teléfono', // nota 434 V21
       'notifiche_telefono': 'Recibir notificaciones', // nota 434 V21
       'notifiche_telefono_testo': 'Envíos, recogidas, crédito y facturas en este teléfono', // nota 434 V21
-      'email_generazione': 'email al generarse', // nota 545
-      'email_generazione_testo': 'Cuando se genera un envío a tu cargo te escribimos, con el botón para descargar el documento de transporte', // nota 545
+      'notif_tabella_sotto': 'Elige qué recibir por email y qué en la campana del sitio y en la app', // nota 567 V3
+      'notif_per_email': 'Por email',
+      'notif_nel_programma': 'En el programa/app',
+      'notif_riga_generazione': 'Generación',
+      'notif_riga_generazione_testo': 'cuando se genera el envío',
+      'notif_riga_partita': 'Enviado',
+      'notif_riga_partita_testo': 'cuando el envío sale',
+      'notif_riga_consegnata': 'Entregado',
+      'notif_riga_consegnata_testo': 'cuando el envío se entrega',
+      'notif_riga_alert': 'Alerta',
+      'notif_riga_alert_testo': 'problemas y envíos que seguir',
+      'notif_riga_assistenza': 'Asistencia',
+      'notif_riga_assistenza_testo': 'cuando hace falta tu intervención',
       'privacy': 'Privacidad', // nota 434 V21
       'condizioni_trasporto': 'Condiciones generales de transporte', // nota 434 V21
       'scegli_documenti_merce': 'Elige «Documentos» o «Mercancía»', // nota 434 V21
@@ -2035,8 +2068,19 @@ class Testi {
       'scegli_notifiche': 'Notifications sur le téléphone', // nota 434 V21
       'notifiche_telefono': 'Recevoir les notifications', // nota 434 V21
       'notifiche_telefono_testo': 'Envois, enlèvements, crédit et factures sur ce téléphone', // nota 434 V21
-      'email_generazione': 'email à la génération', // nota 545
-      'email_generazione_testo': 'Quand un envoi à votre charge est généré, nous vous écrivons, avec le bouton pour télécharger le document de transport', // nota 545
+      'notif_tabella_sotto': 'Choisissez ce que vous recevez par email et ce que vous recevez dans la cloche du site et dans l\'app', // nota 567 V3
+      'notif_per_email': 'Par email',
+      'notif_nel_programma': 'Dans le programme/app',
+      'notif_riga_generazione': 'Génération',
+      'notif_riga_generazione_testo': 'quand l\'envoi est généré',
+      'notif_riga_partita': 'Parti',
+      'notif_riga_partita_testo': 'quand l\'envoi part',
+      'notif_riga_consegnata': 'Livré',
+      'notif_riga_consegnata_testo': 'quand l\'envoi est livré',
+      'notif_riga_alert': 'Alerte',
+      'notif_riga_alert_testo': 'problèmes et envois à suivre',
+      'notif_riga_assistenza': 'Assistance',
+      'notif_riga_assistenza_testo': 'quand votre intervention est nécessaire',
       'privacy': 'Confidentialité', // nota 434 V21
       'condizioni_trasporto': 'Conditions générales de transport', // nota 434 V21
       'scegli_documenti_merce': 'Choisissez «Documents» ou «Marchandise»', // nota 434 V21
@@ -2560,8 +2604,19 @@ class Testi {
       'scegli_notifiche': 'Benachrichtigungen auf dem Telefon', // nota 434 V21
       'notifiche_telefono': 'Benachrichtigungen erhalten', // nota 434 V21
       'notifiche_telefono_testo': 'Sendungen, Abholungen, Guthaben und Rechnungen auf diesem Telefon', // nota 434 V21
-      'email_generazione': 'email bei Erstellung', // nota 545
-      'email_generazione_testo': 'Wenn eine Sendung zu Ihren Lasten erstellt wird, schreiben wir Ihnen, mit der Schaltfläche zum Herunterladen des Transportdokuments', // nota 545
+      'notif_tabella_sotto': 'Wählen Sie, was Sie per email und was in der Glocke der Website und in der App erhalten', // nota 567 V3
+      'notif_per_email': 'Per email',
+      'notif_nel_programma': 'Im Programm/in der App',
+      'notif_riga_generazione': 'Erstellung',
+      'notif_riga_generazione_testo': 'wenn die Sendung erstellt wird',
+      'notif_riga_partita': 'Versendet',
+      'notif_riga_partita_testo': 'wenn die Sendung abgeht',
+      'notif_riga_consegnata': 'Zugestellt',
+      'notif_riga_consegnata_testo': 'wenn die Sendung zugestellt ist',
+      'notif_riga_alert': 'Hinweis',
+      'notif_riga_alert_testo': 'Probleme und Sendungen, die man verfolgen sollte',
+      'notif_riga_assistenza': 'Kundenservice',
+      'notif_riga_assistenza_testo': 'wenn Ihr Eingreifen nötig ist',
       'privacy': 'Datenschutz', // nota 434 V21
       'condizioni_trasporto': 'Allgemeine Beförderungsbedingungen', // nota 434 V21
       'scegli_documenti_merce': 'Wählen Sie «Dokumente» oder «Ware»', // nota 434 V21

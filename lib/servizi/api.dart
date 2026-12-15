@@ -324,14 +324,13 @@ class Api {
 
   // ------------------------------------------------------------ email alla generazione (nota 545)
 
-  /// {disponibile, email_generazione}: lo stesso interruttore del sito e della scheda contatto.
+  /// {disponibile, notif_<tipo>_<canale>...}: le stesse caselle del sito e della scheda contatto (nota 567 V3).
   static Future<Map<String, dynamic>> preferenzeEmail() async =>
       (await _getCorpo('/cliente/api/preferenze-email'))['data'] as Map<String, dynamic>? ?? {};
 
-  static Future<Map<String, dynamic>> salvaPreferenzeEmail(bool generazione) async =>
-      (await _postCorpo('/cliente/api/preferenze-email', {'email_generazione': generazione}))['data']
-          as Map<String, dynamic>? ??
-      {};
+  /// Nota 567 V3: una casella della tabellina delle notifiche per volta (notif_<tipo>_<canale>).
+  static Future<Map<String, dynamic>> salvaPreferenzaCliente(String chiave, bool acceso) async =>
+      (await _postCorpo('/cliente/api/preferenze-email', {chiave: acceso}))['data'] as Map<String, dynamic>? ?? {};
 
   // ------------------------------------------------------------ notifiche (nota 392 V2)
 
