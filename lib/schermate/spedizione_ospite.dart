@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../widget/avviso_cellulare.dart';
+import '../widget/indirizzo_google.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
@@ -504,8 +505,20 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
         child: Text(testo, style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w600, fontSize: 15)),
       );
 
+  /// Nota 459 V2: suggerimento di Google scelto: citta', CAP e provincia (e la via, dall'indirizzo)
+  void _sceltoGoogle(String p, _Lato l, Map<String, dynamic> d, {bool conIndirizzo = false}) => setState(() {
+        String v(String k) => '${d[k] ?? ''}'.trim();
+        if (conIndirizzo && v('indirizzo').isNotEmpty) l.indirizzo.text = conCivicoScritto(v('indirizzo'), l.indirizzo.text);
+        if (v('citta').isNotEmpty) l.citta.text = v('citta');
+        if (v('cap').isNotEmpty) l.cap.text = v('cap');
+        final prov = v('provincia');
+        if (prov.isNotEmpty && prov.length <= 3) l.provincia.text = prov.toUpperCase();
+        _mancanti.removeAll(['${p}_indirizzo', '${p}_citta', '${p}_cap', '${p}_provincia']);
+      });
+
   Widget _lato(String p, _Lato l, String titolo, String nazione, bool italia) {
     final t = _t;
+    final codice = '${widget.calcolo['${p}_codice_nazione'] ?? ''}';
     return GruppoCampi(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _titolo(titolo),
@@ -519,10 +532,35 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
             child: Text(nazione),
           ),
         ),
-        _campo(l.indirizzo, t.t('indirizzo'), '${p}_indirizzo'),
-        _campo(l.citta, t.t('citta'), '${p}_citta'),
+        // Nota 459 V2: senza account gli stessi suggerimenti di Google del cliente registrato
+        // (indirizzo nella citta' scritta, citta' e CAP come zone postali e localita')
+        IndirizzoGoogle(
+          controller: l.indirizzo,
+          codiceNazione: codice,
+          pubblico: true,
+          citta: l.citta,
+          campo: (c, focus) => _campo(c, t.t('indirizzo'), '${p}_indirizzo', focus: focus),
+          scelto: (d) => _sceltoGoogle(p, l, d, conIndirizzo: true),
+        ),
+        IndirizzoGoogle(
+          controller: l.citta,
+          codiceNazione: codice,
+          pubblico: true,
+          localita: true,
+          campo: (c, focus) => _campo(c, t.t('citta'), '${p}_citta', focus: focus),
+          scelto: (d) => _sceltoGoogle(p, l, d),
+        ),
         Row(children: [
-          Expanded(child: _campo(l.cap, t.t('cap'), '${p}_cap')),
+          Expanded(
+            child: IndirizzoGoogle(
+              controller: l.cap,
+              codiceNazione: codice,
+              pubblico: true,
+              localita: true,
+              campo: (c, focus) => _campo(c, t.t('cap'), '${p}_cap', focus: focus),
+              scelto: (d) => _sceltoGoogle(p, l, d),
+            ),
+          ),
           if (italia) ...[
             const SizedBox(width: 8),
             Expanded(child: _campo(l.provincia, t.t('provincia'), '${p}_provincia', massimo: 2, maiuscole: true)),

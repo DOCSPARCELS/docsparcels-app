@@ -154,7 +154,12 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         // senza l'elenco UE l'avviso non compare: lo dira' la nuova spedizione
       }
       final nazioni = r[0] as List<Map<String, dynamic>>;
-      _tuttiImballaggi = (((r[1] as Map<String, dynamic>)['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>();
+      _tuttiImballaggi = (((r[1] as Map<String, dynamic>)['imballaggi'] as List?) ?? [])
+          .cast<Map<String, dynamic>>()
+          // Nota 459 V2: anche senza account l'Envelope (id 1) si chiama «Envelope A4», come
+          // nell'area clienti (area_cliente.py); l'elenco pubblico del server lo chiama «Envelope»
+          .map((i) => i['id'] == 1 ? {...i, 'nome': 'Envelope A4'} : i)
+          .toList();
       _motivi = (((r[1] as Map<String, dynamic>)['motivi_esportazione'] as List?) ?? []).cast<Map<String, dynamic>>();
       // Nota 373 V18: partenza gia' compilata con l'indirizzo del cliente
       final m = ((r[1] as Map<String, dynamic>)['mittente'] as Map?) ?? {};
