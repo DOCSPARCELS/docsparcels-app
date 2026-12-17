@@ -11,6 +11,7 @@ import '../admin/per_cliente.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
+import '../widget/avviso_cellulare.dart';
 import '../stile.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
@@ -70,6 +71,8 @@ class _Sezione {
   final provincia = TextEditingController();
   final telefono = TextEditingController();
   final email = TextEditingController();
+  /// Nota 488: «No, correggo» delle 9 cifre riporta qui il cursore
+  final focusTelefono = FocusNode();
   Map<String, dynamic>? nazione;
 
   /// Codice del contatto della rubrica da cui viene; null se scritta a mano o ritoccata.
@@ -128,6 +131,7 @@ class _Sezione {
     for (final c in campi) {
       c.dispose();
     }
+    focusTelefono.dispose();
   }
 }
 
@@ -729,7 +733,48 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       await _apriPuntoMancante();
       if (!mounted || _ruoloPuntoMancante() != null) return;
     }
-    final errore = _controllaPasso();
+    var errore = _controllaPasso();
+    // Nota 468: CAP di un'altra provincia rispetto alla citta' (Roma con 90121): bordo rosso e stop
+    if (errore == null && (_passo == 0 || _passo == 1)) {
+      final pre = _passo == 0 ? 'mitt' : 'dest';
+      final s = _passo == 0 ? _mitt : _dest;
+      final citta = s.citta.text.trim(), cap = s.cap.text.trim();
+      if (!await Api.capCittaOk(citta, cap, '${s.nazione?['codice'] ?? ''}')) {
+        if (!mounted) return;
+        _mancanti = {'${pre}_cap', '${pre}_citta'};
+        errore = _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
+      }
+    }
+    // Nota 486 V10: consegna al punto, servono i cellulari: avviso, poi si torna al telefono da correggere
+    if (errore == null && _passo == 3 && _servizio != null) {
+      final voci = await _cellulariMancanti();
+      if (!mounted) return;
+      final mancanti = cellulariBloccanti(voci);
+      // Nota 486 V13 / 488: 9 cifre, «Si', e' questo» va avanti, «No, correggo» torna sul telefono
+      final avvertenze = avvertenzeNuove(voci, _cellulariAvvertiti);
+      if (mancanti.isEmpty && avvertenze.isNotEmpty) {
+        final si = await confermaNoveCifre(context, avvertenze, titolo: _t.t('attenzione'));
+        if (!mounted) return;
+        if (!si) {
+          _correggiTelefono('${avvertenze.first['sezione']}');
+          return;
+        }
+        segnaAvvertiti(avvertenze, _cellulariAvvertiti);
+      }
+      if (mancanti.isNotEmpty) {
+        await mostraAvvisoCellulari(context, mancanti, titolo: _t.t('attenzione'), ok: _t.t('ok')); // nota 486 V11
+        if (!mounted) return;
+        final primo = mancanti.first;
+        setState(() {
+          _mancanti = mancanti.map((m) => '${m['sezione']}_telefono').toSet();
+          _passo = primo['sezione'] == 'mitt' ? 0 : 1;
+          _errore = '${primo['bordo']}';
+        });
+        mostraPrimoMancante(context);
+        return;
+      }
+    }
+    if (!mounted) return;
     setState(() => _errore = errore);
     if (errore != null) {
       mostraPrimoMancante(context);
@@ -856,6 +901,27 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       if (mounted) await _avvisoRubrica(e.messaggio ?? _t.t('rubrica_non_salvata'));
     }
   }
+
+  /// Nota 486 V13: cellulari di 9 cifre gia' segnalati (sezione|numero)
+  final Set<String> _cellulariAvvertiti = {};
+
+  /// Nota 488: «No, correggo» delle 9 cifre: si torna alla sezione col cursore nel telefono
+  void _correggiTelefono(String sezione) {
+    setState(() => _passo = sezione == 'mitt' ? 0 : 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (sezione == 'mitt' ? _mitt : _dest).focusTelefono.requestFocus();
+    });
+  }
+
+  /// Nota 486 V10: telefoni che per il servizio scelto devono essere cellulari e non lo sono (regola del gestionale)
+  Future<List<Map<String, dynamic>>> _cellulariMancanti() => Api.cellulariMancanti(
+        servizioId: _servizio?['id'],
+        mittTelefono: _mitt.telefono.text.trim(),
+        mittNazione: '${_mitt.nazione?['codice'] ?? 'IT'}',
+        destTelefono: _dest.telefono.text.trim(),
+        destNazione: '${_dest.nazione?['codice'] ?? 'IT'}',
+        lingua: _t.lingua,
+      );
 
   Future<void> _avvisoRubrica(String testo) => showDialog<void>(
         context: context,
@@ -1521,7 +1587,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             child: _campo(s.provincia, t.t('prov'), '${pre}_provincia',
                 sezione: s, max: s.italia ? 2 : 3, maiuscole: TextCapitalization.characters)),
       ]),
-      _campo(s.telefono, t.t('telefono'), '${pre}_telefono', sezione: s, tipo: TextInputType.phone, max: 15),
+      _campo(s.telefono, t.t('telefono'), '${pre}_telefono',
+          sezione: s, tipo: TextInputType.phone, max: 15, focus: s.focusTelefono),
       _campo(s.email, t.t('email_campo'), '${pre}_email', sezione: s, tipo: TextInputType.emailAddress, max: 50),
       // Nota 434 V21: un contatto preso dalla rubrica non si salva doppio; se e' stato completato
       // o corretto si puo' aggiornare
@@ -1827,6 +1894,28 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     ]);
   }
 
+  /// Nota 486 V10: servizio con consegna al punto, prima l'avviso se servono i cellulari (o la
+  /// conferma delle 9 cifre, nota 488), poi la lista dei punti. Cliente e staff.
+  void _cellulariPoiPunto(Map<String, dynamic> s) {
+    _cellulariMancanti().then((voci) async {
+      if (!mounted || _servizio?['id'] != s['id']) return;
+      final mancanti = cellulariBloccanti(voci);
+      final avvertenze = avvertenzeNuove(voci, _cellulariAvvertiti);
+      if (mancanti.isNotEmpty) {
+        await mostraAvvisoCellulari(context, mancanti, titolo: _t.t('attenzione'), ok: _t.t('ok'));
+      } else if (avvertenze.isNotEmpty) {
+        final si = await confermaNoveCifre(context, avvertenze, titolo: _t.t('attenzione'));
+        if (!mounted) return;
+        if (!si) {
+          _correggiTelefono('${avvertenze.first['sezione']}');
+          return;
+        }
+        segnaAvvertiti(avvertenze, _cellulariAvvertiti);
+      }
+      if (mounted && _servizio?['id'] == s['id']) _apriPuntoMancante();
+    });
+  }
+
   /// Nota 510 V26: aprire un box sceglie il suo servizio (come il tocco sulla card del cliente)
   void _scegliServizioNuova(String id) {
     final s = (_servizi ?? []).where((x) => '${x['id']}' == id).firstOrNull;
@@ -1847,7 +1936,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _errore = null;
     });
     if (_serviziPoint.contains(s['id'])) {
-      _apriPuntoMancante();
+      _cellulariPoiPunto(s); // nota 486 V10 (nota 617 V2: anche per lo staff)
     } else if (altra && avevaPunto) {
       _avvisoRubrica(_t.t('punto_tolto_servizio')); // nota 510 V27
     }
@@ -1989,7 +2078,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               _errore = null;
             });
             if (_serviziPoint.contains(s['id'])) {
-              _apriPuntoMancante();
+              _cellulariPoiPunto(s); // nota 486 V10
             } else if (altra && avevaPunto) {
               // Nota 510 V27: il punto tolto si dice chiaro, e il messaggio resta finche' non si chiude
               _avvisoRubrica(_t.t('punto_tolto_servizio'));
