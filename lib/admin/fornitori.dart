@@ -348,9 +348,6 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
   /// Nota 510 V26: un box aperto alla volta
   String? _aperto;
 
-  /// Nota 510 V24: card col dettaglio dei costi aperto
-  final Set<Map<String, dynamic>> _costiAperti = Set.identity();
-
   /// scelta locale quando il genitore non la tiene (Preventivo)
   Map<String, dynamic>? _locale;
 
@@ -529,26 +526,9 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     );
   }
 
-  /// Nota 510 V26: la freccia del dettaglio dei costi, al centro di un quadratino col bordo
-  /// sottile verde chiaro (come la card scelta), alto quanto il pulsante Spedisci
-  Widget _freccia(Map<String, dynamic> c, bool aperti) => SizedBox(
-        width: _altezzaPulsante,
-        height: _altezzaPulsante,
-        child: Material(
-          color: context.colori.card,
-          shape: RoundedRectangleBorder(borderRadius: Stile.angoli, side: BorderSide(color: _bordoScelta, width: 1)),
-          child: InkWell(
-            borderRadius: Stile.angoli,
-            onTap: () => setState(() => aperti ? _costiAperti.remove(c) : _costiAperti.add(c)),
-            child: Center(
-                child: Icon(aperti ? Icons.expand_less : Icons.expand_more, size: 26, color: Stile.verdeTesto)),
-          ),
-        ),
-      );
-
   static const double _altezzaPulsante = 40;
 
-  /// Bordo leggero della card scelta e del quadratino della freccia
+  /// Bordo leggero della card scelta
   Color get _bordoScelta => Stile.verde.withValues(alpha: 0.55);
 
   /// Nota 510 V17/V26: la card di un fornitore. Un tocco la sceglie, un altro la toglie.
@@ -566,9 +546,11 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     final ricarico = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
     final tempi = '${c['tempi'] ?? ''}'.trim();
     final voci = vociCosti(c);
-    final aperti = voci.isNotEmpty && _costiAperti.contains(c);
+    // Nota 569: niente freccina del dettaglio: la card scelta apre insieme il dettaglio dei costi
+    // e «Spedisci con <fornitore>» (nel colore del servizio); un altro tocco la richiude
+    final aperti = scelta && voci.isNotEmpty;
     final conSpedisci = scelta && widget.spedisci != null;
-    final conFreccia = voci.isNotEmpty;
+    final nomeCard = corriere.tramite ? corriere.nome : CorriereCard.nomeFornitore(fornitore);
     final prezzo = Text(_euro(c['prezzo']), style: TextStyle(fontSize: 14, color: context.colori.testo));
 
     final intestazione = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -595,10 +577,18 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
         ]),
       ),
       const SizedBox(width: 8),
-      // a destra il prezzo; nelle card senza Spedisci sotto il prezzo la freccia (dettaglio chiuso)
+      // a destra il prezzo e, nella card scelta, la scritta «Scelta» (nota 569)
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        if (!aperti) prezzo,
-        if (conFreccia && !conSpedisci && !aperti) ...[const SizedBox(height: 8), _freccia(c, aperti)],
+        prezzo,
+        if (scelta) ...[
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: sv.colore, borderRadius: BorderRadius.circular(10)),
+            child: Text(TestiAdmin.t('scelta'),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _testoSu(sv.colore))),
+          ),
+        ],
       ]),
     ]);
 
@@ -615,28 +605,22 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
 
     final contenuto = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       intestazione,
+      AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: dettaglio),
       if (conSpedisci) ...[
-        // le righe del dettaglio allineate al pulsante Spedisci (stesso inizio e stessa fine)
-        Row(children: [
-          Expanded(child: AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: dettaglio)),
-          if (conFreccia) const SizedBox(width: 10 + _altezzaPulsante),
-        ]),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: PulsanteInRilievo(
-              altezza: _altezzaPulsante,
-              onPressed: () => widget.spedisci!(sv.id, identical(c, _scelta) ? c : null),
-              child: Text(Testi.di(context).t('spedisci'),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-          ),
-          if (conFreccia) ...[const SizedBox(width: 10), _freccia(c, aperti)],
-        ]),
-      ] else ...[
-        AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: dettaglio),
-        // dettaglio aperto: la freccia in fondo, sotto il Totale, girata in su
-        if (aperti) ...[const SizedBox(height: 8), Align(alignment: Alignment.centerRight, child: _freccia(c, aperti))],
+        // Nota 569: fondo e bordo del colore del servizio, testo leggibile sopra
+        PulsanteInRilievo(
+          altezza: _altezzaPulsante,
+          colore: sv.colore,
+          onPressed: () => widget.spedisci!(sv.id, identical(c, _scelta) ? c : null),
+          child: Text(
+              nomeCard.isEmpty
+                  ? Testi.di(context).t('spedisci')
+                  : TestiAdmin.t('spedisci_con').replaceAll('{f}', nomeCard),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _testoSu(sv.colore))),
+        ),
       ],
     ]);
 
@@ -657,6 +641,10 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       ),
     );
   }
+
+  /// Nota 569: bianco sui colori scuri, quasi nero sui chiari (colori dei servizi)
+  static Color _testoSu(Color fondo) =>
+      fondo.computeLuminance() > 0.55 ? const Color(0xFF1E1E1E) : Colors.white;
 
   Widget _rigaCosto(String descrizione, num importo, Color tenue, {bool forte = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 1),

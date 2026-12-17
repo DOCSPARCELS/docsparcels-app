@@ -63,6 +63,7 @@ class TestiAdmin {
     'fornitori': 'Fornitori',
     'scegli': 'Scegli',
     'scelta': 'Scelta',
+    'spedisci_con': 'Spedisci con {f}', // nota 569
     'servizio_spedizione': 'Servizio della spedizione',
     'iva_inclusa': 'IVA incl.', // nota 530
     'fornitore': 'Fornitore', // nota 530
