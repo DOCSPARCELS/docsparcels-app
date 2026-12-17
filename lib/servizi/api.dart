@@ -561,6 +561,45 @@ class Api {
     await _postCorpo('/cliente/api/elimina_bozze_da_completare', {'ids': [id]});
   }
 
+  /// Nota 617 V3 (staff): modifica di un contatto del gestionale (solo i campi cambiati)
+  static Future<void> aggiornaContattoStaff(int id, Map<String, dynamic> campi) async {
+    _corpo(await _manda(() async => http.patch(_url('/app/api/admin/contatto/$id'),
+        headers: await _intestazioni(), body: jsonEncode(campi))));
+  }
+
+  /// Nota 617 V3 (staff): il Calcola del form della spedizione (card salvate, niente generato)
+  static Future<Map<String, dynamic>> calcolaFornitoriStaff(int id) =>
+      _postCorpo('/app/api/admin/spedizione/$id/calcola-fornitori', {}, tempo: const Duration(seconds: 90));
+
+  /// Nota 617 V3 (staff): solo il fornitore scelto (PATCH set-fornitore del gestionale), senza generare
+  static Future<void> salvaFornitoreStaff(int id, Map<String, dynamic> card) async {
+    _corpo(await _manda(() async => http.patch(_url('/api/spedizioni/$id/set-fornitore'),
+        headers: await _intestazioni(),
+        body: jsonEncode({
+          'fornitore': card['corriere'],
+          'fornitore_service_code': card['fornitore_service_code'],
+          'quotazione_id': card['quotazione_id'],
+          'tariffa_base': card['tariffa_vendita'],
+          'servizio': card['servizio_interno'],
+        }))));
+  }
+
+  /// Nota 617 V3 (staff): salva il preventivo per conto del cliente (o dell'occasionale)
+  static Future<Map<String, dynamic>> salvaPreventivo(Map<String, dynamic> dati) =>
+      _postCorpo('/cliente/api/salva_preventivo', dati);
+
+  /// Nota 617 V3 (staff): Incompleta eliminata come dalla lista del gestionale
+  /// (POST /api/spedizioni/<id>/delete, col permesso «elimina spedizioni»).
+  static Future<void> eliminaIncompletaStaff(int id) async {
+    await _postCorpo('/api/spedizioni/$id/delete', {});
+  }
+
+  /// Nota 617 V3 (staff): bozza salvata dall'app eliminata col pulsante Elimina del gestionale
+  /// (POST /api/bozza_cliente/<mos>/elimina, nota 555).
+  static Future<void> eliminaBozzaStaff(int mos) async {
+    await _postCorpo('/api/bozza_cliente/$mos/elimina', {});
+  }
+
   /// Nota 406: spedizione generata, l'eliminazione la fa l'assistenza. Ritorna il messaggio del server.
   static Future<String?> richiediEliminazione(int id) async =>
       (await _postCorpo('/cliente/api/richiedi_eliminazione/$id', {}))['messaggio'] as String?;

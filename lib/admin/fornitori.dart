@@ -91,6 +91,41 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
     }
   }
 
+  /// Nota 617 V3: card calcolate in quel momento (i corrieri rispondono in qualche secondo)
+  bool _calcolo = false;
+
+  Future<void> _calcola() async {
+    setState(() => _calcolo = true);
+    try {
+      await Api.calcolaFornitoriStaff(widget.spedizioneId);
+      if (mounted) await _carica();
+    } on ErroreApi catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.messaggio ?? TestiAdmin.t('errore_caricamento'), textAlign: TextAlign.center)));
+      }
+    } finally {
+      if (mounted) setState(() => _calcolo = false);
+    }
+  }
+
+  /// Nota 617 V3: «Salva»: il fornitore scelto resta sulla spedizione, che resta fra le incomplete
+  Future<void> _salvaScelta() async {
+    final c = _scelta;
+    if (c == null) return;
+    setState(() => _invio = true);
+    try {
+      await Api.salvaFornitoreStaff(widget.spedizioneId, c);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(TestiAdmin.t('fornitore_salvato'))));
+      Navigator.pop(context, true);
+    } on ErroreApi catch (e) {
+      if (mounted) await _erroreConferma(e);
+    } finally {
+      if (mounted) setState(() => _invio = false);
+    }
+  }
+
   /// Conferma: salva il fornitore scelto e genera la spedizione col fornitore (come «Genera»)
   Future<void> _conferma() async {
     final c = _scelta;
@@ -194,12 +229,25 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
             : SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: ElevatedButton(
-                    onPressed: _scelta == null || _invio ? null : _conferma,
-                    child: _invio
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(TestiAdmin.t('conferma')),
-                  ),
+                  // Nota 617 V3: scelta la card, «Salva» (resta incompleta col fornitore) o «Genera»
+                  child: Row(children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: _scelta == null || _invio ? null : _salvaScelta,
+                        child: Text(TestiAdmin.t('salva')),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _scelta == null || _invio ? null : _conferma,
+                        child: _invio
+                            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                            : Text(TestiAdmin.t('genera')),
+                      ),
+                    ),
+                  ]),
                 ),
               ),
         body: _attesa
@@ -207,10 +255,24 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
             : _errore != null
                 ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_errore!, textAlign: TextAlign.center)))
                 : _card.isEmpty
+                    // Nota 617 V3: niente card (anche senza servizio): «Calcola» come nel form del gestionale
                     ? Center(
                         child: Padding(
                             padding: const EdgeInsets.all(24),
-                            child: Text(TestiAdmin.t('nessuna_card_fornitori'), textAlign: TextAlign.center)))
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Text(TestiAdmin.t('nessuna_card_fornitori'), textAlign: TextAlign.center),
+                              if (!widget.generata) ...[
+                                const SizedBox(height: 20),
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                                  onPressed: _calcolo ? null : _calcola,
+                                  icon: _calcolo
+                                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                                      : const Icon(Icons.calculate_outlined),
+                                  label: Text(TestiAdmin.t(_calcolo ? 'calcolo_card_in_corso' : 'calcola_card')),
+                                ),
+                              ],
+                            ])))
                     : RefreshIndicator(
                         onRefresh: _carica,
                         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
@@ -285,6 +347,7 @@ class ElencoServiziFornitori extends StatefulWidget {
       this.attesa = false,
       this.servizi,
       this.spedisci,
+      this.salva,
       this.predefinita = false,
       this.onApri,
       this.apertoIniziale});
@@ -302,6 +365,9 @@ class ElencoServiziFornitori extends StatefulWidget {
   /// Nota 510 V26 (solo Preventivo): «Spedisci» dentro la card del fornitore scelto del box
   /// aperto. [scelta] e' la card scelta col tocco, null se e' quella predefinita (la piu' economica)
   final void Function(String servizioId, Map<String, dynamic>? scelta)? spedisci;
+
+  /// Nota 617 V3: nel Preventivo dello staff «Salva» accanto a «Spedisci», sotto la card scelta
+  final void Function(String servizioId, Map<String, dynamic>? scelta)? salva;
 
   /// Nota 510 V26: senza una card scelta nel box aperto, vale scelta la piu' economica (si vede
   /// col bordo verde e, nel preventivo, col pulsante Spedisci)
@@ -549,8 +615,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     // Nota 569: niente freccina del dettaglio: la card scelta apre insieme il dettaglio dei costi
     // e «Spedisci con <fornitore>» (nel colore del servizio); un altro tocco la richiude
     final aperti = scelta && voci.isNotEmpty;
-    final conSpedisci = scelta && widget.spedisci != null;
-    final nomeCard = corriere.tramite ? corriere.nome : CorriereCard.nomeFornitore(fornitore);
+    final conSpedisci = scelta && (widget.spedisci != null || widget.salva != null);
     final prezzo = Text(_euro(c['prezzo']), style: TextStyle(fontSize: 14, color: context.colori.testo));
 
     final intestazione = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -608,19 +673,37 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: dettaglio),
       if (conSpedisci) ...[
         const SizedBox(height: 12),
-        // Nota 569: fondo e bordo del colore del servizio, testo leggibile sopra
-        PulsanteInRilievo(
-          altezza: _altezzaPulsante,
-          colore: sv.colore,
-          onPressed: () => widget.spedisci!(sv.id, identical(c, _scelta) ? c : null),
-          child: Text(
-              nomeCard.isEmpty
-                  ? Testi.di(context).t('spedisci')
-                  : TestiAdmin.t('spedisci_con').replaceAll('{f}', nomeCard),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _testoSu(sv.colore))),
-        ),
+        Row(children: [
+          if (widget.salva != null)
+            Expanded(
+              child: SizedBox(
+                height: _altezzaPulsante,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: sv.colore,
+                      side: BorderSide(color: sv.colore, width: 1.5),
+                      shape: const RoundedRectangleBorder(borderRadius: Stile.angoli)),
+                  onPressed: () => widget.salva!(sv.id, identical(c, _scelta) ? c : null),
+                  child: Text(TestiAdmin.t('salva'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
+          if (widget.salva != null && widget.spedisci != null) const SizedBox(width: 12),
+          if (widget.spedisci != null)
+            Expanded(
+              // Nota 569: fondo e bordo del colore del servizio, testo leggibile sopra
+              child: PulsanteInRilievo(
+                altezza: _altezzaPulsante,
+                colore: sv.colore,
+                onPressed: () => widget.spedisci!(sv.id, identical(c, _scelta) ? c : null),
+                // Nota 617 V3: solo «Spedisci», il fornitore e' quello della card scelta
+                child: Text(TestiAdmin.t('spedisci'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _testoSu(sv.colore))),
+              ),
+            ),
+        ]),
       ],
     ]);
 

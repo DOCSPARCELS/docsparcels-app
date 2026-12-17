@@ -16,6 +16,7 @@ import '../widget/elimina_spedizione.dart';
 import '../widget/spedizioni_card.dart';
 import '../admin/barra_staff.dart';
 import '../admin/filtri_spedizioni.dart';
+import '../admin/per_cliente.dart';
 import '../admin/testi_admin.dart';
 
 /// Le mie spedizioni (nota 368): le stesse righe e gli stessi filtri dell'elenco del sito.
@@ -297,6 +298,9 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     _ritardo = Timer(const Duration(milliseconds: 500), _ricarica);
   }
 
+  /// Nota 617 V3: c'e' un filtro, un periodo o una ricerca
+  bool get _filtrato => _filtriStaff.isNotEmpty || _periodo != null || _cerca.text.trim().isNotEmpty;
+
   Future<void> _apri(Map<String, dynamic> r) async {
     final tipo = '${r['tipo']}';
     final id = r['id'] as int?;
@@ -308,6 +312,21 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
       return;
     }
     if (_staff) {
+      // Nota 617 V3: bozza salvata dallo staff con l'app: si riapre nella nuova spedizione, per
+      // conto dello stesso cliente (o dell'occasionale), e si completa (Salva / Genera)
+      if (tipo == 'bozza_staff') {
+        final codice = '${r['cliente'] ?? ''}';
+        final occasionale = codice.isEmpty || codice == SchermataSceltaCliente.codiceOccasionale;
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ConCliente(
+                cliente: {
+                  'codice': occasionale ? SchermataSceltaCliente.codiceOccasionale : codice,
+                  'societa_op': occasionale ? TestiAdmin.t('occasionale') : '${r['cliente_nome'] ?? r['mittente'] ?? codice}',
+                },
+                child: SchermataNuovaSpedizione(bozzaId: id))));
+        if (mounted) _ricarica();
+        return;
+      }
       // Nota 510 V9: lo staff apre la stessa scheda dei clienti (con i fornitori); la bozza del cliente no
       if (tipo == 'bozza_cliente') return;
       final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -432,6 +451,19 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                   ),
                 ),
               ),
+            // Nota 617 V3: con un filtro (o la ricerca) quante spedizioni risultano, come nel gestionale
+            if (_staff && widget.modo == ModoElenco.spedizioni && _filtrato && !_attesa && _errore == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                      _totale == 1
+                          ? TestiAdmin.t('una_spedizione')
+                          : TestiAdmin.t('n_spedizioni').replaceAll('{n}', TestiAdmin.migliaia(_totale)),
+                      style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 14)),
+                ),
+              ),
             Expanded(child: _elenco(t)),
           ],
         ),
@@ -547,7 +579,9 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   /// true = la riga sparisce (bozza eliminata); false = resta (richiesta inviata, annullato o errore).
   /// Nota 434 V4: conferma ed eliminazione sono le stesse della scheda e della home (elimina_spedizione.dart).
   Future<bool> _elimina(Testi t, Map<String, dynamic> r, String azione) async {
-    final esito = await eliminaSpedizione(context, r['id'] as int, azione, _testiElim);
+    // Nota 617 V3: la bozza dello staff si elimina col suo numero MOS (come nel gestionale)
+    final numero = azione == 'staff_bozza' ? (int.tryParse('${r['mos'] ?? ''}') ?? r['id'] as int) : r['id'] as int;
+    final esito = await eliminaSpedizione(context, numero, azione, _testiElim);
     if (esito == EsitoEliminazione.eliminata) return true;
     if (esito == EsitoEliminazione.richiestaInviata && mounted) {
       // La spedizione resta: non scorre piu' e mostra «richiesta in corso» finche' l'assistenza non la elimina

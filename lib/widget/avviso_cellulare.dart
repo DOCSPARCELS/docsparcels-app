@@ -1,10 +1,61 @@
 import 'package:flutter/material.dart';
 import '../stile.dart';
+import '../testi.dart';
 
 /// Nota 486 V11: avvertenza arancione (come nel gestionale, non un errore) per i telefoni che
 /// non sono cellulari sulla consegna al punto. Il numero scritto compare in arancione.
 /// [mancanti] = risposta di Api.cellulariMancanti (avviso, numero).
 const Color _arancione = Color(0xFFFF9800);
+
+/// Nota 617 V3: controllo del cellulare del destinatario nell'app, per QUALUNQUE servizio
+/// (il server lo chiede obbligatorio solo per alcuni servizi, es. la consegna al punto).
+/// Italia: inizia con 3 e ha 9 o 10 cifre (come servizi_point.e_cellulare); 9 cifre = avvertenza
+/// «Sì, è questo / No, correggo» che non blocca; troppo corto, troppo lungo o fisso = blocca.
+/// Estero: da 6 a 15 cifre (lunghezza massima di un numero internazionale).
+/// Ritorna le voci nella stessa forma della risposta di Api.cellulariMancanti.
+List<Map<String, dynamic>> cellulareDestinatario(String numero, String nazione, Testi t) {
+  final scritto = numero.trim();
+  if (scritto.isEmpty) return []; // il campo vuoto e' gia' rosso come obbligatorio
+  final italia = nazione.trim().isEmpty || nazione.trim().toUpperCase() == 'IT';
+  var cifre = scritto.replaceAll(RegExp(r'\D'), '');
+  if (italia) {
+    if (cifre.startsWith('0039')) {
+      cifre = cifre.substring(4);
+    } else if (cifre.startsWith('39') && cifre.length > 10) {
+      cifre = cifre.substring(2);
+    }
+  } else if (cifre.startsWith('00')) {
+    cifre = cifre.substring(2);
+  }
+  final valido = italia
+      ? cifre.startsWith('3') && cifre.length >= 9 && cifre.length <= 10
+      : cifre.length >= 6 && cifre.length <= 15;
+  final base = {'ruolo': 'destinatario', 'sezione': 'dest', 'numero': scritto};
+  if (!valido) {
+    return [
+      {...base, 'bordo': t.t('cellulare_bordo_dest'), 'avviso': t.t('cellulare_dest_non_valido').replaceAll('{numero}', scritto)}
+    ];
+  }
+  if (italia && cifre.length == 9) {
+    return [
+      {
+        ...base,
+        'solo_avviso': true,
+        'avviso': t.t('cellulare_nove_cifre').replaceAll('{numero}', scritto),
+        'si': t.t('si_e_questo'),
+        'no': t.t('no_correggo'),
+      }
+    ];
+  }
+  return [];
+}
+
+/// Nota 617 V3: voci del server (regola dei servizi, anche per il mittente) piu' il controllo
+/// dell'app sul destinatario; sul destinatario vale il controllo dell'app, se ha trovato qualcosa.
+List<Map<String, dynamic>> unisciCellulari(List<Map<String, dynamic>> server, List<Map<String, dynamic>> locale) => [
+      ...server.where((m) => locale.isEmpty || m['sezione'] != 'dest'),
+      ...locale,
+    ];
 
 /// Nota 486 V13: le voci che bloccano (numero che non e' un cellulare)
 List<Map<String, dynamic>> cellulariBloccanti(List<Map<String, dynamic>> voci) =>

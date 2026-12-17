@@ -1126,6 +1126,15 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
     }
   }
 
+  /// Nota 617 V3: modifica dello staff; salvato, si rilegge la scheda dal gestionale
+  Future<void> _modificaStaff() async {
+    final salvato = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => SchermataContatto(id: _id, iniziale: _c, propria: false, staff: true)));
+    if (salvato != true || !mounted) return;
+    _cambiato = true;
+    await _caricaStaff();
+  }
+
   Future<void> _elimina() async {
     final t = Testi.di(context);
     final ok = await showDialog<bool>(
@@ -1143,6 +1152,31 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
     } on ErroreApi catch (e) {
       if (mounted) await _esitoErrore(context, e);
     }
+  }
+
+  /// Nota 617 V3: pulsante della scheda dello staff. [ricevi]: icona rivolta a sinistra, dopo la scritta
+  Widget _pulsanteContatto(String testo, bool ricevi, Widget Function() apri, {bool bordo = false}) {
+    final icona = ricevi ? Transform.flip(flipX: true, child: const Icon(Icons.send, size: 18)) : const Icon(Icons.send, size: 18);
+    final riga = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (!ricevi) ...[icona, const SizedBox(width: 10)],
+      Flexible(child: Text(testo, style: const TextStyle(fontSize: 16), overflow: TextOverflow.ellipsis)),
+      if (ricevi) ...[const SizedBox(width: 10), icona],
+    ]);
+    void vai() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => apri()));
+    if (bordo) {
+      return SizedBox(
+        height: 48,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+              foregroundColor: Stile.verdeTesto,
+              side: const BorderSide(color: Stile.verde),
+              shape: const RoundedRectangleBorder(borderRadius: Stile.angoli)),
+          onPressed: vai,
+          child: riga,
+        ),
+      );
+    }
+    return PulsanteInRilievo(altezza: 48, onPressed: vai, child: riga);
   }
 
   /// Apre la nuova spedizione col destinatario gia' compilato da questo contatto
@@ -1181,6 +1215,9 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
                     codice: v('codice'),
                     stile: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 16)),
               ),
+              // Nota 617 V3: lo staff modifica il contatto come nel gestionale (permesso del form contatto)
+              if (widget.staff && HomeStaff.modificaContatti)
+                IconButton(tooltip: TestiAdmin.t('modifica_contatto'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modificaStaff),
               if (!widget.staff) ...[
                 IconButton(tooltip: t.t('modifica'), icon: const Icon(Icons.edit, color: Stile.matita), onPressed: _modifica),
                 IconButton(
@@ -1210,32 +1247,27 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
             _Riga(t.t('punto_ritiro'), v('ritiro_punto'), stretta: true),
             _Riga(t.t('note_ritiro'), v('ritiro_istruzioni_note'), stretta: true),
             const SizedBox(height: 28),
-            // Nota 510 V8: lo staff ha Spedisci e Preventivo, con questo cliente gia' scelto
+            // Nota 617 V3: due sole scelte, come i pulsanti della mappa: «Spedisci» (il contatto e' il
+            // destinatario) e «Ricevi» (il contatto e' il mittente), per la spedizione e per il preventivo
             if (widget.staff) ...[
-              // Nota 510 V30: con «Genera» spento niente Spedisci, resta il Preventivo
+              // Nota 510 V30: con «Genera» spento niente spedizioni, resta il Preventivo
               if (HomeStaff.puoSpedire) ...[
-              PulsanteInRilievo(
-                altezza: 48,
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => HomeStaff.nuovaSpedizione(cliente: _c))),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.send, size: 20),
-                  const SizedBox(width: 14),
-                  Flexible(child: Text(TestiAdmin.t('spedisci'), style: const TextStyle(fontSize: 16))),
+                Text(TestiAdmin.t('nuova_spedizione'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Expanded(child: _pulsanteContatto(TestiAdmin.t('spedisci'), false, () => HomeStaff.spedisciA(_c))),
+                  const SizedBox(width: 12),
+                  Expanded(child: _pulsanteContatto(TestiAdmin.t('ricevi'), true, () => HomeStaff.riceviDa(_c))),
                 ]),
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 18),
               ],
-              PulsanteInRilievo(
-                altezza: 48,
-                onPressed: () =>
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => HomeStaff.preventivo(cliente: _c))),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.calculate, size: 20),
-                  const SizedBox(width: 14),
-                  Flexible(child: Text(TestiAdmin.t('preventivo'), style: const TextStyle(fontSize: 16))),
-                ]),
-              ),
+              Text(TestiAdmin.t('preventivo'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: _pulsanteContatto(TestiAdmin.t('spedisci'), false, () => HomeStaff.preventivoA(_c), bordo: true)),
+                const SizedBox(width: 12),
+                Expanded(child: _pulsanteContatto(TestiAdmin.t('ricevi'), true, () => HomeStaff.preventivoDa(_c), bordo: true)),
+              ]),
             ] else ...[
             // Nota 434 V50 V35: due pulsanti verdi in rilievo, uno sotto l'altro
             PulsanteInRilievo(
@@ -1273,9 +1305,12 @@ class _SchermataContattoLetturaState extends State<SchermataContattoLettura> {
 /// Indirizzo e ritiro di un contatto: la propria scheda o una voce della rubrica (nuova o esistente).
 /// Si salvano solo i campi cambiati, come sul sito; il server fa gli stessi controlli.
 class SchermataContatto extends StatefulWidget {
-  const SchermataContatto({super.key, this.id, required this.iniziale, required this.propria});
+  const SchermataContatto({super.key, this.id, required this.iniziale, required this.propria, this.staff = false});
 
   final int? id;
+
+  /// Nota 617 V3: admin o operatore che modifica un contatto del gestionale (niente cestino)
+  final bool staff;
   final Map<String, dynamic> iniziale;
   final bool propria;
 
@@ -1375,7 +1410,11 @@ class _SchermataContattoState extends State<SchermataContatto> {
           if (mounted) Navigator.of(context).pop(false);
           return;
         }
-        await Api.aggiornaContatto(widget.id!, cambiati);
+        if (widget.staff) {
+          await Api.aggiornaContattoStaff(widget.id!, cambiati); // nota 617 V3
+        } else {
+          await Api.aggiornaContatto(widget.id!, cambiati);
+        }
       }
       if (!mounted) return;
       _avviso(context, t.t('salvato'));
@@ -1433,7 +1472,7 @@ class _SchermataContattoState extends State<SchermataContatto> {
                 ? t.t('nuovo_contatto')
                 : t.t('contatto'),
         azioni: [
-          if (!widget.propria && widget.id != null)
+          if (!widget.propria && widget.id != null && !widget.staff)
             IconButton(tooltip: t.t('elimina'), icon: const Icon(Icons.delete_outline), onPressed: _elimina),
         ],
       ),

@@ -48,7 +48,7 @@ class SchermataNuovaSpedizione extends StatefulWidget {
   /// Contatto della rubrica -> campi di mittente o destinatario
   static Map<String, dynamic> campiDaRubrica(Map<String, dynamic> c) => {
         'societa': c['societa_op'],
-        'contatto': c['contatto'],
+        'contatto': c['contatto'] ?? c['resp_settore_op'], // nota 617 V3: scheda del gestionale
         'indirizzo': c['indirizzo_op'],
         'cap': c['cap_op'],
         'citta': c['citta_op'],
@@ -417,6 +417,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       s.citta.text = citta;
     }
 
+    // Nota 617 V3 (staff, «Spedisci» dalla scheda del contatto): il contatto e' il destinatario,
+    // il mittente si scrive (non e' l'indirizzo del cliente, che e' il contatto stesso)
+    if (p['mitt_vuoto'] == true) {
+      for (final c in [_mitt.societa, _mitt.contatto, _mitt.indirizzo, _mitt.cap, _mitt.citta, _mitt.provincia, _mitt.telefono, _mitt.email]) {
+        c.clear();
+      }
+      _mitt.codiceRubrica = null;
+    }
     lato(_mitt, p['mitt'] as Map?, mittente: true);
     lato(_dest, p['dest'] as Map?, mittente: false);
     _documenti = p['documenti'] == true;
@@ -726,6 +734,40 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     return true;
   }
 
+  /// Nota 486 V10/V13, 488 e 617 V3: regola del gestionale (cellulari obbligatori per il servizio,
+  /// avvertenza delle 9 cifre) piu' il controllo dell'app sul cellulare del destinatario, che vale
+  /// per qualunque servizio. false = ci si ferma (avviso mostrato, si torna al telefono).
+  Future<bool> _cellulariOk() async {
+    final voci = await _cellulariMancanti();
+    if (!mounted) return false;
+    final mancanti = cellulariBloccanti(voci);
+    // Nota 486 V13 / 488: 9 cifre, «Si', e' questo» va avanti, «No, correggo» torna sul telefono
+    final avvertenze = avvertenzeNuove(voci, _cellulariAvvertiti);
+    if (mancanti.isEmpty && avvertenze.isNotEmpty) {
+      final si = await confermaNoveCifre(context, avvertenze, titolo: _t.t('attenzione'));
+      if (!mounted) return false;
+      if (!si) {
+        _correggiTelefono('${avvertenze.first['sezione']}');
+        return false;
+      }
+      segnaAvvertiti(avvertenze, _cellulariAvvertiti);
+    }
+    if (mancanti.isNotEmpty) {
+      await mostraAvvisoCellulari(context, mancanti, titolo: _t.t('attenzione'), ok: _t.t('ok')); // nota 486 V11
+      if (!mounted) return false;
+      final primo = mancanti.first;
+      setState(() {
+        _mancanti = mancanti.map((m) => '${m['sezione']}_telefono').toSet();
+        _passo = primo['sezione'] == 'mitt' ? 0 : 1;
+        _errore = '${primo['bordo']}';
+        _attesa = false;
+      });
+      mostraPrimoMancante(context);
+      return false;
+    }
+    return true;
+  }
+
   Future<void> _avanti() async {
     FocusScope.of(context).unfocus();
     // Nota 461 V3: servizio con il punto ma senza punto scelto: si apre la lista invece dell'errore
@@ -745,34 +787,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         errore = _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
       }
     }
-    // Nota 486 V10: consegna al punto, servono i cellulari: avviso, poi si torna al telefono da correggere
-    if (errore == null && _passo == 3 && _servizio != null) {
-      final voci = await _cellulariMancanti();
-      if (!mounted) return;
-      final mancanti = cellulariBloccanti(voci);
-      // Nota 486 V13 / 488: 9 cifre, «Si', e' questo» va avanti, «No, correggo» torna sul telefono
-      final avvertenze = avvertenzeNuove(voci, _cellulariAvvertiti);
-      if (mancanti.isEmpty && avvertenze.isNotEmpty) {
-        final si = await confermaNoveCifre(context, avvertenze, titolo: _t.t('attenzione'));
-        if (!mounted) return;
-        if (!si) {
-          _correggiTelefono('${avvertenze.first['sezione']}');
-          return;
-        }
-        segnaAvvertiti(avvertenze, _cellulariAvvertiti);
-      }
-      if (mancanti.isNotEmpty) {
-        await mostraAvvisoCellulari(context, mancanti, titolo: _t.t('attenzione'), ok: _t.t('ok')); // nota 486 V11
-        if (!mounted) return;
-        final primo = mancanti.first;
-        setState(() {
-          _mancanti = mancanti.map((m) => '${m['sezione']}_telefono').toSet();
-          _passo = primo['sezione'] == 'mitt' ? 0 : 1;
-          _errore = '${primo['bordo']}';
-        });
-        mostraPrimoMancante(context);
-        return;
-      }
+    // Nota 486 V10 / 617 V3: cellulari controllati uscendo dal destinatario e dai servizi
+    // (per qualunque servizio); se qualcosa non va si torna al telefono da correggere
+    if (errore == null && (_passo == 1 || (_passo == 3 && _servizio != null))) {
+      if (!await _cellulariOk()) return;
     }
     if (!mounted) return;
     setState(() => _errore = errore);
@@ -791,6 +809,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     // Nota 373 V19: misure sospette (solo un avviso, si puo' confermare)
     if (_passo == 2 && !await _misureConfermate()) return;
     if (!mounted) return;
+    // Nota 617 V3 (staff): senza una card toccata vale quella «Scelta» del box (la piu' economica):
+    // la si porta nel riepilogo, cosi' Salva la tiene nella bozza e Genera usa quella
+    if (Api.staff && _passo == 3 && _fornitorePreventivo == null) {
+      final predefinita = _cardPredefinita();
+      if (predefinita != null) _scegliFornitoreNuova(predefinita);
+    }
     setState(() => _attesa = true);
     // Salvataggio con questo passo: il servizio e il prezzo dipendono dai dati gia' scritti
     final ok = await _salvaBozza();
@@ -914,14 +938,17 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   }
 
   /// Nota 486 V10: telefoni che per il servizio scelto devono essere cellulari e non lo sono (regola del gestionale)
-  Future<List<Map<String, dynamic>>> _cellulariMancanti() => Api.cellulariMancanti(
+  Future<List<Map<String, dynamic>>> _cellulariMancanti() async => unisciCellulari(
+      await Api.cellulariMancanti(
         servizioId: _servizio?['id'],
         mittTelefono: _mitt.telefono.text.trim(),
         mittNazione: '${_mitt.nazione?['codice'] ?? 'IT'}',
         destTelefono: _dest.telefono.text.trim(),
         destNazione: '${_dest.nazione?['codice'] ?? 'IT'}',
         lingua: _t.lingua,
-      );
+      ),
+      // Nota 617 V3: il destinatario si controlla per qualunque servizio
+      cellulareDestinatario(_dest.telefono.text, '${_dest.nazione?['codice'] ?? 'IT'}', _t));
 
   Future<void> _avvisoRubrica(String testo) => showDialog<void>(
         context: context,
@@ -1016,8 +1043,34 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     if (mounted) setState(() => _attesa = false);
   }
 
+  /// Nota 617 V3: «Salva» del riepilogo dello staff: la spedizione resta in bozza (col fornitore
+  /// scelto, se c'e') e compare fra le incomplete, da dove si riapre e si completa.
+  Future<void> _salvaInBozzaStaff() async {
+    setState(() {
+      _attesa = true;
+      _errore = null;
+    });
+    final ok = await _salvaBozza();
+    if (!mounted) return;
+    setState(() => _attesa = false);
+    if (!ok) return;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        icon: const Icon(Icons.check_circle_outline, color: Stile.verde, size: 40),
+        content: Text(TestiAdmin.t('bozza_salvata').replaceAll('{n}', _mos ?? '${_bozzaId ?? ''}'), textAlign: TextAlign.center),
+        actions: [ElevatedButton(onPressed: () => Navigator.pop(c), child: Text(_t.t('ok')))],
+      ),
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _invia() async {
     final t = _t;
+    // Nota 617 V3: anche prima di inviare o generare (percorso rapido dal preventivo e bozze
+    // riaperte non passano dal destinatario)
+    if (!await _cellulariOk()) return;
     // Nota 530: percorso rapido dal preventivo: punto e ritiro si scelgono nel riepilogo, quindi
     // qui i controlli dei passi saltati e la bozza salvata con le scelte
     if (_rapido) {
@@ -1891,7 +1944,124 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         onScegli: _scegliFornitoreNuova,
         onApri: _scegliServizioNuova,
       ),
+      // Nota 617 V3: scelto il corriere, subito i suoi punti drop-off vicino al mittente
+      _puntiDropStaff(),
     ]);
+  }
+
+  /// Nota 617 V3 (staff): punti drop-off del vettore della card scelta, vicino al mittente
+  List<Map<String, dynamic>>? _puntiDrop;
+  String? _puntiDropChiave;
+  bool _puntiDropAttesa = false;
+
+  /// Nota 617 V3: la card «Scelta» del box aperto quando non se ne tocca una: la piu' economica
+  /// (lo stesso ordine dell'elenco delle card)
+  Map<String, dynamic>? _cardPredefinita() {
+    num prezzo(Map m) => m['prezzo'] is num ? m['prezzo'] as num : num.tryParse('${m['prezzo']}') ?? 0;
+    return (((_fornitoriNuova ?? const {})['${_servizio?['id']}'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .fold<Map<String, dynamic>?>(null, (a, m) => a == null || prezzo(m) < prezzo(a) ? m : a);
+  }
+
+  String? _vettoreScelto() {
+    final c = _fornitorePreventivo ?? _cardPredefinita();
+    if (c == null) return null;
+    final v = '${c['vettore'] ?? c['corriere'] ?? ''}'.trim();
+    return v.isEmpty ? null : v;
+  }
+
+  Future<void> _caricaPuntiDrop() async {
+    final vettore = _vettoreScelto();
+    final chiave = vettore == null ? null : '$vettore|${_servizio?['id']}|${_mitt.cap.text.trim()}';
+    if (chiave == _puntiDropChiave) return;
+    _puntiDropChiave = chiave;
+    if (vettore == null || _servizio == null) {
+      setState(() => _puntiDrop = null);
+      return;
+    }
+    setState(() {
+      _puntiDrop = null;
+      _puntiDropAttesa = true;
+    });
+    List<Map<String, dynamic>> punti = [];
+    try {
+      final r = await Api.puntiVicini({
+        'servizio_id': _servizio!['id'],
+        ..._sezionePerServer('mitt', _mitt),
+        'vettore': vettore,
+      });
+      punti = ((r['punti'] as List?) ?? []).cast<Map<String, dynamic>>();
+    } on ErroreApi catch (_) {
+      // solo un aiuto: senza punti resta la scritta
+    }
+    if (!mounted || chiave != _puntiDropChiave) return;
+    setState(() {
+      _puntiDrop = punti;
+      _puntiDropAttesa = false;
+    });
+  }
+
+  Widget _puntiDropStaff() {
+    final vettore = _vettoreScelto();
+    // la card puo' arrivare dal preventivo o da una bozza: i punti si chiedono appena cambia
+    final chiave = vettore == null ? null : '$vettore|${_servizio?['id']}|${_mitt.cap.text.trim()}';
+    if (Api.staff && chiave != _puntiDropChiave) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _caricaPuntiDrop();
+      });
+    }
+    if (!Api.staff || vettore == null) return const SizedBox.shrink();
+    final t = _t;
+    final punti = _puntiDrop ?? const <Map<String, dynamic>>[];
+    String riga(Map<String, dynamic> p) {
+      final km = p['km'] as num?;
+      return [
+        if (km != null) _SceltaPunto.kmTesto(km, t.lingua),
+        '${p['name'] ?? ''}'.trim(),
+        '${p['address'] ?? ''}, ${p['zip_code'] ?? ''} ${p['city'] ?? ''}'.trim(),
+      ].where((x) => x.isNotEmpty && x != ',').join(' · ');
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(borderRadius: Stile.angoli, border: Border.all(color: Stile.verde.withValues(alpha: .5))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.place_outlined, color: Stile.verde, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(TestiAdmin.t('punti_drop').replaceAll('{v}', vettore),
+                    style: const TextStyle(fontWeight: FontWeight.w700))),
+          ]),
+          const SizedBox(height: 8),
+          if (_puntiDropAttesa)
+            const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
+          else if (punti.isEmpty)
+            Text(TestiAdmin.t('punti_drop_nessuno'), style: TextStyle(color: Stile.grigio, fontSize: 13))
+          else ...[
+            for (final p in punti.take(3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(riga(p), style: const TextStyle(fontSize: 13)),
+              ),
+            if (punti.length > 3)
+              TextButton(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  backgroundColor: context.colori.fondo,
+                  shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+                  builder: (_) => _SceltaPunto(
+                      punti: punti, testi: t, euro: _euro, titolo: t.t('punti_vicini'), nota: t.t('punti_vicini_nota'), soloVedere: true),
+                ),
+                child: Text(TestiAdmin.t('punti_drop_tutti').replaceAll('{n}', '${punti.length}')),
+              ),
+          ],
+        ]),
+      ),
+    );
   }
 
   /// Nota 486 V10: servizio con consegna al punto, prima l'avviso se servono i cellulari (o la
@@ -1953,6 +2123,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
       _errore = null;
     });
+    _caricaPuntiDrop(); // nota 617 V3
   }
 
   String? _servizioDellaCard(Map<String, dynamic>? c) {
@@ -2266,8 +2437,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         Text(t.t('senza_ritiro_testo'), style: TextStyle(color: Stile.grigio, fontSize: 13)),
         // Nota 434 V21: dove lasciarlo, solo come aiuto
         const SizedBox(height: 8),
-        _pulsanteBordo(t.t('vedi_punti_vicini'), _attesa ? null : _mostraPuntiVicini, icona: Icons.place_outlined),
+        // Nota 617 V3: lo staff col corriere gia' scelto vede subito i punti qui sotto
+        if (!Api.staff || _vettoreScelto() == null)
+          _pulsanteBordo(t.t('vedi_punti_vicini'), _attesa ? null : _mostraPuntiVicini, icona: Icons.place_outlined),
       ],
+      if (Api.staff) _puntiDropStaff(), // nota 617 V3
       if (_ritiro == true) ...[
         const SizedBox(height: 8),
         InkWell(
@@ -2676,6 +2850,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                           ),
                           if (_passo != 3 || Api.staff) const SizedBox(width: 12),
                         ],
+                        // Nota 617 V3: nel riepilogo dello staff tre pulsanti, Indietro · Salva · Genera
+                        if (ultimo && Api.staff) ...[
+                          Expanded(child: _pulsanteBordo(TestiAdmin.t('salva'), _attesa ? null : _salvaInBozzaStaff)),
+                          const SizedBox(width: 12),
+                        ],
                         // Nota 434 V50 V35: «Avanti» e «Invia la richiesta» verdi in rilievo.
                         // Nota 510 V26: per lo staff anche nel passo 4 (il box non ha Spedisci)
                         if (_passo != 3 || Api.staff)
@@ -2693,7 +2872,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                                     fit: BoxFit.scaleDown,
                                     // Nota 510 V29: chi genera subito (senza dogana e col fornitore scelto) legge «Genera»
                                     child: Text(
-                                        ultimo && _generaAllInvio ? TestiAdmin.t('genera_spedizione') : t.t(ultimo ? 'invia_richiesta' : 'avanti'),
+                                        ultimo && _generaAllInvio ? TestiAdmin.t('genera') : t.t(ultimo ? 'invia_richiesta' : 'avanti'),
                                         maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                                   ),
                           ),

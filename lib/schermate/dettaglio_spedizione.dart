@@ -565,6 +565,20 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
             ],
           ]),
         ],
+        // Nota 617 V3: staff, incompleta: un pulsante chiaro per completarla (card dei fornitori,
+        // Calcola se non ci sono, poi Salva o Genera), oltre alla riga del servizio
+        if (s['staff'] is Map && !widget.richiesta && !widget.vecchia && s['generata'] == false) ...[
+          const SizedBox(height: 20),
+          PulsanteInRilievo(
+            altezza: 48,
+            onPressed: () => _apriFornitori(s),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.local_shipping_outlined, size: 20),
+              const SizedBox(width: 12),
+              Flexible(child: Text(TestiAdmin.t('completa_spedizione'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+            ]),
+          ),
+        ],
         // Nota 510 V10: staff, spedizione non generata: richiesta di pagamento al cliente.
         // Nota 510 V14: per l'occasionale (senza codice cliente) la richiesta del gestionale, anche dopo
         if (s['staff'] is Map && !widget.richiesta)
@@ -711,18 +725,18 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   /// Nota 510 V26: si aprono dalla riga «Servizio» (la riga «Fornitori» non c'e' piu')
   Widget _rigaServizio(Map<String, dynamic> s, Widget riga) {
     if (s['staff'] is! Map || widget.richiesta) return riga;
-    return InkWell(
-      onTap: () async {
-        final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
-            builder: (_) => SchermataFornitori(
-                spedizioneId: widget.id,
-                generata: s['generata'] == true,
-                servizio: '${s['servizio'] ?? ''}',
-                fiscali: (((s['staff'] as Map?)?['fiscali'] as Map?) ?? {}).cast<String, dynamic>())));
-        if (cambiata == true && mounted) _carica();
-      },
-      child: riga,
-    );
+    return InkWell(onTap: () => _apriFornitori(s), child: riga);
+  }
+
+  /// Le card dei fornitori dello staff: Calcola, scelta, Salva o Genera (nota 617 V3)
+  Future<void> _apriFornitori(Map<String, dynamic> s) async {
+    final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => SchermataFornitori(
+            spedizioneId: widget.id,
+            generata: s['generata'] == true,
+            servizio: '${s['servizio'] ?? ''}',
+            fiscali: (((s['staff'] as Map?)?['fiscali'] as Map?) ?? {}).cast<String, dynamic>())));
+    if (cambiata == true && mounted) _carica();
   }
 
   Widget _titolo(String testo) => Padding(

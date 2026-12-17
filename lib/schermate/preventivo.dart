@@ -25,7 +25,12 @@ import 'spedizione_ospite.dart';
 /// Preventivo veloce: partenza, arrivo, documenti o pacco, colli e «Calcola».
 /// I prezzi li calcola il server (/cliente/api/calcola), gli stessi dell'area cliente.
 class SchermataPreventivo extends StatefulWidget {
-  const SchermataPreventivo({super.key, this.pubblico = false});
+  const SchermataPreventivo({super.key, this.pubblico = false, this.arrivo, this.partenza});
+
+  /// Nota 617 V3 (staff, scheda del contatto): «Spedisci» mette il contatto in arrivo,
+  /// «Ricevi» in partenza (contatto del gestionale, campi *_op)
+  final Map<String, dynamic>? arrivo;
+  final Map<String, dynamic>? partenza;
 
   /// Nota 434 V7: dalla schermata di accesso, senza account: listino pubblico, niente rubrica,
   /// e al posto di «Spedisci» «Registrati per spedire» e «Accedi»
@@ -68,6 +73,9 @@ const _tipologiaPacco = 2;
 
 class _SchermataPreventivoState extends State<SchermataPreventivo> {
   final _partenza = _Luogo();
+
+  /// Nota 617 V3: contatto della scheda gia' messo (una volta sola)
+  bool _contattoMesso = false;
   final _arrivo = _Luogo();
   final List<_Collo> _colli = [_Collo()];
   /// Nota 434 V21: all'apertura non e' scelto ne' «Documenti» ne' «Merce»
@@ -170,6 +178,25 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         _partenza.nazione ??= nazioni.where((n) => n['codice'] == (codice.isEmpty ? 'IT' : codice)).firstOrNull;
         if (_partenza.cap.text.isEmpty) _partenza.cap.text = '${m['cap'] ?? ''}'.trim();
         if (_partenza.citta.text.isEmpty) _partenza.citta.text = '${m['citta'] ?? ''}'.trim();
+        // Nota 617 V3: il contatto della scheda come arrivo (Spedisci) o partenza (Ricevi)
+        void metti(_Luogo luogo, Map<String, dynamic> c) {
+          final cn = '${c['codice_nazione_op'] ?? ''}'.toUpperCase();
+          luogo.nazione = nazioni.where((n) => '${n['codice']}'.toUpperCase() == cn).firstOrNull ?? luogo.nazione;
+          luogo.cap.text = '${c['cap_op'] ?? ''}'.trim();
+          luogo.citta.text = '${c['citta_op'] ?? ''}'.trim();
+          luogo.contatto = c;
+        }
+
+        if (!_contattoMesso) {
+          _contattoMesso = true;
+          if (widget.arrivo != null) {
+            metti(_arrivo, widget.arrivo!);
+            // la partenza non e' il contatto: si scrive
+            _partenza.cap.clear();
+            _partenza.citta.clear();
+          }
+          if (widget.partenza != null) metti(_partenza, widget.partenza!);
+        }
       });
     } on ErroreApi catch (e) {
       await _gestisciErrore(e);
@@ -468,6 +495,11 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                 if (tariffa != null) _spedisci(tariffa, fornitore: scelta);
               }
             : null,
+        // Nota 617 V3: il preventivo si salva (anche per l'occasionale), come nel gestionale
+        salva: (id, scelta) {
+          final tariffa = (_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == id).firstOrNull;
+          if (tariffa != null) _salvaPreventivo(tariffa);
+        },
       ),
       if (!HomeStaff.puoSpedire)
         Padding(
@@ -592,6 +624,59 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               if (fornitore != null) 'fornitore_ricarico': _ricaricoCard('${tariffa['id']}', fornitore),
               'residenziale': _residenziale,
             })));
+  }
+
+  /// Nota 617 V3 (staff): salva il preventivo nel gestionale (/cliente/api/salva_preventivo per
+  /// conto del cliente scelto in «Societa'», o dell'occasionale), col servizio scelto e tutti i
+  /// servizi calcolati. Prima l'app non aveva nessun «Salva» e il server non apriva quell'indirizzo.
+  int? _preventivoId;
+
+  Future<void> _salvaPreventivo(Map<String, dynamic> tariffa) async {
+    final calcolo = _ultimoCalcolo;
+    if (calcolo == null) return;
+    String v(dynamic x) => x == null ? '' : '$x'.trim();
+    Map<String, dynamic> lato(String pre, _Luogo l) {
+      final c = l.contatto ?? const <String, dynamic>{};
+      return {
+        '${pre}_citta': l.citta.text.trim(),
+        '${pre}_cap': l.cap.text.trim(),
+        '${pre}_nazione': v(l.nazione?['nome']),
+        '${pre}_codice_nazione': v(l.nazione?['codice']),
+        '${pre}_societa': v(c['societa_op']),
+        '${pre}_indirizzo': v(c['indirizzo_op']),
+        '${pre}_contatto': v(c['contatto'] ?? c['resp_settore_op']),
+        '${pre}_provincia': v(c['provincia_op']),
+        '${pre}_telefono': v(c['telefono_op']),
+        '${pre}_email': v(c['email_op']),
+        if (c['tipo'] == 'contatto' && c['id'] != null) '${pre}_contatto_id': c['id'],
+      };
+    }
+
+    setState(() => _attesa = true);
+    try {
+      final r = await Api.salvaPreventivo({
+        ...lato('mitt', _partenza),
+        ...lato('dest', _arrivo),
+        'residenziale': _residenziale,
+        'colli': calcolo['colli'],
+        'servizio_id': tariffa['id'],
+        'servizio_nome': tariffa['nome'],
+        'tariffa_base': tariffa['tariffa'] ?? tariffa['nolo'] ?? 0,
+        'tutti_servizi': [
+          for (final t in _tariffe ?? const <Map<String, dynamic>>[])
+            {'id': t['id'], 'nome': t['nome'], 'colore': t['colore'], 'tariffa_base': t['tariffa'] ?? t['nolo'] ?? 0}
+        ],
+        if (_preventivoId != null) 'preventivo_id': _preventivoId,
+      });
+      _preventivoId = (r['preventivo_id'] as num?)?.toInt() ?? _preventivoId;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(TestiAdmin.t('preventivo_salvato').replaceAll('{n}', '${_preventivoId ?? ''}'))));
+    } on ErroreApi catch (e) {
+      await _gestisciErrore(e);
+    } finally {
+      if (mounted) setState(() => _attesa = false);
+    }
   }
 
   /// Nota 434 V28: senza account. Nota 434 V29: fuori UE anche la merce, con i dati della dogana

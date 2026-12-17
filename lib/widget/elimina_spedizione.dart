@@ -46,6 +46,15 @@ Future<EsitoEliminazione> eliminaSpedizione(
       await Api.eliminaDaCompletare(id);
       return EsitoEliminazione.eliminata;
     }
+    // Nota 617 V3: staff, come la lista del gestionale (permesso «elimina spedizioni»)
+    if (azione == 'staff_incompleta') {
+      await Api.eliminaIncompletaStaff(id);
+      return EsitoEliminazione.eliminata;
+    }
+    if (azione == 'staff_bozza') {
+      await Api.eliminaBozzaStaff(id);
+      return EsitoEliminazione.eliminata;
+    }
     final messaggio = await Api.richiediEliminazione(id);
     if (context.mounted) {
       await avvisoEliminazione(context, _testo(messaggio ?? testi['elim_richiesta_inviata'], t.t('elim_richiesta_inviata_riserva')));

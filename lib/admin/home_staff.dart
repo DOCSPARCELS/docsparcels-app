@@ -49,6 +49,9 @@ class HomeStaff {
   /// niente «Spedisci» dal preventivo o dalla scheda del contatto (il server rifiuta comunque)
   static bool puoSpedire = true;
 
+  /// Nota 617 V3: Modifica e Salva del form contatto del gestionale
+  static bool modificaContatti = false;
+
   static Future<DatiHomeStaff> carica() async {
     final permessi = await Api.adminPermessi();
     final card = ((permessi['card'] as Map?) ?? {}).cast<String, dynamic>();
@@ -56,6 +59,7 @@ class HomeStaff {
     puoGenerare = (permessi['interruttori'] as Map?)?['genera_spedizioni'] != false;
     generaSubito = permessi['genera_subito'] == true;
     puoSpedire = permessi['puo_spedire'] != false;
+    modificaContatti = permessi['modifica_contatti'] == true;
     // le letture facoltative non fermano la home (solo la chiave non valida riporta all'entrata)
     Future<Map<String, dynamic>?> facoltativa(Future<Map<String, dynamic>> chiamata) async {
       try {
@@ -97,6 +101,29 @@ class HomeStaff {
       cliente: cliente,
       occasionale: true, // nota 510 V12
       poi: () => const SchermataPreventivo());
+
+  /// Nota 617 V3: dalla scheda del contatto. «Spedisci» = spedisci a questo contatto (e' il
+  /// destinatario), «Ricevi» = ricevi da questo contatto (e' il mittente). Il cliente per cui si
+  /// lavora (Societa') resta il contatto, come prima.
+  static Widget spedisciA(Map<String, dynamic> c) => SchermataSceltaCliente(
+      titolo: TestiAdmin.t('nuova_spedizione'),
+      cliente: c,
+      occasionale: true,
+      poi: () => SchermataNuovaSpedizione(daPreventivo: {
+            'dest': {'contatto': c},
+            'mitt_vuoto': true,
+          }));
+  static Widget riceviDa(Map<String, dynamic> c) => SchermataSceltaCliente(
+      titolo: TestiAdmin.t('nuova_spedizione'),
+      cliente: c,
+      occasionale: true,
+      poi: () => SchermataNuovaSpedizione(daPreventivo: {
+            'mitt': {'contatto': c}
+          }));
+  static Widget preventivoA(Map<String, dynamic> c) => SchermataSceltaCliente(
+      titolo: TestiAdmin.t('preventivo'), cliente: c, occasionale: true, poi: () => SchermataPreventivo(arrivo: c));
+  static Widget preventivoDa(Map<String, dynamic> c) => SchermataSceltaCliente(
+      titolo: TestiAdmin.t('preventivo'), cliente: c, occasionale: true, poi: () => SchermataPreventivo(partenza: c));
   static Widget contatti() => const SchermataRubrica(codiceCliente: '', staff: true);
   static Widget fatture() => const SchermataPagamentiFatture(conCredito: false);
 }

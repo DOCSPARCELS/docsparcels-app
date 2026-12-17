@@ -382,14 +382,17 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
     }
     // Nota 486 V10: consegna al punto, servono i cellulari (regola del gestionale): avviso e bordo rosso
     if (mancanti.isEmpty) {
-      final voci = await Api.cellulariMancanti(
-        servizioId: widget.tariffa['id'],
-        mittTelefono: _mitt.telefono.text.trim(),
-        mittNazione: '${widget.calcolo['mitt_codice_nazione'] ?? 'IT'}',
-        destTelefono: _dest.telefono.text.trim(),
-        destNazione: '${widget.calcolo['dest_codice_nazione'] ?? 'IT'}',
-        lingua: _t.lingua,
-      );
+      final voci = unisciCellulari(
+          await Api.cellulariMancanti(
+            servizioId: widget.tariffa['id'],
+            mittTelefono: _mitt.telefono.text.trim(),
+            mittNazione: '${widget.calcolo['mitt_codice_nazione'] ?? 'IT'}',
+            destTelefono: _dest.telefono.text.trim(),
+            destNazione: '${widget.calcolo['dest_codice_nazione'] ?? 'IT'}',
+            lingua: _t.lingua,
+          ),
+          // Nota 617 V3: il destinatario si controlla per qualunque servizio
+          cellulareDestinatario(_dest.telefono.text, '${widget.calcolo['dest_codice_nazione'] ?? 'IT'}', _t));
       if (!mounted) return;
       final cellulari = cellulariBloccanti(voci);
       // Nota 486 V13 / 488: cellulare di 9 cifre, «Si', e' questo» va avanti, «No, correggo» torna sul telefono
