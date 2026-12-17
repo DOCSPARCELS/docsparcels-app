@@ -165,7 +165,8 @@ class _SchermataRitiriState extends State<SchermataRitiri> {
   /// Si apre toccando la card.
   Widget _riga(Testi t, int indice) {
     final r = _righe[indice];
-    final luogo = indirizzoRitiro(r, unaRiga: true);
+    // Nota 460: nome in prima riga, poi «via · CAP città Italia»
+    final luogo = righeRitiroPresso(r, unaRiga: true);
     final vettore = nomeVettore(_testo(r['vettore']));
     return CardConFascia(
       onTap: () => _apri(r),
@@ -173,7 +174,7 @@ class _SchermataRitiriState extends State<SchermataRitiri> {
       centro: _testo(r['prenotazione']),
       destra: StatoCard(testoStatoRitiro(t, r), colore: coloreStatoRitiro(context, r)),
       corpo: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        EtichettaValore(t.t('ritiri_presso'), [luogo]),
+        EtichettaValore(t.t('ritiri_presso'), luogo),
         if (vettore.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(vettore, style: TextStyle(fontSize: 13, color: context.colori.testo)),

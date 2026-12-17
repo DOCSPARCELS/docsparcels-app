@@ -21,11 +21,18 @@ Color coloreStatoRitiro(BuildContext context, Map<String, dynamic> r) {
   return context.temaScuro ? colore : (Color.lerp(colore, Colors.black, 0.35) ?? colore);
 }
 
-/// Nota 434 V50 V35: con [unaRiga] «via · CAP città» (lista ritiri), altrimenti su due righe
+/// Nota 434 V50 V35: con [unaRiga] «via · CAP città» (lista ritiri), altrimenti su due righe.
+/// Nota 460: in coda anche la nazione («CAP città PR Italia»)
 String indirizzoRitiro(Map<String, dynamic> r, {bool unaRiga = false}) => [
       Api.nomeProprio(_testo(r['indirizzo'])),
-      Api.rigaLuogo(r['cap'], r['citta'], r['provincia']),
+      Api.rigaLuogo(r['cap'], r['citta'], r['provincia'], r['nazione']),
     ].where((v) => v.isNotEmpty).join(unaRiga ? ' · ' : '\n');
+
+/// Nota 460: «Ritiro presso» con il nome in prima riga, poi l'indirizzo con la nazione
+List<String> righeRitiroPresso(Map<String, dynamic> r, {bool unaRiga = false}) => [
+      Api.nomeProprio(_testo(r['nome'])),
+      ...indirizzoRitiro(r, unaRiga: unaRiga).split('\n'),
+    ].where((v) => v.isNotEmpty).toList();
 
 /// Nota 434 V50 V35: mai tutto maiuscolo; le sigle corte (DHL, UPS, SDA, BRT) restano, FEDEX -> FedEx
 String nomeVettore(String grezzo) => grezzo.toLowerCase() == 'fedex'
@@ -103,7 +110,8 @@ class _SchermataSchedaRitiroState extends State<SchermataSchedaRitiro> {
 
   /// Nota 434 V50 V35 (dettaglio_ritiro_V4): titolo col numero di prenotazione; card con giorno e stato
   /// e «Ritiro presso»; card con vettore, colli, peso totale, peso e dimensioni, note ritiro.
-  /// Fasce orarie, «Pronto dalle», nome, nazione e telefono non arrivano dal server: non si mostrano.
+  /// Nota 460: nome e nazione in «Ritiro presso»; fasce del mattino e del pomeriggio, «Pronti dalle» e
+  /// telefono nella seconda card (dalla nota 437 li manda il server). Le righe senza dato non si mostrano.
   /// «Annulla» non c'e' nell'app: non si aggiunge.
   @override
   Widget build(BuildContext context) {
@@ -111,6 +119,7 @@ class _SchermataSchedaRitiroState extends State<SchermataSchedaRitiro> {
     final r = _dati;
     final prenotazione = _testo(r['prenotazione']);
     final vettore = nomeVettore(_testo(r['vettore']));
+    final numeroColli = _colli.isNotEmpty ? _colli.length : ((r['numero_colli'] as num?)?.toInt() ?? 0);
     final pesoTotale = _colli.fold<num>(0, (s, c) => s + _valore(c['peso']));
     final colli = [for (final c in _colli) _collo(c, t.lingua)].where((v) => v.isNotEmpty).toList();
     return Scaffold(
@@ -120,13 +129,17 @@ class _SchermataSchedaRitiroState extends State<SchermataSchedaRitiro> {
           CardConFascia(
             sinistra: _testo(r['giorno']),
             destra: StatoCard(testoStatoRitiro(t, r), colore: coloreStatoRitiro(context, r)),
-            corpo: EtichettaValore(t.t('ritiri_presso'), indirizzoRitiro(r).split('\n')),
+            corpo: EtichettaValore(t.t('ritiri_presso'), righeRitiroPresso(r)),
           ),
           const SizedBox(height: 24),
           RiquadroCard(
             child: Column(children: [
               if (vettore.isNotEmpty) RigaCard(t.t('vettore'), vettore),
-              if (_colli.isNotEmpty) RigaCard(t.t('colli'), '${_colli.length}'),
+              if (_testo(r['fascia_mattino']).isNotEmpty) RigaCard(t.t('mattino'), _testo(r['fascia_mattino'])),
+              if (_testo(r['fascia_pomeriggio']).isNotEmpty) RigaCard(t.t('pomeriggio'), _testo(r['fascia_pomeriggio'])),
+              if (_testo(r['pronto_dalle']).isNotEmpty) RigaCard(t.t('pronti_dalle'), _testo(r['pronto_dalle'])),
+              if (_testo(r['telefono']).isNotEmpty) RigaCard(t.t('telefono'), _testo(r['telefono'])),
+              if (numeroColli > 0) RigaCard(t.t('colli'), '$numeroColli'),
               if (pesoTotale > 0) RigaCard(t.t('ritiri_peso_totale'), '${_numero(pesoTotale, t.lingua)} kg'),
               if (colli.isNotEmpty) RigaCard(t.t('ritiri_peso_dimensioni'), colli.join('\n')),
               if (_note.isNotEmpty) RigaCard(t.t('note_ritiro'), _note),

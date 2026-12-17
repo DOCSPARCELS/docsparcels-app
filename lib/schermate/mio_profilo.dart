@@ -564,8 +564,8 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       const SizedBox(height: 4),
       _Riga(t.t('partita_iva'), _testo(fisc['partita_iva']), stretta: true),
       _Riga(t.t('codice_fiscale'), _testo(fisc['codice_fiscale']), stretta: true),
-      // Nota 434 V50 V35: riga nuova. Oggi il server non manda il codice IVA (contatti.codice_iva): resta «–»
-      _Riga(t.t('codice_iva'), '', stretta: true),
+      // Nota 460: il codice IVA come nella scheda admin («descrizione - codice»), mandato dal server dalla nota 437
+      _Riga(t.t('codice_iva'), _testo(fisc['codice_iva']), stretta: true),
       _Riga('PEC', _testo(fisc['pec']).toLowerCase(), stretta: true),
       _Riga('SDI', _testo(fisc['codice_univoco']), stretta: true),
       // Nota 373 V24: come nella scheda admin, 1 = attivo, tutto il resto non attivo
@@ -580,6 +580,7 @@ class _SchermataMioProfiloState extends State<SchermataMioProfilo> {
       _Riga(t.t('termini_pagamento'), _testo(cond['termini']), stretta: true),
       _Riga(t.t('assicurazione'), _percentuale(cond['assicurazione'], t), stretta: true),
       _Riga(t.t('contrassegno'), _percentuale(cond['contrassegno'], t), stretta: true),
+      // Nota 460 V3: a zero (o se manca) il trattino «–», sopra zero l'importo
       _Riga(t.t('supplemento_residenziale'),
           cond['residenziale'] is num && (cond['residenziale'] as num) > 0 ? SchermataProfiloState.euro(cond['residenziale'] as num, t.lingua) : '',
           stretta: true),
