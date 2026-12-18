@@ -542,19 +542,27 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   Widget build(BuildContext context) {
     final testi = Testi.di(context);
     final larga = MediaQuery.of(context).size.width >= 700;
+    // Nota 625: iPad in orizzontale, Registrati passa a destra sotto Google e Apple;
+    // le due colonne cominciano e finiscono alla stessa altezza. In verticale non cambia niente.
+    final orizzontale = larga && MediaQuery.of(context).orientation == Orientation.landscape;
+    final registrati = _pulsanteGrande(
+        Icons.person_add_alt, testi.t('registrati'), testi.t('registrati_sotto'), () => _registrati(testi),
+        colore: Stile.blu);
     final sinistra = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _riquadroTraccia(testi),
       const SizedBox(height: 10),
+      if (orizzontale) const Spacer(),
       _pulsanteGrande(Icons.calculate_outlined, testi.t('calcola_preventivo'), testi.t('preventivo_sotto'),
           () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataPreventivo(pubblico: true)))),
       const SizedBox(height: 10),
       // Nota 434 V28: si spedisce e si paga con la carta senza account (dal preventivo pubblico)
       _pulsanteGrande(Icons.local_shipping_outlined, testi.t('spedisci_ora'), testi.t('spedisci_ora_sotto'),
           () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchermataPreventivo(pubblico: true)))),
-      const SizedBox(height: 10),
-      // Nota 434 V29: blu come la barra in alto
-      _pulsanteGrande(Icons.person_add_alt, testi.t('registrati'), testi.t('registrati_sotto'), () => _registrati(testi),
-          colore: Stile.blu),
+      if (!orizzontale) ...[
+        const SizedBox(height: 10),
+        // Nota 434 V29: blu come la barra in alto
+        registrati,
+      ],
     ]);
     return Scaffold(
       appBar: barraApp(context, azioni: [
@@ -576,7 +584,22 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
               _frase(testi),
               const SizedBox(height: 16),
               // Su iPad le due parti una accanto all'altra
-              if (larga)
+              if (orizzontale)
+                IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(child: sinistra),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        _riquadroAccesso(testi),
+                        const Spacer(),
+                        const SizedBox(height: 10),
+                        registrati,
+                      ]),
+                    ),
+                  ]),
+                )
+              else if (larga)
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(child: sinistra),
                   const SizedBox(width: 16),
