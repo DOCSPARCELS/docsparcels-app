@@ -642,7 +642,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     final minimo = prezzi.reduce((a, b) => a < b ? a : b);
     // Nota 623: regola 621 V2 sul totale del servizio (come la nuova spedizione e il gestionale)
     final totale = n((_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == servizioId).firstOrNull?['totale']);
-    return ElencoServiziFornitori.ricarico621(totale, minimo, n(scelta['prezzo']));
+    // Nota 623 V2: sui servizi Point resta la differenza di costo
+    return ElencoServiziFornitori.ricaricoPer(servizioId, totale, minimo, n(scelta['prezzo']));
   }
 
   /// Nota 623: [costo della card piu' economica, costo della card scelta]

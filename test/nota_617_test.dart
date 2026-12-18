@@ -9,11 +9,11 @@ void main() {
   bool blocca(String n, [String naz = 'IT']) => cellulariBloccanti(cellulareDestinatario(n, naz, t)).isNotEmpty;
   bool nove(String n) => cellulareDestinatario(n, 'IT', t).any((m) => m['solo_avviso'] == true);
 
-  test('Italia: 8 cifre, 11 cifre, numero lungo e fisso bloccano', () {
+  test('Italia: cellulare di 8 cifre, 11 cifre o lungo blocca; il fisso passa (nota 623 V2)', () {
     expect(blocca('33920729'), isTrue);
     expect(blocca('33920729441'), isTrue);
     expect(blocca('339207294412345'), isTrue);
-    expect(blocca('0677203074'), isTrue);
+    expect(blocca('0677203074'), isFalse);
   });
 
   test('Italia: 9 cifre avverte senza bloccare, 10 cifre e +39 vanno bene', () {

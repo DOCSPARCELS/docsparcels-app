@@ -2191,7 +2191,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     // Nota 623: regola 621 V2 (stessa percentuale di guadagno del piu' economico) sul totale del
     // box del servizio, lo stesso conto che il server rifa' all'invio con i due costi
     final totale = n((_servizi ?? []).where((s) => '${s['id']}' == servizioId).firstOrNull?['totale']);
-    return ElencoServiziFornitori.ricarico621(totale, minimo, n(scelta['prezzo']));
+    // Nota 623 V2: sui servizi Point resta la differenza di costo (uguale a quella accanto al punto)
+    return ElencoServiziFornitori.ricaricoPer(servizioId, totale, minimo, n(scelta['prezzo']));
   }
 
   /// Nota 623: costo della card piu' economica del servizio e della card scelta, per l'invio

@@ -390,6 +390,20 @@ class ElencoServiziFornitori extends StatefulWidget {
     return (totaleMin * (costo / costoMin - 1) * 100).round() / 100;
   }
 
+  /// Nota 623 V2: servizi Point (Home to Point, Point to Home, Point to Point...)
+  static const serviziPoint = {14, 810, 811, 812, 813, 814};
+
+  /// Nota 623 V2: il ricarico della card scelta. Sui servizi Point la card e' la rete del punto e
+  /// resta la formula di prima, la differenza di costo (la stessa accanto al punto); per il cambio
+  /// di fornitore normale la regola 621 V2 ([ricarico621]). Come ricarico_stessa_percentuale del server.
+  static num ricaricoPer(Object? servizioId, num totaleMin, num costoMin, num costo) {
+    if (serviziPoint.contains(int.tryParse('${servizioId ?? ''}'))) {
+      if (costoMin <= 0 || costo <= costoMin) return 0;
+      return ((costo - costoMin) * 100).round() / 100;
+    }
+    return ricarico621(totaleMin, costoMin, costo);
+  }
+
   const ElencoServiziFornitori(
       {super.key,
       required this.perServizio,
@@ -510,7 +524,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       final costoMin = _num(sv.card.first['prezzo']);
       final costo = _num(scelta['prezzo']);
       // Nota 623: regola 621 V2, come il gestionale (stessa percentuale di guadagno)
-      final lordo = ElencoServiziFornitori.ricarico621(_num(sv.listino), costoMin, costo);
+      final lordo = ElencoServiziFornitori.ricaricoPer(sv.id, _num(sv.listino), costoMin, costo);
       return ((_num(sv.listino) + lordo) * 100).round() / 100;
     }
     final base = _num(sv.vendita);
@@ -519,7 +533,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     final costoMin = _num(sv.card.first['prezzo']);
     final costo = _num(scelta['prezzo']);
     // Nota 623: regola 621 V2 (stessa percentuale di guadagno) sulla vendita del box
-    return ((base + ElencoServiziFornitori.ricarico621(base, costoMin, costo)) * 100).round() / 100;
+    return ((base + ElencoServiziFornitori.ricaricoPer(sv.id, base, costoMin, costo)) * 100).round() / 100;
   }
 
   static num _num(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
@@ -666,7 +680,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     final servizio = '${c['servizio'] ?? ''}'.trim();
     final costo = _num(c['prezzo']);
     // Nota 623: «+€ sul totale» con la regola 621 V2, lo stesso conto del gestionale e del totale finale
-    final ricarico = ElencoServiziFornitori.ricarico621(totaleMin, costoMin, costo);
+    final ricarico = ElencoServiziFornitori.ricaricoPer(sv.id, totaleMin, costoMin, costo); // nota 623 V2: point
     final tempi = '${c['tempi'] ?? ''}'.trim();
     final voci = vociCosti(c);
     // Nota 569: niente freccina del dettaglio: la card scelta apre insieme il dettaglio dei costi

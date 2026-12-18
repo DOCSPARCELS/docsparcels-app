@@ -9,8 +9,10 @@ const Color _arancione = Color(0xFFFF9800);
 
 /// Nota 617 V3: controllo del cellulare del destinatario nell'app, per QUALUNQUE servizio
 /// (il server lo chiede obbligatorio solo per alcuni servizi, es. la consegna al punto).
-/// Italia: inizia con 3 e ha 9 o 10 cifre (come servizi_point.e_cellulare); 9 cifre = avvertenza
-/// «Sì, è questo / No, correggo» che non blocca; troppo corto, troppo lungo o fisso = blocca.
+/// Italia: un cellulare (inizia con 3) deve avere 9 o 10 cifre (come servizi_point.e_cellulare);
+/// 9 cifre = avvertenza «Sì, è questo / No, correggo» che non blocca; troppo corto o troppo lungo
+/// = blocca. Nota 623 V2: un telefono fisso (o un altro numero che non e' un cellulare) passa:
+/// il cellulare e' obbligatorio solo col point, e lo chiede il server (Api.cellulariMancanti).
 /// Estero: da 6 a 15 cifre (lunghezza massima di un numero internazionale).
 /// Ritorna le voci nella stessa forma della risposta di Api.cellulariMancanti.
 List<Map<String, dynamic>> cellulareDestinatario(String numero, String nazione, Testi t) =>
@@ -32,8 +34,10 @@ List<Map<String, dynamic>> cellulareSezione(String numero, String nazione, Testi
   } else if (cifre.startsWith('00')) {
     cifre = cifre.substring(2);
   }
+  // Nota 623 V2: in Italia si controllano solo i cellulari; il fisso (es. 069571086) passa
+  if (italia && !cifre.startsWith('3')) return [];
   final valido = italia
-      ? cifre.startsWith('3') && cifre.length >= 9 && cifre.length <= 10
+      ? cifre.length >= 9 && cifre.length <= 10
       : cifre.length >= 6 && cifre.length <= 15;
   final base = {'ruolo': mittente ? 'mittente' : 'destinatario', 'sezione': sezione, 'numero': scritto};
   if (!valido) {
