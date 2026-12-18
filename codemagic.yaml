@@ -76,8 +76,9 @@ workflows:
 
   # Nota 510 V22: versione di PROVA per l'iPhone di Luca, collegata al sito di prova
   # (https://prova.docsparcels.com). Va SOLO su TestFlight: niente revisione, niente App Store.
-  # Si avvia a mano dal sito di Codemagic, dal ramo nota-510-admin. Sull'iPhone sostituisce l'app
-  # dello store; per tornare a quella vera basta reinstallarla dall'App Store.
+  # Si avvia a mano dal sito di Codemagic.
+  # Nota 634 V2: e' un'app a parte, «DocsParcels Prova» (com.docsparcels.app.prova, App Store
+  # Connect 6849310724, Firebase e client Google suoi): sull'iPhone sta accanto a quella vera.
   ios-prova:
     name: iPhone prova (TestFlight interno)
     instance_type: mac_mini_m2
@@ -89,15 +90,41 @@ workflows:
       xcode: latest
       cocoapods: default
       groups:
-        - firebase
+        - firebase_prova   # nota 634 V2: GOOGLE_SERVICE_INFO_PLIST_PROVA (app iOS com.docsparcels.app.prova)
         - ios_firma
       vars:
-        APP_STORE_APPLE_ID: "6837154046"   # numero dell'app in App Store Connect
+        APP_STORE_APPLE_ID: "6849310724"   # nota 634 V2: app «DocsParcels Prova» in App Store Connect
         SERVER_PROVA: "https://prova.docsparcels.com"
+        BUNDLE_PROVA: "com.docsparcels.app.prova"
+        NOME_PROVA: "DocsParcels Prova"
+        # client OAuth iOS «App iPhone Prova» (pubblico, non segreto)
+        GOOGLE_IOS_PROVA: "597046259972-7dc3oe4c8odjngm0d8vj7lgrho04ssq5.apps.googleusercontent.com"
     scripts:
       - name: File di Firebase (solo durante la compilazione, mai nel repository)
         script: |
-          echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          echo "$GOOGLE_SERVICE_INFO_PLIST_PROVA" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          /usr/libexec/PlistBuddy -c "Print :BUNDLE_ID" ios/Runner/GoogleService-Info.plist | grep -qx "$BUNDLE_PROVA" \
+            || { echo "GOOGLE_SERVICE_INFO_PLIST_PROVA non e' il file dell'app di prova"; exit 1; }
+      # Nota 634 V2: solo su questa macchina l'app diventa «DocsParcels Prova» (identificativo, nome,
+      # accesso con Google, icona). Il repository resta quello dell'app vera.
+      - name: Trasforma in app di prova
+        script: |
+          set -e
+          GOOGLE_VERO=$(/usr/libexec/PlistBuddy -c "Print :GIDClientID" ios/Runner/Info.plist)
+          SCHEMA_VERO="com.googleusercontent.apps.${GOOGLE_VERO%.apps.googleusercontent.com}"
+          SCHEMA_PROVA="com.googleusercontent.apps.${GOOGLE_IOS_PROVA%.apps.googleusercontent.com}"
+          # solo il Runner (riga con il punto e virgola subito dopo): i test restano com'erano
+          sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = com.docsparcels.app;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_PROVA;/" ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName \"$NOME_PROVA\"" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :GIDClientID $GOOGLE_IOS_PROVA" ios/Runner/Info.plist
+          sed -i '' "s/$SCHEMA_VERO/$SCHEMA_PROVA/" ios/Runner/Info.plist
+          if [ -d ios/icone_prova/AppIcon.appiconset ]; then
+            rm -rf ios/Runner/Assets.xcassets/AppIcon.appiconset
+            cp -R ios/icone_prova/AppIcon.appiconset ios/Runner/Assets.xcassets/
+          fi
+          grep -c "PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_PROVA;" ios/Runner.xcodeproj/project.pbxproj
+          grep -q "$SCHEMA_PROVA" ios/Runner/Info.plist || { echo "schema URL di Google non cambiato"; exit 1; }
+          echo "App di prova: $BUNDLE_PROVA, «$NOME_PROVA»"
       - name: Librerie dell'app
         script: |
           flutter pub get
@@ -107,7 +134,7 @@ workflows:
       - name: Firma dell'app (certificato e profilo App Store creati se mancano)
         script: |
           keychain initialize
-          app-store-connect fetch-signing-files "com.docsparcels.app" --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "$BUNDLE_PROVA" --type IOS_APP_STORE --create
           keychain add-certificates
           xcode-project use-profiles
       - name: Compilazione per iPhone collegata al sito di prova (numero di build = ultimo in App Store Connect + 1)
