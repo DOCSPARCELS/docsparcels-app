@@ -22,6 +22,7 @@ import '../widget/pulsanti.dart';
 import '../widget/spedizioni_card.dart';
 import '../admin/barra_staff.dart';
 import '../admin/fornitori.dart';
+import '../admin/modifica_incompleta.dart';
 import '../admin/pagamento_staff.dart';
 
 /// Dettaglio di una spedizione (nota 368): stato, percorso, colli, totale, passaggi del
@@ -481,9 +482,9 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: _persona(t.t('home_da'), s['mitt'])),
+              Expanded(child: _modificabile(s, 'mitt', _persona(t.t('home_da'), s['mitt']))),
               const SizedBox(width: 12),
-              Expanded(child: _persona(t.t('home_a'), s['dest'])),
+              Expanded(child: _modificabile(s, 'dest', _persona(t.t('home_a'), s['dest']))),
             ]),
           ),
         ),
@@ -530,9 +531,15 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                       ]))),
               _riga(t.t('lettera_vettura'), '${s['awb'] ?? ''}'),
               _riga(t.t('contenuto'), Api.frase('${s['descrizione'] ?? ''}'.trim())),
-              _riga(t.t('colli_titolo'), colli.isEmpty ? '' : '${colli.length}'),
-              _riga(t.t(unCollo ? 'peso_reale' : 'peso_totale'), peso != null && peso > 0 ? '${_numero(peso, t.lingua)} kg' : ''),
-              if (misure.isNotEmpty) _riga(t.t(unCollo ? 'dimensioni' : 'peso_dimensioni'), misure.join('\n')),
+              _modificabile(
+                  s,
+                  'colli',
+                  Column(children: [
+                    _riga(t.t('colli_titolo'), colli.isEmpty ? '' : '${colli.length}'),
+                    _riga(t.t(unCollo ? 'peso_reale' : 'peso_totale'),
+                        peso != null && peso > 0 ? '${_numero(peso, t.lingua)} kg' : ''),
+                    if (misure.isNotEmpty) _riga(t.t(unCollo ? 'dimensioni' : 'peso_dimensioni'), misure.join('\n')),
+                  ])),
               if (totale != null)
                 _voce(
                     t.t('importo'),
@@ -728,15 +735,71 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     return InkWell(onTap: () => _apriFornitori(s), child: riga);
   }
 
-  /// Le card dei fornitori dello staff: Calcola, scelta, Salva o Genera (nota 617 V3)
+  /// Le card dei fornitori dello staff: Calcola, scelta, Salva o Genera (nota 617 V3).
+  /// Nota 623: dopo una correzione di CAP, citta' o colli le card si ricalcolano da sole; un errore
+  /// della generazione su un dato (es. «Provincia destinatario») porta alla sezione da correggere
   Future<void> _apriFornitori(Map<String, dynamic> s) async {
+    final calcola = _ricalcolaServizi;
+    _ricalcolaServizi = false;
+    String? campo;
+    String? messaggio;
     final cambiata = await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => SchermataFornitori(
             spedizioneId: widget.id,
             generata: s['generata'] == true,
             servizio: '${s['servizio'] ?? ''}',
+            calcolaSubito: calcola,
+            correggi: s['generata'] == true
+                ? null
+                : (c, m) {
+                    campo = c;
+                    messaggio = m;
+                  },
             fiscali: (((s['staff'] as Map?)?['fiscali'] as Map?) ?? {}).cast<String, dynamic>())));
-    if (cambiata == true && mounted) _carica();
+    if (!mounted) return;
+    if (campo != null) {
+      await _modifica(campo!.startsWith('mitt') ? 'mitt' : campo!.startsWith('dest') ? 'dest' : 'colli',
+          campo: campo, messaggio: messaggio);
+      return;
+    }
+    if (cambiata == true) _carica();
+  }
+
+  /// Nota 623: correzioni fatte con CAP, citta' o colli diversi: le card vanno ricalcolate
+  bool _ricalcolaServizi = false;
+
+  /// Nota 623: staff, incompleta: Mittente, Destinatario e Colli si toccano e si correggono
+  bool _puoModificare(Map<String, dynamic> s) =>
+      s['staff'] is Map && !widget.richiesta && !widget.vecchia && s['generata'] == false;
+
+  Widget _modificabile(Map<String, dynamic> s, String sezione, Widget figlio) {
+    if (!_puoModificare(s)) return figlio;
+    return InkWell(
+      borderRadius: Stile.angoli,
+      onTap: () => _modifica(sezione),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        figlio,
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            const Icon(Icons.edit, size: 14, color: Stile.verde),
+            const SizedBox(width: 4),
+            Text(TestiAdmin.t('modifica_sezione'), style: TextStyle(color: Stile.verdeTesto, fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _modifica(String sezione, {String? campo, String? messaggio}) async {
+    final esito = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(
+        builder: (_) => SchermataModificaIncompleta(
+            spedizioneId: widget.id, sezione: sezione, campo: campo, messaggio: messaggio)));
+    if (esito == null || !mounted) return;
+    if (esito['ricalcola'] == true) _ricalcolaServizi = true;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(TestiAdmin.t(esito['ricalcola'] == true ? 'dati_salvati_ricalcola' : 'dati_salvati'))));
+    _carica();
   }
 
   Widget _titolo(String testo) => Padding(

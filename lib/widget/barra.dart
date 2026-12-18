@@ -17,6 +17,9 @@ class LogoApp extends StatelessWidget {
       );
 }
 
+/// Nota 623: toccando il logo la home torna anche in cima (la ascolta SchermataProfilo)
+final tornaInCima = ValueNotifier<int>(0);
+
 /// Barra col logo, sotto la barra blu della cornice (nota 434 V20).
 /// - Home e ingresso (senza [titolo]): logo a sinistra, a destra le [azioni] (campanella, tema...).
 /// - Tutte le altre (nota 373 V8): freccia indietro, titolo, logo a destra (32 punti, nota 434 V20);
@@ -59,7 +62,10 @@ PreferredSizeWidget barraApp(BuildContext context,
         padding: const EdgeInsets.only(right: 12, left: 4),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
+          onTap: () {
+            Navigator.of(context).popUntil((r) => r.isFirst);
+            tornaInCima.value++;
+          },
           child: const LogoApp(altezza: 32),
         ),
       ),

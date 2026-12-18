@@ -11,6 +11,25 @@ import 'notifiche.dart';
 
 /// Errore del gestionale: [codice] e' quello che manda il server (es. credenziali_errate),
 /// l'app lo traduce con Testi.errore().
+/// Nota 623: toglie dal testo del server tag HTML, stili ed entita' (es. il messaggio della
+/// generazione con «span style display margin-bottom 8px…»); i <br>, <p>, <li> diventano a capo.
+String testoPulito(String testo) {
+  var s = testo
+      .replaceAll(RegExp(r'<(style|script)[^>]*>[\s\S]*?</\1>', caseSensitive: false), '')
+      .replaceAll(RegExp(r'<\s*(br|/p|/div|/li|/h\d)\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<\s*li[^>]*>', caseSensitive: false), '• ')
+      .replaceAll(RegExp(r'<[^>]+>'), '');
+  const entita = {'&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&apos;': "'",
+      '&egrave;': 'è', '&eacute;': 'é', '&agrave;': 'à', '&ograve;': 'ò', '&ugrave;': 'ù', '&igrave;': 'ì'};
+  entita.forEach((k, v) => s = s.replaceAll(k, v));
+  s = s.replaceAllMapped(RegExp(r'&#(\d+);'), (m) => String.fromCharCode(int.tryParse(m[1]!) ?? 32));
+  return s
+      .split('\n')
+      .map((r) => r.replaceAll(RegExp(r'[ \t]+'), ' ').trim())
+      .where((r) => r.isNotEmpty)
+      .join('\n');
+}
+
 class ErroreApi implements Exception {
   ErroreApi(this.codice, [this.stato, this.messaggio, this.corpo]);
 
@@ -42,6 +61,10 @@ class Api {
   static String? perCliente;
   static String? nomePerCliente;
 
+  /// Nota 623: aperta dalla scheda del contatto: 'a' = «Spedisci a» (destinatario), 'da' = «Ricevi da»
+  /// (mittente); null = la riga «Società» di sempre
+  static String? versoPerCliente;
+
   static Uri _url(String percorso) {
     if (staff && perCliente != null && percorso.startsWith('/cliente/api/')) {
       percorso = '/app/api/admin/per-cliente/${Uri.encodeComponent(perCliente!)}/${percorso.substring(9)}';
@@ -70,7 +93,8 @@ class Api {
           (corpo['documenti_oltre_peso'] == true ? 'documenti_oltre_peso' : null) ??
           (r.statusCode == 401 ? 'chiave_non_valida' : r.statusCode == 429 ? 'troppe_richieste' : 'generico');
       final testo = corpo['error'];
-      throw ErroreApi(codice, r.statusCode, testo is String && testo.trim().isNotEmpty ? testo : null, corpo);
+      // Nota 623: il messaggio del server sempre pulito, senza HTML/CSS
+      throw ErroreApi(codice, r.statusCode, testo is String && testo.trim().isNotEmpty ? testoPulito(testo) : null, corpo);
     }
     return corpo;
   }
@@ -542,10 +566,17 @@ class Api {
       ((await _getCorpo('/cliente/api/opzioni_pagamento/$bozzaId'))['data'] as Map<String, dynamic>?) ?? {};
 
   /// Invia la richiesta: {nuova_id, pagamento?, ...}.
-  static Future<Map<String, dynamic>> inviaSpedizione(int bozzaId, String? metodo, {num ricaricoFornitore = 0}) async =>
+  static Future<Map<String, dynamic>> inviaSpedizione(int bozzaId, String? metodo,
+          {num ricaricoFornitore = 0, num? costoPiuEconomico, num? costoFornitore}) async =>
       _postCorpo('/cliente/api/invia_spedizione', {
         'spedizione_id': bozzaId,
         if (metodo != null) 'metodo_pagamento': metodo,
+        // Nota 623: i due costi (card piu' economica e card scelta) per la regola 621 V2 del server;
+        // prima non si mandavano e il fornitore scelto dallo staff restava al prezzo del piu' economico
+        if (costoPiuEconomico != null && costoFornitore != null) ...{
+          'costo_piu_economico': costoPiuEconomico,
+          'costo_fornitore': costoFornitore,
+        },
         // Nota 530 V2 (staff): differenza lorda del fornitore scelto nel preventivo; il server la
         // scorpora e la salva come il clic sulla card del gestionale (solo prezzi, niente generazione)
         if (ricaricoFornitore > 0) 'ricarico_fornitore': ricaricoFornitore,
@@ -587,6 +618,40 @@ class Api {
   /// Nota 617 V3 (staff): salva il preventivo per conto del cliente (o dell'occasionale)
   static Future<Map<String, dynamic>> salvaPreventivo(Map<String, dynamic> dati) =>
       _postCorpo('/cliente/api/salva_preventivo', dati);
+
+  /// Nota 623 (staff): elenco dei preventivi, dal piu' nuovo, con ricerca e periodo
+  static Future<Map<String, dynamic>> preventiviStaff(
+      {String cerca = '', int pagina = 1, String? dataDa, String? dataA}) async {
+    final q = Uri(queryParameters: {
+      'search': cerca,
+      'page': '$pagina',
+      'page_size': '25',
+      if (dataDa != null) 'data_da': dataDa,
+      if (dataA != null) 'data_a': dataA,
+    }).query;
+    return ((await _getCorpo('/app/api/admin/preventivi?$q'))['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  /// Nota 623 (staff): un preventivo da riaprire (luoghi, contatti, colli, servizio, cliente)
+  static Future<Map<String, dynamic>> preventivoStaff(int id) async =>
+      ((await _getCorpo('/app/api/admin/preventivo/$id'))['data'] as Map<String, dynamic>?) ?? {};
+
+  /// Nota 623 (staff): mittente, destinatario e colli di un'incompleta, campo per campo
+  static Future<Map<String, dynamic>> datiIncompletaStaff(int id) async =>
+      ((await _getCorpo('/app/api/admin/spedizione/$id/dati'))['data'] as Map<String, dynamic>?) ?? {};
+
+  /// Nota 623 (staff): salva le correzioni dell'incompleta; ritorna {ricalcola}. Un dato sbagliato
+  /// = ErroreApi col campo da correggere in corpo['campo'] (es. dest_provincia)
+  static Future<Map<String, dynamic>> salvaDatiIncompletaStaff(int id, Map<String, dynamic> dati) async {
+    return _risposta(await _manda(() async => http.patch(_url('/app/api/admin/spedizione/$id/dati'),
+        headers: await _intestazioni(), body: jsonEncode(dati))));
+  }
+
+  /// Nota 623 (staff): spedizione GENERATA eliminata col cestino del gestionale (stesso indirizzo
+  /// delle incomplete: SpedizioneDeleteService annulla anche presso il corriere, se lo fa il gestionale)
+  static Future<void> eliminaGenerataStaff(int id) async {
+    await _postCorpo('/api/spedizioni/$id/delete', {});
+  }
 
   /// Nota 617 V3 (staff): Incompleta eliminata come dalla lista del gestionale
   /// (POST /api/spedizioni/<id>/delete, col permesso «elimina spedizioni»).

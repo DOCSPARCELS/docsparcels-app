@@ -22,10 +22,41 @@ import 'testi_admin.dart';
 /// piu' basso (renderTariffeCompatte). Il servizio della spedizione e' segnato.
 /// Nota 510 V13: all'inizio tutti i servizi chiusi; si aprono e si chiudono con un tocco.
 class SchermataFornitori extends StatefulWidget {
+  /// Nota 623: il campo di mittente o destinatario nominato dall'errore della generazione
+  /// («Provincia destinatario: valore troppo lungo…» -> 'dest_provincia'); null se non c'e'
+  static String? campoDaErrore(String messaggio) {
+    final m = RegExp(r'(societ[aà]|contatto|indirizzo|cap|citt[aà]|provincia|telefono|cellulare|email)\s*(\(?\s*)(mittente|destinatario)',
+            caseSensitive: false)
+        .firstMatch(messaggio);
+    if (m == null) return null;
+    final lato = m.group(3)!.toLowerCase() == 'mittente' ? 'mitt' : 'dest';
+    final nome = m.group(1)!.toLowerCase();
+    final campo = switch (nome) {
+      'società' || 'societa' => 'societa',
+      'città' || 'citta' => 'citta',
+      'cellulare' => 'telefono',
+      _ => nome,
+    };
+    return '${lato}_$campo';
+  }
+
   const SchermataFornitori(
-      {super.key, required this.spedizioneId, required this.generata, this.servizio, this.fiscali = const {}});
+      {super.key,
+      required this.spedizioneId,
+      required this.generata,
+      this.servizio,
+      this.fiscali = const {},
+      this.calcolaSubito = false,
+      this.correggi});
 
   final int spedizioneId;
+
+  /// Nota 623: dati corretti (CAP, citta' o colli): le card si ricalcolano all'apertura
+  final bool calcolaSubito;
+
+  /// Nota 623: errore della generazione su un dato: «Correggi» chiude e porta al campo
+  /// (es. 'dest_provincia'), col messaggio del server
+  final void Function(String campo, String messaggio)? correggi;
 
   /// Nota 510 V17: carburante e IVA del pagante (staff.fiscali del dettaglio), per lo scorporo
   final Map<String, dynamic> fiscali;
@@ -57,7 +88,11 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
   @override
   void initState() {
     super.initState();
-    _carica();
+    if (widget.calcolaSubito) {
+      _calcola();
+    } else {
+      _carica();
+    }
   }
 
   Future<void> _carica() async {
@@ -175,8 +210,11 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
     }
   }
 
+
   Future<void> _erroreConferma(ErroreApi e) async {
     final ruolo = e.corpo?['punto_da_togliere'] as String?;
+    final messaggio = e.messaggio ?? TestiAdmin.t('errore_caricamento');
+    final campo = widget.correggi == null || ruolo != null ? null : SchermataFornitori.campoDaErrore(messaggio);
     final togli = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -193,13 +231,13 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                 child: Text(TestiAdmin.t('chiudi')),
               ),
             ),
-            if (ruolo != null) ...[
+            if (ruolo != null || campo != null) ...[
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   onPressed: () => Navigator.pop(d, true),
-                  child: Text(TestiAdmin.t('togli_punto')),
+                  child: Text(TestiAdmin.t(ruolo != null ? 'togli_punto' : 'correggi')),
                 ),
               ),
             ],
@@ -207,6 +245,12 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
         ],
       ),
     );
+    // Nota 623: «Correggi» porta al campo da correggere (mittente o destinatario), non resta qui
+    if (togli == true && campo != null && mounted) {
+      widget.correggi!(campo, messaggio);
+      Navigator.pop(context);
+      return;
+    }
     if (togli != true || ruolo == null || !mounted) return;
     try {
       await Api.togliPunto(widget.spedizioneId, ruolo);
@@ -223,7 +267,8 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: barraApp(context, titolo: TestiAdmin.t('fornitori')),
+        // Nota 623: la schermata si chiama «Servizi» (mai «Fornitori»)
+        appBar: barraApp(context, titolo: TestiAdmin.t('servizi')),
         bottomNavigationBar: widget.generata || _card.isEmpty || !HomeStaff.puoGenerare
             ? null
             : SafeArea(
@@ -288,8 +333,9 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                             servizioProprio: widget.servizio,
                             scelta: _scelta,
                             // Nota 510 V17: si sceglie e si toglie sempre (la vendita del box segue);
-                            // Conferma resta solo se la spedizione non e' generata e c'e' il permesso
-                            onScegli: (c) => setState(() => _scelta = c),
+                            // Conferma resta solo se la spedizione non e' generata e c'e' il permesso.
+                            // Nota 623: sulle generate resta scelto solo il fornitore usato davvero
+                            onScegli: widget.generata ? (_) {} : (c) => setState(() => _scelta = c),
                             fattore: ElencoServiziFornitori.fattoreFiscale(widget.fiscali),
                           ),
                         ]),
@@ -335,6 +381,15 @@ Future<bool?> chiediTogliPunto(BuildContext context) => showDialog<bool>(
 /// (bordo verde chiaro) il pulsante «Spedisci» c'e' solo nel preventivo ([spedisci]), con
 /// accanto la freccia del dettaglio dei costi; nelle altre card la freccia sta sotto il prezzo.
 class ElencoServiziFornitori extends StatefulWidget {
+  /// Nota 623 (regola della nota 621 V2): quanto aggiungere al totale scegliendo un fornitore piu'
+  /// caro, perche' il guadagno resti la stessa percentuale del piu' economico:
+  /// totale = totale col piu' economico x costo scelto / costo piu' economico. 0 se non e' piu' caro.
+  /// E' lo stesso conto del server (ricarico_stessa_percentuale) all'invio e nel gestionale.
+  static num ricarico621(num totaleMin, num costoMin, num costo) {
+    if (costoMin <= 0 || costo <= costoMin || totaleMin <= 0) return 0;
+    return (totaleMin * (costo / costoMin - 1) * 100).round() / 100;
+  }
+
   const ElencoServiziFornitori(
       {super.key,
       required this.perServizio,
@@ -454,7 +509,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
       if (scelta == null || scelta['scelta'] == true || scelta['scelta'] == 1) return _num(sv.vendita);
       final costoMin = _num(sv.card.first['prezzo']);
       final costo = _num(scelta['prezzo']);
-      final lordo = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
+      // Nota 623: regola 621 V2, come il gestionale (stessa percentuale di guadagno)
+      final lordo = ElencoServiziFornitori.ricarico621(_num(sv.listino), costoMin, costo);
       return ((_num(sv.listino) + lordo) * 100).round() / 100;
     }
     final base = _num(sv.vendita);
@@ -462,9 +518,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     if (scelta == null) return base;
     final costoMin = _num(sv.card.first['prezzo']);
     final costo = _num(scelta['prezzo']);
-    final lordo = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
-    final netto = widget.fattore > 0 ? lordo / widget.fattore : lordo;
-    return ((base + netto) * 100).round() / 100;
+    // Nota 623: regola 621 V2 (stessa percentuale di guadagno) sulla vendita del box
+    return ((base + ElencoServiziFornitori.ricarico621(base, costoMin, costo)) * 100).round() / 100;
   }
 
   static num _num(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
@@ -558,7 +613,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
           ? Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final c in sv.card) _cardFornitore(sv, c, _num(sv.card.first['prezzo']), identical(c, scelta)),
+                for (final c in sv.card)
+                  _cardFornitore(sv, c, _num(sv.card.first['prezzo']), identical(c, scelta), _num(sv.listino ?? sv.vendita)),
                 if (sv.card.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(14),
@@ -602,14 +658,15 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
   /// servizio e, per gli aggregatori, il nome del fornitore (senza «tramite»); la differenza di
   /// costo sulla card piu' economica in arancio (calcolaRicaricoFornitore). A destra solo il prezzo
   /// d'acquisto, che sparisce quando il dettaglio dei costi e' aperto (il totale e' gia' sotto).
-  Widget _cardFornitore(_Servizio sv, Map<String, dynamic> c, num costoMin, bool scelta) {
+  Widget _cardFornitore(_Servizio sv, Map<String, dynamic> c, num costoMin, bool scelta, num totaleMin) {
     final tenue = spedizioniTenue(context);
     final corriere = CorriereCard.di(c);
     final logo = corriere.logo;
     final fornitore = '${c['corriere'] ?? c['vettore'] ?? ''}'.trim();
     final servizio = '${c['servizio'] ?? ''}'.trim();
     final costo = _num(c['prezzo']);
-    final ricarico = costo > costoMin ? ((costo - costoMin) * 100).round() / 100 : 0;
+    // Nota 623: «+€ sul totale» con la regola 621 V2, lo stesso conto del gestionale e del totale finale
+    final ricarico = ElencoServiziFornitori.ricarico621(totaleMin, costoMin, costo);
     final tempi = '${c['tempi'] ?? ''}'.trim();
     final voci = vociCosti(c);
     // Nota 569: niente freccina del dettaglio: la card scelta apre insieme il dettaglio dei costi
@@ -649,9 +706,10 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(color: sv.colore, borderRadius: BorderRadius.circular(10)),
+            // Nota 623: verde con la scritta bianca, uguale ovunque
+            decoration: BoxDecoration(color: Stile.verdePulsanti, borderRadius: BorderRadius.circular(10)),
             child: Text(TestiAdmin.t('scelta'),
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _testoSu(sv.colore))),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
           ),
         ],
       ]),

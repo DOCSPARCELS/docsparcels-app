@@ -76,6 +76,68 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   /// Nota 510 V8: filtri della ricerca spedizioni del gestionale scelti (vettore, cliente, stato...)
   Map<String, String> _filtriStaff = {};
 
+  /// Nota 623: Incomplete / Da confermare arrivano tutte insieme; ricerca, periodo e provenienza
+  /// filtrano qui, e l'elenco resta visibile finche' non si scrive
+  List<Map<String, dynamic>> _tutteDaConfermare = [];
+  String? _provenienza;
+  final _fuocoCerca = FocusNode();
+  bool get _daConfermare => widget.modo == ModoElenco.daConfermare;
+
+  List<Map<String, dynamic>> _filtraDaConfermare() {
+    final cerca = _cerca.text.trim().toLowerCase();
+    final soloCifre = cerca.replaceAll(RegExp(r'\s'), '');
+    return _tutteDaConfermare.where((r) {
+      if (_provenienza != null && '${r['provenienza'] ?? ''}' != _provenienza) return false;
+      if (!_nelPeriodo('${r['data'] ?? ''}')) return false;
+      if (cerca.isEmpty) return true;
+      final campi = ['mos', 'id', 'mittente', 'mitt_citta', 'mitt_cap', 'destinatario', 'dest_citta', 'dest_cap',
+          'servizio', 'vettore', 'awb', 'cliente', 'cliente_nome', 'data'];
+      return campi.any((k) {
+        final valore = '${r[k] ?? ''}'.toLowerCase();
+        return valore.contains(cerca) || (soloCifre.isNotEmpty && valore.replaceAll(RegExp(r'\s'), '').contains(soloCifre));
+      });
+    }).toList();
+  }
+
+  void _rifiltraDaConfermare() {
+    setState(() {
+      _righe
+        ..clear()
+        ..addAll(_filtraDaConfermare());
+      _totale = _righe.length;
+    });
+  }
+
+  /// Nota 623: provenienza (dal sito, incompleta, bozza dell'app) al posto dei filtri del gestionale
+  Future<void> _scegliProvenienza() async {
+    final voci = <String?, String>{
+      null: TestiAdmin.t('tutte'),
+      for (final p in _tutteDaConfermare.map((r) => '${r['provenienza'] ?? ''}').where((p) => p.isNotEmpty).toSet())
+        p: p,
+    };
+    final scelta = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(TestiAdmin.t('provenienza'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+          for (final e in voci.entries)
+            ListTile(
+              title: Text(e.value),
+              trailing: e.key == _provenienza ? const Icon(Icons.check, color: Stile.verde) : null,
+              onTap: () => Navigator.pop(c, e.key ?? ''),
+            ),
+        ]),
+      ),
+    );
+    if (scelta == null || !mounted) return;
+    _provenienza = scelta.isEmpty ? null : scelta;
+    _rifiltraDaConfermare();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -96,6 +158,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     _scorrimento.dispose();
     _schede.dispose();
     _cerca.dispose();
+    _fuocoCerca.dispose();
     super.dispose();
   }
 
@@ -169,6 +232,14 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           filtriStaff: _filtriStaff,
           daConfermare: widget.modo == ModoElenco.daConfermare);
       if (!mounted || giro != _giro) return;
+      if (_daConfermare) {
+        _testiElim = (r['testi_eliminazione'] as Map<String, dynamic>?) ?? _testiElim;
+        _tutteDaConfermare = ((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>();
+        _pagina = 1;
+        _pagine = 1;
+        _rifiltraDaConfermare();
+        return;
+      }
       setState(() {
         _righe.addAll(((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>());
         _testiElim = (r['testi_eliminazione'] as Map<String, dynamic>?) ?? _testiElim;
@@ -294,12 +365,25 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   void _cercaCambiata(String _) {
     // Trova cerca solo con «Cerca» sulla tastiera, come la lente del gestionale
     if (widget.modo == ModoElenco.trova) return;
+    // Nota 623: le incomplete si filtrano subito, senza rileggerle
+    if (_daConfermare) {
+      _rifiltraDaConfermare();
+      return;
+    }
     _ritardo?.cancel();
     _ritardo = Timer(const Duration(milliseconds: 500), _ricarica);
   }
 
   /// Nota 617 V3: c'e' un filtro, un periodo o una ricerca
-  bool get _filtrato => _filtriStaff.isNotEmpty || _periodo != null || _cerca.text.trim().isNotEmpty;
+  bool get _mostraConteggio =>
+      _staff &&
+      (widget.modo == ModoElenco.spedizioni || _daConfermare) &&
+      _filtrato &&
+      !_attesa &&
+      _errore == null;
+
+  bool get _filtrato =>
+      _filtriStaff.isNotEmpty || _periodo != null || _cerca.text.trim().isNotEmpty || _provenienza != null;
 
   Future<void> _apri(Map<String, dynamic> r) async {
     final tipo = '${r['tipo']}';
@@ -375,7 +459,18 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
           ModoElenco.trova => TestiAdmin.t('trova'),
         },
         // Nota 510 V3: la lente Trova in tutte le schermate dello staff
-        azioni: _staff && widget.modo != ModoElenco.trova ? const [LenteTrova()] : null,
+        // Nota 623: nelle incomplete la lente porta al campo di ricerca (l'elenco resta visibile)
+        azioni: _daConfermare
+            ? [
+                IconButton(
+                  tooltip: TestiAdmin.t('cerca'),
+                  icon: const Icon(Icons.search),
+                  onPressed: () => _fuocoCerca.requestFocus(),
+                ),
+              ]
+            : _staff && widget.modo != ModoElenco.trova
+                ? const [LenteTrova()]
+                : null,
         sotto: _staff ? null : TabBar(
           controller: _schede,
           // nota 373 V23: quattro schede su tutta la larghezza
@@ -392,11 +487,12 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
       body: SafeArea(
         child: Column(
           children: [
-            if (widget.modo != ModoElenco.daConfermare) Padding(
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Row(children: [
                 Expanded(child: TextField(
                 controller: _cerca,
+                focusNode: _fuocoCerca,
                 autofocus: widget.modo == ModoElenco.trova && widget.testo.isEmpty,
                 onChanged: _cercaCambiata,
                 textInputAction: TextInputAction.search,
@@ -404,7 +500,11 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                 decoration: InputDecoration(
                   isDense: true,
                   prefixIcon: const Icon(Icons.search),
-                  hintText: widget.modo == ModoElenco.trova ? TestiAdmin.t('trova_suggerimento') : t.t('cerca_spedizione'),
+                  hintText: widget.modo == ModoElenco.trova
+                      ? TestiAdmin.t('trova_suggerimento')
+                      : _daConfermare
+                          ? TestiAdmin.t('cerca_incomplete')
+                          : t.t('cerca_spedizione'),
                   // nota 434 V50 V36: la scritta intera, anche su due righe (prima era tagliata)
                   hintMaxLines: 2,
                   hintStyle: TextStyle(fontSize: 13, color: Stile.grigio),
@@ -432,14 +532,21 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                     onPressed: _scegliFiltriStaff,
                     icon: Icon(Icons.tune, color: _filtriStaff.isEmpty ? Stile.grigio : Stile.verde),
                   ),
+                // Nota 623: nelle incomplete il filtro e' la provenienza
+                if (_daConfermare)
+                  IconButton(
+                    tooltip: TestiAdmin.t('provenienza'),
+                    onPressed: _scegliProvenienza,
+                    icon: Icon(Icons.tune, color: _provenienza == null ? Stile.grigio : Stile.verde),
+                  ),
               ]),
             ),
-            if (_periodo != null)
+            // Nota 623: periodo a sinistra e, a destra sulla stessa riga, il numero dei risultati
+            if (_periodo != null || _mostraConteggio)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: InputChip(
+                child: Row(children: [
+                  if (_periodo != null) InputChip(
                     shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
                     side: const BorderSide(color: Stile.verde),
                     label: Text('${_breve(_periodo!.start)} – ${_breve(_periodo!.end)}',
@@ -449,20 +556,18 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                     deleteButtonTooltipMessage: t.t('togli_date'),
                     onDeleted: _togliPeriodo,
                   ),
-                ),
-              ),
-            // Nota 617 V3: con un filtro (o la ricerca) quante spedizioni risultano, come nel gestionale
-            if (_staff && widget.modo == ModoElenco.spedizioni && _filtrato && !_attesa && _errore == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                      _totale == 1
-                          ? TestiAdmin.t('una_spedizione')
-                          : TestiAdmin.t('n_spedizioni').replaceAll('{n}', TestiAdmin.migliaia(_totale)),
-                      style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 14)),
-                ),
+                  const Spacer(),
+                  // Nota 617 V3: con un filtro (o la ricerca) quante spedizioni risultano, come nel gestionale
+                  if (_mostraConteggio)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(
+                          _totale == 1
+                              ? TestiAdmin.t('una_spedizione')
+                              : TestiAdmin.t('n_spedizioni').replaceAll('{n}', TestiAdmin.migliaia(_totale)),
+                          style: TextStyle(color: Stile.verdeTesto, fontWeight: FontWeight.w700, fontSize: 14)),
+                    ),
+                ]),
               ),
             Expanded(child: _elenco(t)),
           ],

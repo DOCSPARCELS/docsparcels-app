@@ -5,6 +5,7 @@ import '../schermate/entrata.dart';
 import '../schermate/le_mie_spedizioni.dart';
 import '../schermate/nuova_spedizione.dart' show SchermataNuovaSpedizione;
 import '../schermate/preventivo.dart' show SchermataPreventivo;
+import 'preventivi_staff.dart';
 import '../schermate/pagamenti_fatture.dart' show SchermataPagamentiFatture;
 import '../schermate/mio_profilo.dart' show SchermataRubrica;
 import '../schermate/profilo.dart';
@@ -79,14 +80,17 @@ class HomeStaff {
   }
 
   /// I quattro pulsanti verdi della home, come quelli dei clienti, secondo i permessi del gestionale.
+  /// Nota 623: due righe da due, Nuova spedizione | Calcola preventivo e Spedizioni | Preventivi;
+  /// Contatti resta solo nel menu in basso
   static List<(Widget, String, Widget)> voci(Map<String, dynamic> card) => [
         if (card['nuova_spedizione'] == true)
           (const Icon(Symbols.package_2) as Widget, TestiAdmin.t('nuova_spedizione'), nuovaSpedizione()),
-        if (card['preventivo'] == true) (const Icon(Symbols.calculate), TestiAdmin.t('preventivo'), preventivo()),
-        if (card['contatti'] == true) (const Icon(Icons.people), TestiAdmin.t('contatti'), contatti()),
+        if (card['preventivo'] == true) (const Icon(Symbols.calculate), TestiAdmin.t('calcola_preventivo'), preventivo()),
         if (card['spedizioni'] == true)
           (const Icon(Symbols.list_alt), TestiAdmin.t('spedizioni'),
               const SchermataLeMieSpedizioni(modo: ModoElenco.spedizioni) as Widget),
+        if (card['preventivo'] == true)
+          (const Icon(Symbols.request_quote), TestiAdmin.t('preventivi'), const SchermataPreventiviStaff() as Widget),
       ];
 
   // Le sezioni dei passi successivi della nota 510 V8: finche' non ci sono, «In arrivo»
@@ -108,6 +112,7 @@ class HomeStaff {
   static Widget spedisciA(Map<String, dynamic> c) => SchermataSceltaCliente(
       titolo: TestiAdmin.t('nuova_spedizione'),
       cliente: c,
+      verso: 'a', // nota 623
       occasionale: true,
       poi: () => SchermataNuovaSpedizione(daPreventivo: {
             'dest': {'contatto': c},
@@ -116,14 +121,15 @@ class HomeStaff {
   static Widget riceviDa(Map<String, dynamic> c) => SchermataSceltaCliente(
       titolo: TestiAdmin.t('nuova_spedizione'),
       cliente: c,
+      verso: 'da', // nota 623
       occasionale: true,
       poi: () => SchermataNuovaSpedizione(daPreventivo: {
             'mitt': {'contatto': c}
           }));
   static Widget preventivoA(Map<String, dynamic> c) => SchermataSceltaCliente(
-      titolo: TestiAdmin.t('preventivo'), cliente: c, occasionale: true, poi: () => SchermataPreventivo(arrivo: c));
+      titolo: TestiAdmin.t('preventivo'), cliente: c, verso: 'a', occasionale: true, poi: () => SchermataPreventivo(arrivo: c));
   static Widget preventivoDa(Map<String, dynamic> c) => SchermataSceltaCliente(
-      titolo: TestiAdmin.t('preventivo'), cliente: c, occasionale: true, poi: () => SchermataPreventivo(partenza: c));
+      titolo: TestiAdmin.t('preventivo'), cliente: c, verso: 'da', occasionale: true, poi: () => SchermataPreventivo(partenza: c));
   static Widget contatti() => const SchermataRubrica(codiceCliente: '', staff: true);
   static Widget fatture() => const SchermataPagamentiFatture(conCredito: false);
 }

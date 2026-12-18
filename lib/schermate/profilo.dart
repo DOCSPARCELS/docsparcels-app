@@ -6,6 +6,7 @@ import '../servizi/api.dart';
 import '../servizi/notifiche.dart';
 import '../stile.dart';
 import '../testi.dart';
+import '../widget/barra.dart' show tornaInCima;
 import '../widget/cornice.dart';
 import '../widget/lettore_codice.dart';
 import '../widget/icona_ritiro.dart';
@@ -65,9 +66,17 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   /// Card dello staff permesse dal gestionale (spedizioni, nuova_spedizione, contatti, fatture...)
   Map<String, dynamic> get _card => ((_io?['card'] as Map?) ?? {}).cast<String, dynamic>();
 
+  /// Nota 623: il logo delle altre schermate riporta alla home in cima
+  final _scorri = ScrollController();
+
+  void _inCima() {
+    if (_scorri.hasClients) _scorri.jumpTo(0);
+  }
+
   @override
   void initState() {
     super.initState();
+    tornaInCima.addListener(_inCima);
     if (widget.staff) HomeStaff.avvia();
     _carica();
   }
@@ -249,6 +258,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     CorniceApp.osservatore.unsubscribe(this);
     _inVista(false);
     _traccia.dispose();
+    tornaInCima.removeListener(_inCima);
+    _scorri.dispose();
     super.dispose();
   }
 
@@ -640,7 +651,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       for (var i = voci.length; i < 4; i++) const SizedBox.shrink(),
     ];
     final box = _box(t);
-    return ListView(padding: EdgeInsets.zero, children: [
+    return ListView(controller: _scorri, padding: EdgeInsets.zero, children: [
       _testata(t, pulsanti, larga),
       // il box sta sotto la testata (cosi' la sfumatura non cambia): 10 + 4 = 14 dai pulsanti
       if (box != null) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: box), // V50 V54: margini delle card

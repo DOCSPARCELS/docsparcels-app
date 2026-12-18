@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
+import '../admin/testi_admin.dart';
 
 /// Nota 406 e 434 V4: eliminare una spedizione dall'app, uguale nella lista, nella scheda e
 /// nella home. Cosa si puo' fare lo dice il server (campo «elimina», stesse regole del sito):
@@ -14,12 +15,20 @@ Future<EsitoEliminazione> eliminaSpedizione(
     BuildContext context, int id, String azione, Map<String, dynamic> testi) async {
   final t = Testi.di(context);
   final richiesta = azione == 'richiesta';
+  // Nota 623: la spedizione e' gia' generata, la conferma lo dice chiaro
+  final generata = azione == 'staff_generata';
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
       // nota 434 V6: testo dell'app se il server non lo manda
-      content: Text(richiesta ? _testo(testi['elim_conferma'], t.t('elim_conferma_riserva')) : t.t('conferma_elimina_bozza'),
+      icon: generata ? const Icon(Icons.warning_amber_rounded, color: Stile.rosso, size: 44) : null,
+      content: Text(
+          generata
+              ? TestiAdmin.t('conferma_elimina_generata').replaceAll('{n}', '$id')
+              : richiesta
+                  ? _testo(testi['elim_conferma'], t.t('elim_conferma_riserva'))
+                  : t.t('conferma_elimina_bozza'),
           textAlign: TextAlign.center),
       actions: [
         Row(children: [
@@ -49,6 +58,10 @@ Future<EsitoEliminazione> eliminaSpedizione(
     // Nota 617 V3: staff, come la lista del gestionale (permesso «elimina spedizioni»)
     if (azione == 'staff_incompleta') {
       await Api.eliminaIncompletaStaff(id);
+      return EsitoEliminazione.eliminata;
+    }
+    if (generata) {
+      await Api.eliminaGenerataStaff(id);
       return EsitoEliminazione.eliminata;
     }
     if (azione == 'staff_bozza') {

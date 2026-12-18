@@ -13,7 +13,12 @@ const Color _arancione = Color(0xFFFF9800);
 /// «Sì, è questo / No, correggo» che non blocca; troppo corto, troppo lungo o fisso = blocca.
 /// Estero: da 6 a 15 cifre (lunghezza massima di un numero internazionale).
 /// Ritorna le voci nella stessa forma della risposta di Api.cellulariMancanti.
-List<Map<String, dynamic>> cellulareDestinatario(String numero, String nazione, Testi t) {
+List<Map<String, dynamic>> cellulareDestinatario(String numero, String nazione, Testi t) =>
+    cellulareSezione(numero, nazione, t, sezione: 'dest');
+
+/// Nota 623: la stessa regola anche per il cellulare del mittente ([sezione] 'mitt' o 'dest')
+List<Map<String, dynamic>> cellulareSezione(String numero, String nazione, Testi t, {required String sezione}) {
+  final mittente = sezione == 'mitt';
   final scritto = numero.trim();
   if (scritto.isEmpty) return []; // il campo vuoto e' gia' rosso come obbligatorio
   final italia = nazione.trim().isEmpty || nazione.trim().toUpperCase() == 'IT';
@@ -30,10 +35,14 @@ List<Map<String, dynamic>> cellulareDestinatario(String numero, String nazione, 
   final valido = italia
       ? cifre.startsWith('3') && cifre.length >= 9 && cifre.length <= 10
       : cifre.length >= 6 && cifre.length <= 15;
-  final base = {'ruolo': 'destinatario', 'sezione': 'dest', 'numero': scritto};
+  final base = {'ruolo': mittente ? 'mittente' : 'destinatario', 'sezione': sezione, 'numero': scritto};
   if (!valido) {
     return [
-      {...base, 'bordo': t.t('cellulare_bordo_dest'), 'avviso': t.t('cellulare_dest_non_valido').replaceAll('{numero}', scritto)}
+      {
+        ...base,
+        'bordo': t.t(mittente ? 'cellulare_bordo_mitt' : 'cellulare_bordo_dest'),
+        'avviso': t.t(mittente ? 'cellulare_mitt_non_valido' : 'cellulare_dest_non_valido').replaceAll('{numero}', scritto),
+      }
     ];
   }
   if (italia && cifre.length == 9) {
@@ -50,12 +59,15 @@ List<Map<String, dynamic>> cellulareDestinatario(String numero, String nazione, 
   return [];
 }
 
-/// Nota 617 V3: voci del server (regola dei servizi, anche per il mittente) piu' il controllo
-/// dell'app sul destinatario; sul destinatario vale il controllo dell'app, se ha trovato qualcosa.
-List<Map<String, dynamic>> unisciCellulari(List<Map<String, dynamic>> server, List<Map<String, dynamic>> locale) => [
-      ...server.where((m) => locale.isEmpty || m['sezione'] != 'dest'),
-      ...locale,
-    ];
+/// Nota 617 V3: voci del server (regola dei servizi) piu' il controllo dell'app; nota 623: su
+/// mittente e destinatario vale il controllo dell'app, per la sezione dove ha trovato qualcosa.
+List<Map<String, dynamic>> unisciCellulari(List<Map<String, dynamic>> server, List<Map<String, dynamic>> locale) {
+  final sezioni = locale.map((m) => m['sezione']).toSet();
+  return [
+    ...server.where((m) => !sezioni.contains(m['sezione'])),
+    ...locale,
+  ];
+}
 
 /// Nota 486 V13: le voci che bloccano (numero che non e' un cellulare)
 List<Map<String, dynamic>> cellulariBloccanti(List<Map<String, dynamic>> voci) =>

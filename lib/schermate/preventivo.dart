@@ -25,7 +25,11 @@ import 'spedizione_ospite.dart';
 /// Preventivo veloce: partenza, arrivo, documenti o pacco, colli e «Calcola».
 /// I prezzi li calcola il server (/cliente/api/calcola), gli stessi dell'area cliente.
 class SchermataPreventivo extends StatefulWidget {
-  const SchermataPreventivo({super.key, this.pubblico = false, this.arrivo, this.partenza});
+  const SchermataPreventivo({super.key, this.pubblico = false, this.arrivo, this.partenza, this.preventivo});
+
+  /// Nota 623 (staff): preventivo salvato riaperto dall'elenco Preventivi (GET /admin/preventivo/<id>):
+  /// luoghi, contatti, colli e azienda/privato gia' scritti; «Salva» riscrive lo stesso numero
+  final Map<String, dynamic>? preventivo;
 
   /// Nota 617 V3 (staff, scheda del contatto): «Spedisci» mette il contatto in arrivo,
   /// «Ricevi» in partenza (contatto del gestionale, campi *_op)
@@ -196,11 +200,55 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             _partenza.citta.clear();
           }
           if (widget.partenza != null) metti(_partenza, widget.partenza!);
+          if (widget.preventivo != null) _mettiPreventivo(widget.preventivo!, nazioni);
         }
       });
     } on ErroreApi catch (e) {
       await _gestisciErrore(e);
     }
+  }
+
+  /// Nota 623: i dati del preventivo riaperto
+  void _mettiPreventivo(Map<String, dynamic> p, List<Map<String, dynamic>> nazioni) {
+    String v(dynamic x) => x == null ? '' : '$x'.trim();
+    void luogo(_Luogo l, Map? lato) {
+      if (lato == null) return;
+      final cn = v(lato['codice_nazione']).toUpperCase();
+      l.nazione = nazioni.where((n) => '${n['codice']}'.toUpperCase() == cn).firstOrNull ?? l.nazione;
+      l.cap.text = v(lato['cap']);
+      l.citta.text = v(lato['citta']);
+      l.contatto = (lato['contatto'] as Map?)?.cast<String, dynamic>();
+    }
+
+    luogo(_partenza, p['mitt'] as Map?);
+    luogo(_arrivo, p['dest'] as Map?);
+    final colli = ((p['colli'] as List?) ?? const []).cast<Map>();
+    if (colli.isNotEmpty) {
+      for (final c in _colli) {
+        c.dispose();
+      }
+      _colli.clear();
+      String misura(dynamic x) {
+        final n = x is num ? x : num.tryParse(v(x));
+        if (n == null || n == 0) return '';
+        return n == n.roundToDouble() ? '${n.toInt()}' : n.toString().replaceAll('.', ',');
+      }
+
+      for (final c in colli) {
+        final collo = _Collo();
+        collo.peso.text = misura(c['peso']);
+        collo.lunghezza.text = misura(c['lunghezza']);
+        collo.larghezza.text = misura(c['larghezza']);
+        collo.altezza.text = misura(c['altezza']);
+        _colli.add(collo);
+      }
+      final tipologia = int.tryParse(v(colli.first['tipologia']));
+      _tipologia = tipologia == _tipologiaDocumenti ? _tipologiaDocumenti : _tipologiaPacco;
+      _imballaggio = int.tryParse(v(colli.first['imballaggio']));
+    }
+    final residenziale = p['residenziale'];
+    if (residenziale is int) _residenziale = residenziale;
+    _preventivoId = (p['id'] as num?)?.toInt();
   }
 
   /// Nota 550: scelto un altro cliente dalla riga Società: rubrica, imballaggi, prezzi e partenza
@@ -429,7 +477,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         'dest_citta': dati['dest_citta'],
         'dest_codice_nazione': dati['dest_codice_nazione'],
         'tipo_spedizione': _tipologiaDaUsare == _tipologiaDocumenti ? 'DOCS' : 'PKG',
-        'residenziale_radio': _residenziale == true ? 1 : 0,
+        // Nota 623: _residenziale e' 0/1 (prima il confronto con true dava sempre 0)
+        'residenziale_radio': _residenziale == 1 ? 1 : 0,
         'fatturazione': 1,
         'mitt_codice_cliente': Api.perCliente == SchermataSceltaCliente.codiceOccasionale ? '' : (Api.perCliente ?? ''),
         'colli_form': [
@@ -591,8 +640,20 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     ];
     if (prezzi.isEmpty) return 0;
     final minimo = prezzi.reduce((a, b) => a < b ? a : b);
-    final costo = n(scelta['prezzo']);
-    return costo > minimo ? ((costo - minimo) * 100).round() / 100 : 0;
+    // Nota 623: regola 621 V2 sul totale del servizio (come la nuova spedizione e il gestionale)
+    final totale = n((_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == servizioId).firstOrNull?['totale']);
+    return ElencoServiziFornitori.ricarico621(totale, minimo, n(scelta['prezzo']));
+  }
+
+  /// Nota 623: [costo della card piu' economica, costo della card scelta]
+  List<num>? _costiCard(String servizioId, Map<String, dynamic> scelta) {
+    num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+    final prezzi = [
+      for (final c in ((_fornitori?[servizioId] as List?) ?? const []).whereType<Map>())
+        if (n(c['prezzo']) > 0) n(c['prezzo'])
+    ];
+    if (prezzi.isEmpty || n(scelta['prezzo']) <= 0) return null;
+    return [prezzi.reduce((a, b) => a < b ? a : b), n(scelta['prezzo'])];
   }
 
   void _spedisci(Map<String, dynamic> tariffa, {Map<String, dynamic>? fornitore}) {
@@ -622,6 +683,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
               if (fornitore != null) 'fornitore': fornitore, // nota 530 (staff)
               // Nota 530 V2: la differenza lorda sulla card piu' economica del servizio, come il box
               if (fornitore != null) 'fornitore_ricarico': _ricaricoCard('${tariffa['id']}', fornitore),
+              // Nota 623: i due costi, per la regola 621 V2 del server all'invio
+              if (fornitore != null) 'fornitore_costi': _costiCard('${tariffa['id']}', fornitore),
               'residenziale': _residenziale,
             })));
   }

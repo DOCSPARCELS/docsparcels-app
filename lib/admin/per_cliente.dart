@@ -16,7 +16,16 @@ import 'testi_admin.dart';
 /// Con [cliente] gia' scelto (scheda del contatto) si apre subito la schermata.
 class SchermataSceltaCliente extends StatefulWidget {
   const SchermataSceltaCliente(
-      {super.key, required this.titolo, required this.poi, this.cliente, this.occasionale = false, this.soloScelta = false});
+      {super.key,
+      required this.titolo,
+      required this.poi,
+      this.cliente,
+      this.occasionale = false,
+      this.soloScelta = false,
+      this.verso});
+
+  /// Nota 623: 'a' = «Spedisci a» il contatto, 'da' = «Ricevi da» il contatto (scheda del contatto)
+  final String? verso;
 
   /// Nota 550: aperta dalla riga Società del preventivo per cambiare cliente: il cliente toccato
   /// torna a chi l'ha aperta (Navigator.pop) invece di aprire [poi]
@@ -125,7 +134,7 @@ class _SchermataSceltaClienteState extends State<SchermataSceltaCliente> {
   @override
   Widget build(BuildContext context) {
     final t = Testi.di(context);
-    if (widget.cliente != null) return ConCliente(cliente: widget.cliente!, child: widget.poi());
+    if (widget.cliente != null) return ConCliente(cliente: widget.cliente!, verso: widget.verso, child: widget.poi());
     return Scaffold(
       appBar: barraApp(context, titolo: widget.titolo, azioni: const [LenteTrova()]),
       body: SafeArea(
@@ -225,9 +234,10 @@ class _SchermataSceltaClienteState extends State<SchermataSceltaCliente> {
 
 /// Finche' la schermata e' aperta le chiamate dell'area cliente vanno per conto di [cliente]
 class ConCliente extends StatefulWidget {
-  const ConCliente({super.key, required this.cliente, required this.child});
+  const ConCliente({super.key, required this.cliente, required this.child, this.verso});
 
   final Map<String, dynamic> cliente;
+  final String? verso;
   final Widget child;
 
   @override
@@ -238,6 +248,7 @@ class _ConClienteState extends State<ConCliente> {
   late String _codice = '${widget.cliente['codice'] ?? ''}';
   String? _primaCodice;
   String? _primaNome;
+  String? _primaVerso;
 
   /// Nota 550: la schermata «per conto di» aperta adesso (per cambiare cliente dal preventivo)
   static _ConClienteState? _aperta;
@@ -248,7 +259,9 @@ class _ConClienteState extends State<ConCliente> {
     super.initState();
     _primaCodice = Api.perCliente;
     _primaNome = Api.nomePerCliente;
+    _primaVerso = Api.versoPerCliente;
     _usa(widget.cliente);
+    Api.versoPerCliente = widget.verso;
     _primaAperta = _aperta;
     _aperta = this;
   }
@@ -257,6 +270,8 @@ class _ConClienteState extends State<ConCliente> {
     _codice = '${cliente['codice'] ?? ''}';
     Api.perCliente = _codice;
     Api.nomePerCliente = '${cliente['societa_op'] ?? cliente['societa'] ?? ''}'.trim();
+    // scelto un altro cliente dalla riga: non e' piu' il contatto della scheda
+    Api.versoPerCliente = null;
   }
 
   @override
@@ -265,6 +280,7 @@ class _ConClienteState extends State<ConCliente> {
     if (Api.perCliente == _codice) {
       Api.perCliente = _primaCodice;
       Api.nomePerCliente = _primaNome;
+      Api.versoPerCliente = _primaVerso;
     }
     super.dispose();
   }
@@ -294,6 +310,34 @@ class RigaSocietaStaff extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!Api.staff || Api.perCliente == null) return const SizedBox.shrink();
+    // Nota 623: dalla scheda del contatto «Spedisci a X» o «Ricevi da X», scritto chiaro
+    final verso = Api.versoPerCliente;
+    if (verso != null) {
+      final nome = Api.nomeProprio(Api.nomePerCliente ?? Api.perCliente!);
+      final riga = Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+            color: Stile.verde.withValues(alpha: 0.08),
+            borderRadius: Stile.angoli,
+            border: Border.all(color: Stile.verde.withValues(alpha: 0.4))),
+        child: Row(children: [
+          Icon(verso == 'a' ? Icons.north_east : Icons.south_west, color: Stile.verdeTesto, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: '${TestiAdmin.t(verso == 'a' ? 'spedisci_a' : 'ricevi_da')} '),
+              TextSpan(text: nome, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ]), style: TextStyle(fontSize: 15, color: context.colori.testo)),
+          ),
+          if (cambiato != null) Icon(Icons.edit, size: 18, color: Stile.grigio),
+        ]),
+      );
+      return Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: cambiato == null ? riga : InkWell(borderRadius: Stile.angoli, onTap: () => _cambia(context), child: riga),
+      );
+    }
     final campo = InputDecorator(
       decoration: InputDecoration(
           labelText: TestiAdmin.t('societa'),

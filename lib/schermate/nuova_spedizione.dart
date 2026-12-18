@@ -453,6 +453,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     _rapido = _servizioVoluto != null;
     _fornitorePreventivo = (p['fornitore'] as Map?)?.cast<String, dynamic>();
     _ricaricoFornitore = (p['fornitore_ricarico'] as num?) ?? 0;
+    final costi = (p['fornitore_costi'] as List?)?.whereType<num>().toList();
+    _costiPreventivo = costi != null && costi.length == 2 ? (costi[0], costi[1]) : null;
   }
 
   Map<String, dynamic>? _nazione(String codice) =>
@@ -737,8 +739,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   /// Nota 486 V10/V13, 488 e 617 V3: regola del gestionale (cellulari obbligatori per il servizio,
   /// avvertenza delle 9 cifre) piu' il controllo dell'app sul cellulare del destinatario, che vale
   /// per qualunque servizio. false = ci si ferma (avviso mostrato, si torna al telefono).
-  Future<bool> _cellulariOk() async {
-    final voci = await _cellulariMancanti();
+  /// Nota 623: [soloMittente] uscendo dal mittente (il destinatario non e' ancora scritto)
+  Future<bool> _cellulariOk({bool soloMittente = false}) async {
+    var voci = await _cellulariMancanti();
+    if (soloMittente) voci = voci.where((m) => m['sezione'] == 'mitt').toList();
     if (!mounted) return false;
     final mancanti = cellulariBloccanti(voci);
     // Nota 486 V13 / 488: 9 cifre, «Si', e' questo» va avanti, «No, correggo» torna sul telefono
@@ -788,9 +792,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
     }
     // Nota 486 V10 / 617 V3: cellulari controllati uscendo dal destinatario e dai servizi
-    // (per qualunque servizio); se qualcosa non va si torna al telefono da correggere
-    if (errore == null && (_passo == 1 || (_passo == 3 && _servizio != null))) {
-      if (!await _cellulariOk()) return;
+    // (per qualunque servizio); se qualcosa non va si torna al telefono da correggere.
+    // Nota 623: anche uscendo dal mittente, e il cellulare del mittente con la stessa regola
+    if (errore == null && (_passo == 0 || _passo == 1 || (_passo == 3 && _servizio != null))) {
+      if (!await _cellulariOk(soloMittente: _passo == 0)) return;
     }
     if (!mounted) return;
     setState(() => _errore = errore);
@@ -947,8 +952,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         destNazione: '${_dest.nazione?['codice'] ?? 'IT'}',
         lingua: _t.lingua,
       ),
-      // Nota 617 V3: il destinatario si controlla per qualunque servizio
-      cellulareDestinatario(_dest.telefono.text, '${_dest.nazione?['codice'] ?? 'IT'}', _t));
+      // Nota 617 V3: il destinatario si controlla per qualunque servizio; nota 623: anche il mittente
+      [
+        ...cellulareSezione(_mitt.telefono.text, '${_mitt.nazione?['codice'] ?? 'IT'}', _t, sezione: 'mitt'),
+        ...cellulareDestinatario(_dest.telefono.text, '${_dest.nazione?['codice'] ?? 'IT'}', _t),
+      ]);
 
   Future<void> _avvisoRubrica(String testo) => showDialog<void>(
         context: context,
@@ -1111,8 +1119,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _errore = null;
     });
     try {
+      final costi = Api.staff ? _costiCardScelta() : null;
       final r = await Api.inviaSpedizione(_bozzaId!, _servePagamento ? _metodo : null,
-          ricaricoFornitore: _ricaricoAttivo);
+          ricaricoFornitore: _ricaricoAttivo, costoPiuEconomico: costi?.$1, costoFornitore: costi?.$2);
       if (!mounted) return;
       final numero = '${r['nuova_id'] ?? _mos ?? ''}';
       // nota 434 V26: avviso UPS (come sul sito) e ritiro doppio o rifiutato
@@ -1433,6 +1442,30 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
       _chiavePunti = _chiaveDatiPunti();
     });
+    _fornitoreDellaRete(scelto);
+  }
+
+  /// Nota 623 (staff): un punto di un'altra rete (es. Punto Poste SpedirePro) fa passare alla card
+  /// del fornitore di quella rete (la piu' economica), cosi' punto e fornitore vanno d'accordo e la
+  /// generazione non si ferma; il prezzo segue la regola 621 V2 della card.
+  void _fornitoreDellaRete(Map<String, dynamic> punto) {
+    if (!Api.staff) return;
+    final ammessi = ((punto['fornitori_rete'] as List?) ?? const []).whereType<Map>().toList();
+    final id = '${_servizio?['id'] ?? ''}';
+    final card = (((_fornitoriNuova ?? const {})[id] as List?) ?? const []).whereType<Map<String, dynamic>>().toList();
+    if (ammessi.isEmpty || card.isEmpty) return;
+    bool dellaRete(Map<String, dynamic> c) =>
+        ammessi.any((f) => '${f['codice']}'.isNotEmpty && '${f['codice']}' == '${c['fornitore_service_code']}');
+    final attuale = _fornitorePreventivo ?? _cardPredefinita();
+    if (attuale != null && dellaRete(attuale)) return;
+    num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+    final adatte = card.where(dellaRete).toList()..sort((a, b) => n(a['prezzo']).compareTo(n(b['prezzo'])));
+    if (adatte.isEmpty) return;
+    _scegliFornitoreNuova(adatte.first);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text(TestiAdmin.t('fornitore_rete_punto')
+            .replaceAll('{f}', '${adatte.first['corriere'] ?? adatte.first['vettore'] ?? ''}'))));
   }
 
   /// Nota 461 V3: tratta e colli su cui e' stato scelto il punto (se cambiano, il punto va rivisto)
@@ -1500,13 +1533,17 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           int? max,
           _Sezione? sezione,
           TextCapitalization maiuscole = TextCapitalization.none,
-          FocusNode? focus}) =>
+          FocusNode? focus,
+          int righe = 1}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextField(
           controller: c,
           focusNode: focus,
-          keyboardType: tipo,
+          // Nota 623: un indirizzo (o una societa') lungo va a capo e si legge intero
+          minLines: 1,
+          maxLines: righe,
+          keyboardType: tipo ?? (righe > 1 ? TextInputType.text : null),
           maxLength: max,
           textCapitalization: maiuscole,
           textInputAction: TextInputAction.next,
@@ -1553,8 +1590,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           child: Text(t.t('fuori_ue_avviso'),
               textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso, fontSize: 13)),
         ),
-      _campo(s.societa, t.t('societa'), '${pre}_societa', sezione: s, maiuscole: TextCapitalization.words),
-      _campo(s.contatto, t.t('nome'), '${pre}_contatto', sezione: s, maiuscole: TextCapitalization.words),
+      _campo(s.societa, t.t('societa'), '${pre}_societa', sezione: s, maiuscole: TextCapitalization.words, righe: 3),
+      _campo(s.contatto, t.t('nome'), '${pre}_contatto', sezione: s, maiuscole: TextCapitalization.words, righe: 2),
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: InkWell(
@@ -1582,7 +1619,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         codiceNazione: '${s.nazione?['codice'] ?? ''}',
         citta: s.citta,
         campo: (controller, focus) => _campo(controller, t.t('indirizzo'), '${pre}_indirizzo',
-            sezione: s, max: 35, maiuscole: TextCapitalization.words, focus: focus),
+            sezione: s, max: 35, maiuscole: TextCapitalization.words, focus: focus, righe: 3),
         scelto: (d) => setState(() {
           String v(String k) => '${d[k] ?? ''}'.trim();
           if (v('indirizzo').isNotEmpty) s.indirizzo.text = v('indirizzo');
@@ -1944,6 +1981,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         onScegli: _scegliFornitoreNuova,
         onApri: _scegliServizioNuova,
       ),
+      // Nota 623: il point scelto (nome e indirizzo) si vede sotto il servizio e si cambia da qui
+      if (_servizio != null && _serviziPoint.contains(_servizio!['id'])) ...[
+        const SizedBox(height: 8),
+        if (_servizio!['id'] == 14 || _servizio!['id'] == 810)
+          _rigaPunto(t.t('punto_partenza'), _puntoMittente, () => _scegliPunto('mittente'), _togliPunti),
+        if (_servizio!['id'] != 810)
+          _rigaPunto(t.t('punto_arrivo'), _puntoDestinazione, () => _scegliPunto('destinazione'), _togliPunti),
+      ],
       // Nota 617 V3: scelto il corriere, subito i suoi punti drop-off vicino al mittente
       _puntiDropStaff(),
     ]);
@@ -2143,8 +2188,29 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     ];
     if (prezzi.isEmpty) return 0;
     final minimo = prezzi.reduce((a, b) => a < b ? a : b);
-    final costo = n(scelta['prezzo']);
-    return costo > minimo ? ((costo - minimo) * 100).round() / 100 : 0;
+    // Nota 623: regola 621 V2 (stessa percentuale di guadagno del piu' economico) sul totale del
+    // box del servizio, lo stesso conto che il server rifa' all'invio con i due costi
+    final totale = n((_servizi ?? []).where((s) => '${s['id']}' == servizioId).firstOrNull?['totale']);
+    return ElencoServiziFornitori.ricarico621(totale, minimo, n(scelta['prezzo']));
+  }
+
+  /// Nota 623: costo della card piu' economica del servizio e della card scelta, per l'invio
+  /// (il server rifa' il ricarico con la regola 621 V2: costo_piu_economico, costo_fornitore)
+  (num, num)? _costiPreventivo;
+
+  (num, num)? _costiCardScelta() {
+    final c = _fornitorePreventivo;
+    final id = _servizioDellaCard(c) ?? '${_servizio?['id'] ?? ''}';
+    if (c == null) return null;
+    // card arrivata dal preventivo, senza le card della spedizione caricate
+    if (_fornitoriNuova == null) return _costiPreventivo;
+    num n(dynamic v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+    final prezzi = [
+      for (final x in ((_fornitoriNuova?[id] as List?) ?? const []).whereType<Map>())
+        if (n(x['prezzo']) > 0) n(x['prezzo'])
+    ];
+    if (prezzi.isEmpty || n(c['prezzo']) <= 0) return null;
+    return (prezzi.reduce((a, b) => a < b ? a : b), n(c['prezzo']));
   }
 
   /// Nota 510 V26: le card dei fornitori per il passo 4 dello staff, con gli stessi campi del
@@ -2646,8 +2712,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                   child:
                       Text('${_servizio?['nome'] ?? ''}', style: TextStyle(fontSize: 14, color: context.colori.testo))),
             ])),
-        // Nota 530: percorso rapido dal preventivo, il centro autorizzato si sceglie qui
-        if (_rapido && _serviziPoint.contains(_servizio?['id'])) ...[
+        // Nota 530: percorso rapido dal preventivo, il centro autorizzato si sceglie qui.
+        // Nota 623: lo staff cambia il point anche dal riepilogo finale
+        if ((_rapido || Api.staff) && _serviziPoint.contains(_servizio?['id'])) ...[
           const SizedBox(height: 8),
           if (_servizio?['id'] == 14 || _servizio?['id'] == 810)
             _rigaPunto(t.t('punto_partenza'), _puntoMittente, () => _puntoDalRiepilogo('mittente'),
