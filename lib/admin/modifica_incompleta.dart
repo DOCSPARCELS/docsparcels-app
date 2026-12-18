@@ -5,6 +5,7 @@ import '../stile.dart';
 import '../testi.dart';
 import '../widget/avviso_cellulare.dart';
 import '../widget/barra.dart';
+import '../widget/sigla_provincia.dart';
 import 'testi_admin.dart';
 
 /// Nota 623: un'incompleta si corregge una sezione alla volta (Mittente, Destinatario, Colli),
@@ -13,9 +14,13 @@ import 'testi_admin.dart';
 /// indicato dall'errore della generazione: si vede in rosso, col cursore dentro.
 /// Ritorna (Navigator.pop) {'ricalcola': bool} se ha salvato qualcosa.
 class SchermataModificaIncompleta extends StatefulWidget {
-  const SchermataModificaIncompleta({super.key, required this.spedizioneId, required this.sezione, this.campo, this.messaggio});
+  const SchermataModificaIncompleta(
+      {super.key, required this.spedizioneId, required this.sezione, this.campo, this.messaggio, this.richiesta = false});
 
   final int spedizioneId;
+
+  /// Nota 632: [spedizioneId] e' una richiesta dal sito ancora da confermare (stessi campi)
+  final bool richiesta;
 
   /// 'mitt', 'dest' o 'colli'
   final String sezione;
@@ -76,7 +81,7 @@ class _SchermataModificaIncompletaState extends State<SchermataModificaIncomplet
 
   Future<void> _carica() async {
     try {
-      final d = await Api.datiIncompletaStaff(widget.spedizioneId);
+      final d = await Api.datiIncompletaStaff(widget.spedizioneId, richiesta: widget.richiesta);
       if (!mounted) return;
       setState(() {
         _dati = d;
@@ -86,6 +91,10 @@ class _SchermataModificaIncompletaState extends State<SchermataModificaIncomplet
             _campi[c] = TextEditingController(text: '${lato[c] ?? ''}');
             _fuochi[c] = FocusNode();
           }
+          // Nota 632: la provincia si controlla appena si esce dal campo, non solo salvando
+          _fuochi['provincia']!.addListener(() {
+            if (mounted && !_fuochi['provincia']!.hasFocus) _provinciaOk(cursore: false);
+          });
         } else {
           for (final c in ((d['colli'] as List?) ?? []).cast<Map>()) {
             _colli.add({
@@ -138,8 +147,37 @@ class _SchermataModificaIncompletaState extends State<SchermataModificaIncomplet
     return true;
   }
 
+  /// Nota 632: provincia italiana scritta per intero e riconosciuta -> subito la sigla di 2 lettere;
+  /// non riconosciuta -> avviso in rosso e non si va avanti. All'estero resta com'e'.
+  bool _provinciaOk({bool cursore = true}) {
+    if (!_lato) return true;
+    final campo = _campi['provincia'];
+    final nazione = '${((_dati?[widget.sezione] as Map?) ?? {})['codice_nazione'] ?? 'IT'}'.toUpperCase();
+    if (campo == null || nazione != 'IT' || campo.text.trim().isEmpty) return true;
+    final sigla = siglaProvincia(campo.text);
+    if (sigla != null) {
+      if (campo.text != sigla) campo.text = sigla;
+      if (_campoErrato == '${widget.sezione}_provincia') {
+        setState(() {
+          _campoErrato = null;
+          _errore = null;
+        });
+      }
+      return true;
+    }
+    setState(() {
+      _campoErrato = '${widget.sezione}_provincia';
+      _errore = TestiAdmin.t('provincia_non_riconosciuta')
+          .replaceAll('{lato}', TestiAdmin.t('lato_${widget.sezione}'))
+          .replaceAll('{p}', campo.text.trim());
+    });
+    if (cursore) _fuochi['provincia']?.requestFocus();
+    return false;
+  }
+
   Future<void> _salvaETorna() async {
     FocusScope.of(context).unfocus();
+    if (!_provinciaOk()) return;
     if (!await _cellulareOk()) return;
     setState(() {
       _invio = true;
@@ -147,7 +185,7 @@ class _SchermataModificaIncompletaState extends State<SchermataModificaIncomplet
       _campoErrato = null;
     });
     try {
-      final r = await Api.salvaDatiIncompletaStaff(widget.spedizioneId, {
+      final r = await Api.salvaDatiIncompletaStaff(widget.spedizioneId, richiesta: widget.richiesta, {
         if (_lato) widget.sezione: {for (final e in _campi.entries) e.key: e.value.text.trim()},
         if (!_lato)
           'colli': [

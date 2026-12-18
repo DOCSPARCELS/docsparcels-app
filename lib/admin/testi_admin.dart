@@ -202,6 +202,15 @@ class TestiAdmin {
         'La spedizione {n} è già generata. Eliminandola si fa come col cestino del gestionale: si annulla anche presso il corriere (se il gestionale lo fa) e si cancellano etichetta e dati. Vuoi eliminarla?',
     'torna_al_riepilogo': 'Torna al riepilogo',
     'modifica_sezione': 'Tocca per modificare',
+    // Nota 632: provincia controllata uscendo da mittente e destinatario; richiesta dal sito confermata dall'app
+    'provincia_non_riconosciuta': 'Provincia {lato}: «{p}» non si riconosce. Scrivi la sigla di 2 lettere (es. RM).',
+    'lato_mitt': 'mittente',
+    'lato_dest': 'destinatario',
+    'conferma_richiesta_domanda':
+        'La richiesta dal sito diventa una spedizione da completare, come con Conferma nel gestionale. Poi scegli il fornitore e fai Salva o Genera. Procedo?',
+    'conferma_richiesta_si': 'Conferma',
+    'richiesta_confermata': 'Richiesta confermata: è la spedizione {n}.',
+    'servizio_da_scegliere': 'Da scegliere',
     'dati_salvati': 'Dati salvati',
     'dati_salvati_ricalcola': 'Dati salvati. CAP, città o colli sono cambiati: nei Servizi i prezzi si ricalcolano.',
     'campo_societa': 'Società',

@@ -28,9 +28,13 @@ import '../admin/pagamento_staff.dart';
 /// Dettaglio di una spedizione (nota 368): stato, percorso, colli, totale, passaggi del
 /// tracciamento e documenti. Si apre dall'elenco e toccando una notifica.
 class SchermataDettaglioSpedizione extends StatefulWidget {
-  const SchermataDettaglioSpedizione({super.key, required this.id, this.vecchia = false, this.richiesta = false});
+  const SchermataDettaglioSpedizione(
+      {super.key, required this.id, this.vecchia = false, this.richiesta = false, this.apriFornitori = false});
 
   final int id;
+
+  /// Nota 632: appena aperta (richiesta dal sito appena confermata) si va alle card dei fornitori
+  final bool apriFornitori;
 
   /// Nota 510 V8: solo staff, richiesta dal modulo pubblico (non e' ancora una spedizione)
   final bool richiesta;
@@ -53,7 +57,13 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   @override
   void initState() {
     super.initState();
-    _carica();
+    _carica().then((_) {
+      // Nota 632: la richiesta confermata dall'app continua subito con i fornitori (Calcola, Salva, Genera)
+      if (widget.apriFornitori && mounted && _sped != null) {
+        _ricalcolaServizi = true;
+        _apriFornitori(_sped!);
+      }
+    });
     // Nota 392 V2: aprendo la spedizione le sue notifiche diventano lette, anche sul sito
     if (!widget.vecchia && !Api.staff) Notifiche.segnaLette(spedizioneId: widget.id);
   }
@@ -527,7 +537,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
                                   aDestra: true,
                                 ),
                         ),
-                        if (s['staff'] is Map && !widget.richiesta) Icon(Icons.chevron_right, color: Stile.verde, size: 20),
+                        if (s['staff'] is Map) const Icon(Icons.chevron_right, color: Stile.verde, size: 20),
                       ]))),
               _riga(t.t('lettera_vettura'), '${s['awb'] ?? ''}'),
               _riga(t.t('contenuto'), Api.frase('${s['descrizione'] ?? ''}'.trim())),
@@ -574,7 +584,8 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
         ],
         // Nota 617 V3: staff, incompleta: un pulsante chiaro per completarla (card dei fornitori,
         // Calcola se non ci sono, poi Salva o Genera), oltre alla riga del servizio
-        if (s['staff'] is Map && !widget.richiesta && !widget.vecchia && s['generata'] == false) ...[
+        // Nota 632: anche la richiesta dal sito (prima la conferma, poi i fornitori)
+        if (s['staff'] is Map && !widget.vecchia && s['generata'] == false) ...[
           const SizedBox(height: 20),
           PulsanteInRilievo(
             altezza: 48,
@@ -731,7 +742,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   /// Nota 510 V9: le card dei fornitori del box del servizio, solo per lo staff.
   /// Nota 510 V26: si aprono dalla riga «Servizio» (la riga «Fornitori» non c'e' piu')
   Widget _rigaServizio(Map<String, dynamic> s, Widget riga) {
-    if (s['staff'] is! Map || widget.richiesta) return riga;
+    if (s['staff'] is! Map) return riga;
     return InkWell(onTap: () => _apriFornitori(s), child: riga);
   }
 
@@ -739,6 +750,11 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   /// Nota 623: dopo una correzione di CAP, citta' o colli le card si ricalcolano da sole; un errore
   /// della generazione su un dato (es. «Provincia destinatario») porta alla sezione da correggere
   Future<void> _apriFornitori(Map<String, dynamic> s) async {
+    // Nota 632: la richiesta dal sito prima si conferma (nasce la spedizione da completare)
+    if (widget.richiesta) {
+      await _confermaRichiesta();
+      return;
+    }
     final calcola = _ricalcolaServizi;
     _ricalcolaServizi = false;
     String? campo;
@@ -768,9 +784,51 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   /// Nota 623: correzioni fatte con CAP, citta' o colli diversi: le card vanno ricalcolate
   bool _ricalcolaServizi = false;
 
-  /// Nota 623: staff, incompleta: Mittente, Destinatario e Colli si toccano e si correggono
-  bool _puoModificare(Map<String, dynamic> s) =>
-      s['staff'] is Map && !widget.richiesta && !widget.vecchia && s['generata'] == false;
+  /// Nota 632: «Completa la spedizione» di una richiesta dal sito: la conferma (la stessa del
+  /// gestionale), poi la scheda della spedizione nata, che apre subito le card dei fornitori
+  Future<void> _confermaRichiesta() async {
+    final si = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        content: Text(TestiAdmin.t('conferma_richiesta_domanda'), textAlign: TextAlign.center),
+        actions: [
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(c, false), child: Text(TestiAdmin.t('annulla')))),
+            const SizedBox(width: 12),
+            Expanded(
+                child: ElevatedButton(
+                    onPressed: () => Navigator.pop(c, true), child: Text(TestiAdmin.t('conferma_richiesta_si')))),
+          ]),
+        ],
+      ),
+    );
+    if (si != true || !mounted) return;
+    setState(() => _attesa = true);
+    try {
+      final nuova = await Api.confermaRichiestaStaff(widget.id);
+      if (!mounted) return;
+      if (nuova == null) {
+        setState(() => _attesa = false);
+        _avviso(TestiAdmin.t('errore_caricamento'));
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(TestiAdmin.t('richiesta_confermata').replaceAll('{n}', _mosGruppi(nuova)))));
+      // l'elenco «Incomplete» si rilegge (true) e al posto della richiesta c'e' la spedizione
+      await Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => SchermataDettaglioSpedizione(id: nuova, apriFornitori: true)),
+          result: true);
+    } on ErroreApi catch (e) {
+      if (!mounted) return;
+      setState(() => _attesa = false);
+      _avviso(e.messaggio ?? TestiAdmin.t('errore_caricamento'));
+    }
+  }
+
+  /// Nota 623: staff, incompleta: Mittente, Destinatario e Colli si toccano e si correggono.
+  /// Nota 632: anche la richiesta dal sito ancora da confermare
+  bool _puoModificare(Map<String, dynamic> s) => s['staff'] is Map && !widget.vecchia && s['generata'] == false;
 
   Widget _modificabile(Map<String, dynamic> s, String sezione, Widget figlio) {
     if (!_puoModificare(s)) return figlio;
@@ -794,7 +852,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
   Future<void> _modifica(String sezione, {String? campo, String? messaggio}) async {
     final esito = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(
         builder: (_) => SchermataModificaIncompleta(
-            spedizioneId: widget.id, sezione: sezione, campo: campo, messaggio: messaggio)));
+            spedizioneId: widget.id, sezione: sezione, campo: campo, messaggio: messaggio, richiesta: widget.richiesta)));
     if (esito == null || !mounted) return;
     if (esito['ricalcola'] == true) _ricalcolaServizi = true;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(

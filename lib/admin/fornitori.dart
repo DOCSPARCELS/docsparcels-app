@@ -486,6 +486,10 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
   /// scelta locale quando il genitore non la tiene (Preventivo)
   Map<String, dynamic>? _locale;
 
+  /// Nota 632: la card toccata per ultima ha sempre il dettaglio dei costi aperto, anche quando
+  /// non si puo' scegliere (spedizione generata: resta scelto il fornitore usato davvero)
+  Map<String, dynamic>? _vista;
+
   Map<String, dynamic>? get _scelta => widget.onScegli != null ? widget.scelta : _locale;
 
   @override
@@ -496,6 +500,7 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
 
   /// Un tocco sceglie la card, un secondo tocco la toglie
   void _tocca(Map<String, dynamic> c) {
+    setState(() => _vista = identical(c, _vista) ? null : c);
     final nuova = identical(c, _scelta) ? null : c;
     if (widget.onScegli != null) {
       widget.onScegli!(nuova);
@@ -685,7 +690,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
     final voci = vociCosti(c);
     // Nota 569: niente freccina del dettaglio: la card scelta apre insieme il dettaglio dei costi
     // e «Spedisci con <fornitore>» (nel colore del servizio); un altro tocco la richiude
-    final aperti = scelta && voci.isNotEmpty;
+    // Nota 632: la card toccata si apre sempre; senza le voci del fornitore resta il totale
+    final aperti = (scelta && voci.isNotEmpty) || identical(c, _vista);
     final conSpedisci = scelta && (widget.spedisci != null || widget.salva != null);
     final prezzo = Text(_euro(c['prezzo']), style: TextStyle(fontSize: 14, color: context.colori.testo));
 
@@ -735,7 +741,8 @@ class _ElencoServiziFornitoriState extends State<ElencoServiziFornitori> {
             child: Column(children: [
               Divider(height: 8, color: tenue.withValues(alpha: 0.4)),
               for (final (descrizione, importo) in voci) _rigaCosto(descrizione, importo, tenue),
-              _rigaCosto(TestiAdmin.t('totale'), voci.fold<num>(0, (a, v) => a + v.$2), tenue, forte: true),
+              _rigaCosto(TestiAdmin.t('totale'), voci.isEmpty ? costo : voci.fold<num>(0, (a, v) => a + v.$2), tenue,
+                  forte: true),
             ]),
           )
         : const SizedBox(width: double.infinity);

@@ -637,14 +637,28 @@ class Api {
       ((await _getCorpo('/app/api/admin/preventivo/$id'))['data'] as Map<String, dynamic>?) ?? {};
 
   /// Nota 623 (staff): mittente, destinatario e colli di un'incompleta, campo per campo
-  static Future<Map<String, dynamic>> datiIncompletaStaff(int id) async =>
-      ((await _getCorpo('/app/api/admin/spedizione/$id/dati'))['data'] as Map<String, dynamic>?) ?? {};
+  /// Nota 632: [richiesta] = la richiesta dal sito ancora da confermare (stessi campi)
+  static Future<Map<String, dynamic>> datiIncompletaStaff(int id, {bool richiesta = false}) async =>
+      ((await _getCorpo(richiesta ? '/app/api/admin/richiesta/$id/dati' : '/app/api/admin/spedizione/$id/dati'))['data']
+          as Map<String, dynamic>?) ??
+      {};
 
   /// Nota 623 (staff): salva le correzioni dell'incompleta; ritorna {ricalcola}. Un dato sbagliato
   /// = ErroreApi col campo da correggere in corpo['campo'] (es. dest_provincia)
-  static Future<Map<String, dynamic>> salvaDatiIncompletaStaff(int id, Map<String, dynamic> dati) async {
-    return _risposta(await _manda(() async => http.patch(_url('/app/api/admin/spedizione/$id/dati'),
-        headers: await _intestazioni(), body: jsonEncode(dati))));
+  static Future<Map<String, dynamic>> salvaDatiIncompletaStaff(int id, Map<String, dynamic> dati,
+      {bool richiesta = false}) async {
+    return _risposta(await _manda(() async => http.patch(
+        _url(richiesta ? '/app/api/admin/richiesta/$id/dati' : '/app/api/admin/spedizione/$id/dati'),
+        headers: await _intestazioni(),
+        body: jsonEncode(dati))));
+  }
+
+  /// Nota 632 (staff): conferma la richiesta dal sito (come Conferma del gestionale): nasce la
+  /// spedizione da completare. Ritorna il suo numero (MOS).
+  static Future<int?> confermaRichiestaStaff(int rid) async {
+    final r = await _postCorpo('/app/api/admin/richiesta/$rid/conferma', {});
+    final dati = r['data'] is Map ? r['data'] as Map : r;
+    return int.tryParse('${dati['spedizione_id'] ?? ''}');
   }
 
   /// Nota 623 (staff): spedizione GENERATA eliminata col cestino del gestionale (stesso indirizzo

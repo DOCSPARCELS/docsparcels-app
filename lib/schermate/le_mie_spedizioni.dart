@@ -407,7 +407,8 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                   'codice': occasionale ? SchermataSceltaCliente.codiceOccasionale : codice,
                   'societa_op': occasionale ? TestiAdmin.t('occasionale') : '${r['cliente_nome'] ?? r['mittente'] ?? codice}',
                 },
-                child: SchermataNuovaSpedizione(bozzaId: id))));
+                // Nota 632: si apre il riepilogo, come l'incompleta (si tocca la sezione da correggere)
+                child: SchermataNuovaSpedizione(bozzaId: id, riepilogo: true))));
         if (mounted) _ricarica();
         return;
       }

@@ -29,6 +29,7 @@ import '../widget/pulisci_campi.dart';
 import '../widget/sezione_dogana.dart';
 import '../widget/avvisi_ritiro.dart';
 import '../widget/pulsanti.dart';
+import '../widget/sigla_provincia.dart';
 import '../widget/servizio_card.dart';
 import '../widget/spedizioni_card.dart';
 
@@ -36,10 +37,14 @@ import '../widget/spedizioni_card.dart';
 /// Un passo alla volta: mittente, destinatario, colli, servizio, ritiro, riepilogo e invio.
 /// La bozza si salva sul server a ogni passo, quindi si ritrova anche sul sito.
 class SchermataNuovaSpedizione extends StatefulWidget {
-  const SchermataNuovaSpedizione({super.key, this.bozzaId, this.daPreventivo});
+  const SchermataNuovaSpedizione({super.key, this.bozzaId, this.daPreventivo, this.riepilogo = false});
 
   /// Bozza da riprendere (da «Le mie spedizioni», nota 368); null = spedizione nuova
   final int? bozzaId;
+
+  /// Nota 632 (staff): la bozza dell'app si apre sul riepilogo, come l'incompleta: si tocca la
+  /// sezione, si corregge, «Torna al riepilogo», poi Salva o Genera
+  final bool riepilogo;
 
   /// Nota 373 V11: dati del Preventivo veloce («Spedisci»): {mitt, dest} ognuno con
   /// codice_nazione, cap, citta e l'eventuale contatto della rubrica; documenti, colli, servizio_id.
@@ -281,6 +286,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
       if (widget.bozzaId != null) _compilaDaBozza(await Api.datiBozza(widget.bozzaId!));
       if (!mounted) return;
+      if (widget.riepilogo && Api.staff && widget.bozzaId != null && _solaLettura == null) {
+        await _preparaRiepilogo();
+        if (!mounted) return;
+      }
       setState(() => _attesa = false);
     } on ErroreApi catch (e) {
       await _gestisciErrore(e);
@@ -292,6 +301,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   /// rifanno al passo del servizio, come per una spedizione nuova.
   void _compilaDaBozza(Map<String, dynamic> dati) {
     final b = (dati['bozza'] as Map?)?.cast<String, dynamic>() ?? {};
+    _bozzaLetta = b;
     String v(String chiave) => '${b[chiave] ?? ''}'.trim();
     Map<String, dynamic> sezione(String pre) => {
           for (final campo in ['societa', 'contatto', 'indirizzo', 'cap', 'citta', 'provincia', 'telefono', 'email'])
@@ -772,21 +782,19 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     return true;
   }
 
-  Future<void> _avanti() async {
-    FocusScope.of(context).unfocus();
-    // Nota 461 V3: servizio con il punto ma senza punto scelto: si apre la lista invece dell'errore
-    if (_passo == 3 && _servizio != null && _ruoloPuntoMancante() != null) {
-      await _apriPuntoMancante();
-      if (!mounted || _ruoloPuntoMancante() != null) return;
-    }
+  /// Controlli del passo corrente prima di lasciarlo (Avanti o, nota 632, «Torna al riepilogo»):
+  /// campi, provincia, CAP e citta', cellulari, suggerimenti, misure. false = ci si ferma.
+  Future<bool> _passoValido() async {
     var errore = _controllaPasso();
+    // Nota 632: provincia italiana scritta per intero -> subito la sigla; se non si riconosce ci si ferma
+    if (errore == null && (_passo == 0 || _passo == 1)) errore = _provinciaSigla(_passo == 0 ? 'mitt' : 'dest');
     // Nota 468: CAP di un'altra provincia rispetto alla citta' (Roma con 90121): bordo rosso e stop
     if (errore == null && (_passo == 0 || _passo == 1)) {
       final pre = _passo == 0 ? 'mitt' : 'dest';
       final s = _passo == 0 ? _mitt : _dest;
       final citta = s.citta.text.trim(), cap = s.cap.text.trim();
       if (!await Api.capCittaOk(citta, cap, '${s.nazione?['codice'] ?? ''}')) {
-        if (!mounted) return;
+        if (!mounted) return false;
         _mancanti = {'${pre}_cap', '${pre}_citta'};
         errore = _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
       }
@@ -795,25 +803,241 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     // (per qualunque servizio); se qualcosa non va si torna al telefono da correggere.
     // Nota 623: anche uscendo dal mittente, e il cellulare del mittente con la stessa regola
     if (errore == null && (_passo == 0 || _passo == 1 || (_passo == 3 && _servizio != null))) {
-      if (!await _cellulariOk(soloMittente: _passo == 0)) return;
+      if (!await _cellulariOk(soloMittente: _passo == 0)) return false;
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _errore = errore);
     if (errore != null) {
       mostraPrimoMancante(context);
-      return;
+      return false;
     }
     // Nota 550 V2: CAP e citta' scritti a mano, senza toccare un suggerimento
     if (_passo == 0 || _passo == 1) {
       if (!await _accordi[_passo == 0 ? 'mitt' : 'dest']!.controlla()) {
         if (mounted) mostraPrimoMancante(context);
-        return;
+        return false;
       }
-      if (!mounted) return;
+      if (!mounted) return false;
     }
     // Nota 373 V19: misure sospette (solo un avviso, si puo' confermare)
-    if (_passo == 2 && !await _misureConfermate()) return;
+    if (_passo == 2 && !await _misureConfermate()) return false;
+    return mounted;
+  }
+
+  /// Nota 632: provincia italiana per intero e riconosciuta -> sigla di 2 lettere scritta subito nel
+  /// campo; non riconosciuta -> messaggio (e bordo rosso). All'estero resta com'e'.
+  String? _provinciaSigla(String pre) {
+    final s = pre == 'mitt' ? _mitt : _dest;
+    final testo = s.provincia.text.trim();
+    if (!s.italia || testo.isEmpty) return null;
+    final sigla = siglaProvincia(testo);
+    if (sigla != null) {
+      if (s.provincia.text != sigla) s.provincia.text = sigla;
+      return null;
+    }
+    _mancanti = {'${pre}_provincia'};
+    return _t.t('provincia_non_riconosciuta').replaceAll('{p}', testo);
+  }
+
+  // ------------------------------------------------------------------ nota 632: riepilogo per sezioni
+
+  /// Nota 632: si e' entrati in una sezione toccandola nel riepilogo: in fondo c'e' solo
+  /// «Torna al riepilogo» (anche la freccia in alto torna li', con gli stessi controlli)
+  bool _dalRiepilogo = false;
+
+  /// Nota 632: la bozza letta (servizio, punti e fornitore salvati), per aprire il riepilogo
+  Map<String, dynamic>? _bozzaLetta;
+
+  /// Nota 632: bozza dell'app riaperta dallo staff: si apre il riepilogo, come l'incompleta, col
+  /// servizio, i punti e il fornitore salvati; da li' si tocca la sezione da correggere
+  Future<void> _preparaRiepilogo() async {
+    final b = _bozzaLetta ?? {};
+    String v(String k) => '${b[k] ?? ''}'.trim();
+    Map<String, dynamic>? punto(String k) {
+      try {
+        final p = jsonDecode(v(k));
+        return p is Map ? p.cast<String, dynamic>() : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final pesiOk = _colli.isNotEmpty && _colli.every((c) => _numero(c.peso) > 0);
+    _servizioVoluto = int.tryParse(v('servizio_id'));
+    if (_tipoScelto && pesiOk && _mitt.nazione != null && _dest.nazione != null) await _calcola();
+    _servizioVoluto = null;
+    _errore = null;
     if (!mounted) return;
+    if (_servizio != null) {
+      _puntoMittente = punto('agenzia_point_mittente');
+      _puntoDestinazione = punto('agenzia_point_destinazione');
+      _chiavePunti = _chiaveDatiPunti();
+      await _caricaFornitoriNuova();
+      if (!mounted) return;
+      // il fornitore salvato nella bozza, se no la card «Scelta» del box (la piu' economica)
+      final fornitore = v('fornitore').toLowerCase();
+      final codice = v('fornitore_service_code');
+      final salvata = fornitore.isEmpty
+          ? null
+          : ((_fornitoriNuova?['${_servizio!['id']}'] as List?) ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .where((c) =>
+                  '${c['fornitore_service_code'] ?? ''}' == codice &&
+                  '${c['corriere'] ?? ''}'.toLowerCase().contains(fornitore.split(' ').first))
+              .firstOrNull;
+      _fornitoreNellaBozza = fornitore.isNotEmpty;
+      final card = salvata ?? _cardPredefinita();
+      if (card != null) _scegliFornitoreNuova(card);
+      await _salvaBozza(); // prezzo del riepilogo
+      if (!mounted) return;
+    }
+    _passo = _passi - 1;
+    _mancanti = {};
+    _chiavePrezzi = _chiaveCalcolo();
+  }
+
+  /// Nota 632: dati da cui dipendono servizi e prezzi (tratta, colli, azienda/privato, assicurazione)
+  String _chiaveCalcolo() => '${_chiaveDatiPunti()}|$_residenziale|$_assicurazionePerServer';
+
+  /// Nota 632: dal riepilogo alla sezione toccata (0 mittente, 1 destinatario, 2 colli, 3 servizi, 4 ritiro)
+  Future<void> _vaiASezione(int passo) async {
+    if (_attesa) return;
+    setState(() {
+      _dalRiepilogo = true;
+      _passo = passo;
+      _errore = null;
+      _mancanti = passo < 2 ? _controllaSezione(passo == 0 ? 'mitt' : 'dest', passo == 0 ? _mitt : _dest) : {};
+    });
+    if (passo == 3) {
+      if (_servizi == null) {
+        setState(() => _attesa = true);
+        await _calcola();
+        if (mounted) setState(() => _attesa = false);
+      }
+      if (mounted) _caricaFornitoriNuova();
+    }
+  }
+
+  /// Nota 632: «Torna al riepilogo»: gli stessi controlli di Avanti; se CAP, citta' o colli sono
+  /// cambiati prezzi e card si rifanno (il servizio resta se c'e' ancora), poi la bozza si salva
+  Future<void> _tornaAlRiepilogo() async {
+    FocusScope.of(context).unfocus();
+    final t = _t;
+    if (_passo == 3 && _servizio != null && _ruoloPuntoMancante() != null) {
+      await _apriPuntoMancante();
+      if (!mounted || _ruoloPuntoMancante() != null) return;
+    }
+    if (!await _passoValido()) return;
+    if (_passo == 3 && _servizio == null) {
+      setState(() => _errore = t.t('scegli_servizio'));
+      return;
+    }
+    if (Api.staff && _passo == 3 && _fornitorePreventivo == null) {
+      final predefinita = _cardPredefinita();
+      if (predefinita != null) _scegliFornitoreNuova(predefinita);
+    }
+    setState(() => _attesa = true);
+    if (_passo == 0 || _passo == 1) await _salvaInRubricaSeServe(_passo == 0 ? _mitt : _dest);
+    if (_passo <= 2 && _chiavePrezzi != _chiaveCalcolo()) {
+      final servizioPrima = _servizio?['id'];
+      final stessiDati = _chiavePunti == _chiaveDatiPunti();
+      final punti = (_puntoMittente, _puntoDestinazione);
+      _servizio = null;
+      await _calcola();
+      if (!mounted) return;
+      _servizio = (_servizi ?? []).where((s) => s['id'] == servizioPrima).firstOrNull;
+      _puntoMittente = stessiDati && _servizio != null ? punti.$1 : null;
+      _puntoDestinazione = stessiDati && _servizio != null ? punti.$2 : null;
+      if (_servizio != null && Api.staff) {
+        await _caricaFornitoriNuova();
+        if (!mounted) return;
+        // la card scelta, se c'e' ancora fra quelle nuove; se no la «Scelta» del box
+        final attuale = _fornitorePreventivo != null && _servizioDellaCard(_fornitorePreventivo) != null
+            ? _fornitorePreventivo
+            : _cardPredefinita();
+        if (attuale != null) _scegliFornitoreNuova(attuale);
+      }
+      if (_servizio == null || _ruoloPuntoMancante() != null) {
+        // il servizio non c'e' piu' (o vuole un punto): si sceglie nei Servizi, poi si torna
+        setState(() {
+          _attesa = false;
+          _passo = 3;
+          _errore = t.t(_servizio == null ? 'servizio_preventivo_non_disponibile' : 'scegli_punto');
+        });
+        _caricaFornitoriNuova();
+        return;
+      }
+    }
+    final ok = await _salvaBozza();
+    if (!mounted) return;
+    setState(() {
+      _attesa = false;
+      if (ok && _errore == null) {
+        _passo = _passi - 1;
+        _dalRiepilogo = false;
+        _mancanti = {};
+        _chiavePrezzi = _chiaveCalcolo();
+      }
+    });
+  }
+
+  /// Nota 632: CAP, citta' e colli con cui sono stati calcolati i prezzi del riepilogo
+  String? _chiavePrezzi;
+
+  /// Nota 632: prima di Salva o Genera dal riepilogo di una bozza riaperta: la prima sezione
+  /// incompleta si apre (col bordo rosso), poi si torna al riepilogo. true = tutto a posto
+  bool _sezioniComplete() {
+    for (final passo in [0, 1, 2, 3]) {
+      final vecchio = _passo;
+      _passo = passo;
+      var errore = passo == 3 && _servizio == null ? _t.t('scegli_servizio') : _controllaPasso();
+      if (errore == null && passo < 2) errore = _provinciaSigla(passo == 0 ? 'mitt' : 'dest');
+      _passo = vecchio;
+      if (errore != null) {
+        final mancanti = _mancanti;
+        _vaiASezione(passo).then((_) {
+          if (mounted) {
+            setState(() {
+              _errore = errore;
+              if (passo < 3) _mancanti = mancanti;
+            });
+          }
+        });
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Nota 632: nel riepilogo dello staff ogni parte si tocca per correggerla, con la matita verde
+  /// e «Tocca per modificare» in basso a destra, come nella scheda della spedizione
+  Widget _toccabile(int passo, Widget figlio) {
+    if (!Api.staff || _solaLettura != null) return figlio;
+    return InkWell(
+      borderRadius: Stile.angoli,
+      onTap: () => _vaiASezione(passo),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        figlio,
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            const Icon(Icons.edit, size: 14, color: Stile.verde),
+            const SizedBox(width: 4),
+            Text(TestiAdmin.t('modifica_sezione'), style: TextStyle(color: Stile.verdeTesto, fontSize: 12)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _avanti() async {
+    FocusScope.of(context).unfocus();
+    // Nota 461 V3: servizio con il punto ma senza punto scelto: si apre la lista invece dell'errore
+    if (_passo == 3 && _servizio != null && _ruoloPuntoMancante() != null) {
+      await _apriPuntoMancante();
+      if (!mounted || _ruoloPuntoMancante() != null) return;
+    }
+    if (!await _passoValido()) return;
     // Nota 617 V3 (staff): senza una card toccata vale quella «Scelta» del box (la piu' economica):
     // la si porta nel riepilogo, cosi' Salva la tiene nella bozza e Genera usa quella
     if (Api.staff && _passo == 3 && _fornitorePreventivo == null) {
@@ -1076,6 +1300,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   Future<void> _invia() async {
     final t = _t;
+    // Nota 632: dal riepilogo (anche di una bozza riaperta) ogni sezione deve essere completa
+    if (Api.staff && !_sezioniComplete()) return;
     // Nota 617 V3: anche prima di inviare o generare (percorso rapido dal preventivo e bozze
     // riaperte non passano dal destinatario)
     if (!await _cellulariOk()) return;
@@ -2679,9 +2905,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       riquadro(
         [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _latoRiepilogo(t.t('home_da'), _mitt)),
+            Expanded(child: _toccabile(0, _latoRiepilogo(t.t('home_da'), _mitt))),
             const SizedBox(width: 12),
-            Expanded(child: _latoRiepilogo(t.t('home_a'), _dest)),
+            Expanded(child: _toccabile(1, _latoRiepilogo(t.t('home_a'), _dest))),
           ]),
         ],
         fascia: SpedizioniFascia(
@@ -2690,16 +2916,23 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       ),
       riquadro([
         // Nota 434 V29: il peso una volta sola: «Colli: 1» e subito sotto peso e misure
-        _riga(t.t('colli_titolo'), '${_colli.length}'),
-        if (_nomiImballaggi().isNotEmpty) _riga(t.t('imballaggio'), _nomiImballaggi()),
-        _riga(t.t('peso_e_misure'), _misureColli()),
-        if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
-        // Nota 434 V29: valore dichiarato per la dogana
-        if (_fuoriUe) _riga(t.t('dogana_titolo'), _euro(_dogana.totale)),
-        // Nota 434 V20: valore assicurato subito sotto il contenuto
-        if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
+        _toccabile(
+            2,
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _riga(t.t('colli_titolo'), '${_colli.length}'),
+              if (_nomiImballaggi().isNotEmpty) _riga(t.t('imballaggio'), _nomiImballaggi()),
+              _riga(t.t('peso_e_misure'), _misureColli()),
+              if (_descrizione.text.trim().isNotEmpty) _riga(t.t('contenuto'), _descrizione.text.trim()),
+              // Nota 434 V29: valore dichiarato per la dogana
+              if (_fuoriUe) _riga(t.t('dogana_titolo'), _euro(_dogana.totale)),
+              // Nota 434 V20: valore assicurato subito sotto il contenuto
+              if (_valoreAssicurato > 0) _riga(t.t('valore_assicurato'), _euro(_valoreAssicurato)),
+            ])),
+        if (Api.staff && _solaLettura == null) const Divider(height: 16),
         // la lineetta sfumata del colore del servizio, poi il nome (il vettore il calcolo non lo da')
-        _riga(t.t('servizio'), '',
+        _toccabile(
+            3,
+            _riga(t.t('servizio'), '',
             contenuto: Row(children: [
               Container(
                 width: 18,
@@ -2711,8 +2944,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               const SizedBox(width: 10),
               Expanded(
                   child:
-                      Text('${_servizio?['nome'] ?? ''}', style: TextStyle(fontSize: 14, color: context.colori.testo))),
-            ])),
+                      _servizio == null && Api.staff
+                          // Nota 632: bozza riaperta senza servizio: si sceglie toccando qui
+                          ? Text(TestiAdmin.t('servizio_da_scegliere'),
+                              style: const TextStyle(fontSize: 14, color: Stile.rosso, fontWeight: FontWeight.w600))
+                          : Text('${_servizio?['nome'] ?? ''}', style: TextStyle(fontSize: 14, color: context.colori.testo))),
+            ]))),
         // Nota 530: percorso rapido dal preventivo, il centro autorizzato si sceglie qui.
         // Nota 623: lo staff cambia il point anche dal riepilogo finale
         if ((_rapido || Api.staff) && _serviziPoint.contains(_servizio?['id'])) ...[
@@ -2734,6 +2971,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         riquadro([_passoRitiro()])
       else if (!_portaAlPunto)
         riquadro([
+          _toccabile(4, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _titoloRiquadro(t.t('ritiro')),
           if (_ritiro == true) ...[
             _riga(t.t('giorno_ritiro'), _data(_ritiroData)),
@@ -2745,6 +2983,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             if (_puntoRitiro.text.trim().isNotEmpty) _riga(t.t('punto_ritiro'), _puntoRitiro.text.trim()),
           ] else
             _riga(t.t('ritiro'), t.t('no')),
+          ])),
         ]),
       // Nota 434 V20: costo della spedizione e dell'assicurazione (imponibili), poi IVA e totale.
       // Nota 434 V50 V35: «Tariffa» al posto di «Costo della spedizione», «IVA 22%»
@@ -2837,9 +3076,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         contenuto = _passoRiepilogo();
     }
     return PopScope(
-      canPop: _passo == 0,
+      canPop: _passo == 0 && !_dalRiepilogo,
       onPopInvokedWithResult: (fatto, _) {
-        if (!fatto && _passo > 0 && !_attesa) _indietro();
+        // Nota 632: entrati dal riepilogo, la freccia torna al riepilogo (con i controlli)
+        if (!fatto && _dalRiepilogo && !_attesa) {
+          _tornaAlRiepilogo();
+        } else if (!fatto && _passo > 0 && !_attesa) {
+          _indietro();
+        }
       },
       child: Scaffold(
         appBar: barraApp(context, titolo: t.t('nuova_spedizione')),
@@ -2911,8 +3155,24 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                      child: Row(children: [
-                        if (_passo > 0) ...[
+                      child: _dalRiepilogo && !ultimo
+                          // Nota 632: entrati da una sezione del riepilogo, si torna li'
+                          ? PulsanteInRilievo(
+                              onPressed: _attesa ? null : _tornaAlRiepilogo,
+                              altezza: 46,
+                              child: _attesa
+                                  ? const SizedBox(
+                                      height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                                      const Icon(Icons.fact_check_outlined, size: 20),
+                                      const SizedBox(width: 10),
+                                      Text(TestiAdmin.t('torna_al_riepilogo'),
+                                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                                    ]),
+                            )
+                          : Row(children: [
+                        // Nota 632: nel riepilogo dello staff niente «Indietro» (c'e' la freccia in alto)
+                        if (_passo > 0 && !(ultimo && Api.staff)) ...[
                           Expanded(
                             child: _pulsanteBordo(t.t('indietro'), _attesa ? null : _indietro),
                           ),
