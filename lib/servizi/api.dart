@@ -1137,6 +1137,12 @@ class Api {
       _corpo(await _manda(() async =>
           http.get(_url('/api/spedizione/quotazioni_fornitori/$id'), headers: await _intestazioni())));
 
+  /// Nota 656: POST /app/api/admin/bozza/<id>/incompleta: salvata dallo staff, diventa una
+  /// spedizione incompleta del gestionale con la stessa MOS. Non genera niente.
+  static Future<void> incompletaDaBozzaStaff(int bozzaId) async {
+    await _postCorpo('/app/api/admin/bozza/$bozzaId/incompleta', {});
+  }
+
   /// Nota 530 V2: POST /app/api/admin/bozza/<id>/fornitore: il fornitore scelto nel preventivo
   /// si salva nella bozza (null = lo toglie). Non genera niente.
   static Future<void> fornitoreBozzaStaff(int bozzaId, Map<String, dynamic>? card) async {

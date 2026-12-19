@@ -97,6 +97,7 @@ class TestiAdmin {
     'gestionale_vecchio': 'Gestionale vecchio',
     'bozza_cliente': 'Bozza del cliente',
     'bozza_testo': 'È una bozza del cliente: non è ancora una spedizione.',
+    'bozza_ufficio': 'È una bozza preparata in ufficio da {nome}: la trovi fra le incomplete.',
     'dettaglio_in_arrivo': 'Il dettaglio completo arriva con il prossimo aggiornamento.',
     // dati principali della spedizione
     'data': 'Data',
@@ -210,7 +211,7 @@ class TestiAdmin {
     'genera': 'Genera',
     'salva': 'Salva',
     'ricevi': 'Ricevi',
-    'bozza_salvata': 'Bozza salvata (MOS {n}): la trovi fra le incomplete, da dove la riapri e la completi.',
+    'bozza_salvata': 'Spedizione salvata (MOS {n}): la trovi fra le incomplete, da dove la riapri e la completi.',
     'bozza_app': 'Bozza dell\'app',
     'n_spedizioni': '{n} spedizioni',
     'una_spedizione': '1 spedizione',

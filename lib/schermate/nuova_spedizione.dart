@@ -1278,7 +1278,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     if (mounted) setState(() => _attesa = false);
   }
 
-  /// Nota 617 V3: «Salva» del riepilogo dello staff: la spedizione resta in bozza (col fornitore
+  /// Nota 617 V3: «Salva» del riepilogo dello staff: la spedizione non si genera (resta il fornitore
   /// scelto, se c'e') e compare fra le incomplete, da dove si riapre e si completa.
   Future<void> _salvaInBozzaStaff() async {
     setState(() {
@@ -1286,6 +1286,13 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _errore = null;
     });
     final ok = await _salvaBozza();
+    // Nota 656: fatta dall'ufficio, va fra le Incomplete anche nel gestionale (stessa MOS). Se il
+    // passaggio non riesce resta la bozza dell'app, che si riapre come prima
+    if (ok && _bozzaId != null) {
+      try {
+        await Api.incompletaDaBozzaStaff(_bozzaId!);
+      } on ErroreApi catch (_) {}
+    }
     if (!mounted) return;
     setState(() => _attesa = false);
     if (!ok) return;

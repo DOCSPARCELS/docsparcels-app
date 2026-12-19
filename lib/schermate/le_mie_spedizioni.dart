@@ -276,7 +276,9 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
             {'id': int.tryParse('${r['spedizione_id']}'), 'mos': r['spedizione_id'], 'tipo': tipo(r['db_source'])}
           ];
         } else if (r['bozza_cliente'] != null) {
-          avviso = TestiAdmin.t('bozza_testo');
+          // Nota 656: «del cliente» solo se l'ha fatta davvero lui
+          final ufficio = r['bozza_cliente'] is Map ? r['bozza_cliente']['ufficio'] : null;
+          avviso = TestiAdmin.t(ufficio == null ? 'bozza_testo' : 'bozza_ufficio').replaceAll('{nome}', '$ufficio');
         } else {
           righe = [
             for (final x in ((r['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>())
