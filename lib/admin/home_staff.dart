@@ -10,6 +10,7 @@ import '../schermate/pagamenti_fatture.dart' show SchermataPagamentiFatture;
 import '../schermate/mio_profilo.dart' show SchermataRubrica;
 import '../schermate/profilo.dart';
 import '../servizi/api.dart';
+import '../servizi/notifiche.dart';
 import '../stile.dart';
 import '../widget/scelta_tema.dart';
 import 'blocco_staff.dart';
@@ -56,6 +57,7 @@ class HomeStaff {
   static Future<DatiHomeStaff> carica() async {
     final permessi = await Api.adminPermessi();
     final card = ((permessi['card'] as Map?) ?? {}).cast<String, dynamic>();
+    Notifiche.campanellaAdmin = permessi['ruolo'] == 'admin'; // nota 638
     // Nota 510 V10: «Genera spedizioni» spento nella sezione Utenti = niente Conferma
     puoGenerare = (permessi['interruttori'] as Map?)?['genera_spedizioni'] != false;
     generaSubito = permessi['genera_subito'] == true;

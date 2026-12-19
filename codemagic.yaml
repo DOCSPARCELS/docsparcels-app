@@ -146,6 +146,8 @@ workflows:
             --build-name="$VERSIONE_APP" \
             --build-number=$((ULTIMA + 1)) \
             --dart-define=SERVER="$SERVER_PROVA" \
+            --dart-define=PROVA=true \
+            --dart-define=GOOGLE_IOS="$GOOGLE_IOS_PROVA" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa
@@ -153,11 +155,10 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # Solo TestFlight. Niente submit_to_app_store, release_type o cancel_previous_submissions:
-        # questa build non va mai in revisione ne' in vendita.
-        submit_to_testflight: true
-        # Niente beta_groups: i tester interni (gli utenti del team App Store Connect) la vedono gia'
-        # in TestFlight; un gruppo esterno la manderebbe alla revisione beta di Apple.
+        # Note 635 e 638: solo il caricamento. Finita l'elaborazione di Apple la build arriva da sola al
+        # gruppo interno «Interni» (distribuzione automatica). Niente submit_to_testflight: e' la
+        # revisione beta per i tester ESTERNI e faceva fallire la build. Niente beta_groups,
+        # submit_to_app_store, release_type o cancel_previous_submissions: mai in revisione ne' in vendita.
 
   android-play-store:
     name: Android per il Play Store

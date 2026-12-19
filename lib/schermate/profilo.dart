@@ -25,6 +25,7 @@ import '../widget/spedizioni_card.dart' show spedizioniPrimoCollo;
 import '../widget/elimina_spedizione.dart';
 import '../widget/menu_ospite.dart';
 import '../admin/home_staff.dart';
+import '../admin/notifiche_staff.dart';
 import '../admin/testi_admin.dart';
 
 /// Pagina principale (nota 434 V50 V33, home della V50 V32): testata sfumata con logo, telefono ed email,
@@ -90,10 +91,11 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       _daConfermare = dati.daConfermare;
       _ultime = dati.ultime;
     });
-    // Nota 510 V8: il telefono dello staff riceve gli avvisi delle richieste da confermare;
-    // la campanella dei clienti resta nascosta
+    // Nota 510 V8: il telefono dello staff riceve gli avvisi delle richieste da confermare.
+    // Nota 638: l'admin ha la campanella del gestionale, con le non lette
     Notifiche.attiva(Testi.di(context).lingua);
     Notifiche.profiloPronto();
+    Notifiche.aggiornaNumero();
   }
 
   Future<void> _carica() async {
@@ -519,6 +521,9 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     );
   }
 
+  /// Nota 638: la campanella c'e' per i clienti e per l'admin (quella del gestionale)
+  bool get _conCampanella => !widget.staff || _io?['ruolo'] == 'admin';
+
   /// Testata: sfumatura unica dal blu allo sfondo, logo e contatti, saluto, Traccia e i quattro pulsanti
   Widget _testata(Testi t, List<Widget> pulsanti, bool larga) {
     final scuro = context.temaScuro;
@@ -571,11 +576,13 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                   ]),
                 ),
-                if (!widget.staff) ValueListenableBuilder<int>(
+                if (_conCampanella) ValueListenableBuilder<int>(
                   valueListenable: Notifiche.nonLette,
                   builder: (context, numero, _) => GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _io == null ? null : () => _apri(const SchermataNotifiche()),
+                    onTap: _io == null
+                        ? null
+                        : () => _apri(widget.staff ? const SchermataNotificheStaff() : const SchermataNotifiche()),
                     child: Badge(
                       isLabelVisible: numero > 0,
                       backgroundColor: Stile.rosso,
@@ -585,7 +592,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                     ),
                   ),
                 ),
-                if (!widget.staff) const SizedBox(width: 24),
+                if (_conCampanella) const SizedBox(width: 24),
                 // Nota 540: freccia di uscita anche nella home, con la conferma come nel profilo
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,

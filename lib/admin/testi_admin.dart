@@ -25,6 +25,18 @@ class TestiAdmin {
     // schermata dei passi successivi
     'in_arrivo': 'In arrivo',
     'in_arrivo_testo': 'Questa parte dell\'app arriva con i prossimi aggiornamenti.',
+    // campanella (nota 638)
+    'notifiche': 'Notifiche',
+    'notifica_solo_gestionale': 'Questa notifica si apre dal gestionale.',
+    'gruppo_tutte': 'Tutte',
+    'gruppo_spedizioni': 'Spedizioni',
+    'gruppo_autogenerate': 'Autogenerate',
+    'gruppo_pagamenti': 'Pagamenti',
+    'gruppo_email': 'Risposte email',
+    'gruppo_tracking': 'Tracking',
+    'gruppo_wallet': 'Wallet fornitori',
+    'gruppo_margini': 'Margini',
+    'gruppo_ai': 'AI Docs',
     // Trova
     'trova': 'Trova',
     'trova_suggerimento': 'MOS, AWB, telefono o società',

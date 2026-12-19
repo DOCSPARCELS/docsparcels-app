@@ -195,6 +195,7 @@ class Testi {
       'contatti': 'Contatti', // 24.11.26
       'notifiche': 'Notifiche', // nota 392 V2
       'segna_tutte_lette': 'Segna tutte come lette',
+      'tastiera_fine': 'Fine', // nota 638
       'nessuna_notifica': 'Nessuna notifica',
       'x_di_y': '{x} di {y}', // nota 550
       'spedisci_a_contatto': 'Spedisci a questo indirizzo',
@@ -579,6 +580,7 @@ class Testi {
       'contatti': 'Contacts', // 24.11.26
       'notifiche': 'Notifications', // nota 392 V2
       'segna_tutte_lette': 'Mark all as read',
+      'tastiera_fine': 'Done',
       'nessuna_notifica': 'No notifications',
       'x_di_y': '{x} of {y}', // nota 550
       'spedisci_a_contatto': 'Ship to this address',
@@ -1128,6 +1130,7 @@ class Testi {
       'contatti': 'Contactos', // 24.11.26
       'notifiche': 'Notificaciones', // nota 392 V2
       'segna_tutte_lette': 'Marcar todas como leídas',
+      'tastiera_fine': 'Listo',
       'nessuna_notifica': 'Ninguna notificación',
       'x_di_y': '{x} de {y}', // nota 550
       'spedisci_a_contatto': 'Enviar a esta dirección',
@@ -1677,6 +1680,7 @@ class Testi {
       'contatti': 'Contacts', // 24.11.26
       'notifiche': 'Notifications', // nota 392 V2
       'segna_tutte_lette': 'Tout marquer comme lu',
+      'tastiera_fine': 'Terminé',
       'nessuna_notifica': 'Aucune notification',
       'x_di_y': '{x} sur {y}', // nota 550
       'spedisci_a_contatto': 'Expédier à cette adresse',
@@ -2226,6 +2230,7 @@ class Testi {
       'contatti': 'Kontakte', // 24.11.26
       'notifiche': 'Benachrichtigungen', // nota 392 V2
       'segna_tutte_lette': 'Alle als gelesen markieren',
+      'tastiera_fine': 'Fertig',
       'nessuna_notifica': 'Keine Benachrichtigungen',
       'x_di_y': '{x} von {y}', // nota 550
       'spedisci_a_contatto': 'An diese Adresse senden',

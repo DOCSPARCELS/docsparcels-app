@@ -1035,6 +1035,26 @@ class Api {
   /// POST /app/api/esci: la chiave smette di valere; si cancella comunque dal telefono.
   // ------------------------------------------------------------ nota 510 V3: admin e operatori
 
+  /// Nota 638: GET /app/api/admin/notifiche: la campanella dell'admin, le stesse notifiche del gestionale:
+  /// {notifiche, non_lette, gruppi, pagina, pagine, totale}. [gruppo]: una sola campanella.
+  static Future<Map<String, dynamic>> adminNotifiche({int pagina = 1, String? gruppo}) async =>
+      ((await _getCorpo('/app/api/admin/notifiche?page=$pagina${gruppo == null ? '' : '&gruppo=$gruppo'}'))['data']
+          as Map<String, dynamic>?) ??
+      {};
+
+  /// Nota 638: solo quante non lette, per il numero sulla campanella.
+  static Future<int> adminNotificheNonLette() async =>
+      (((await _getCorpo('/app/api/admin/notifiche?solo_numero=1'))['data'] as Map?)?['non_lette'] as num?)?.toInt() ?? 0;
+
+  /// Nota 638: segna letta una notifica ([tipo] e [spedizioneId]) o tutte ([gruppo] = solo quelle).
+  static Future<void> adminNotificheLette({String? tipo, int? spedizioneId, String? gruppo}) async {
+    await _postCorpo('/app/api/admin/notifiche/lette', {
+      if (tipo != null) 'tipo': tipo,
+      if (spedizioneId != null) 'spedizione_id': spedizioneId,
+      if (gruppo != null) 'gruppo': gruppo,
+    });
+  }
+
   /// GET /app/api/admin/permessi: ruolo, permessi del menu del gestionale e card della home.
   static Future<Map<String, dynamic>> adminPermessi() async =>
       _risposta(await _manda(() async => http.get(_url('/app/api/admin/permessi'), headers: await _intestazioni())));

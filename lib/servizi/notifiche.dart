@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../admin/notifiche_staff.dart';
 import '../schermate/dettaglio_spedizione.dart';
 import '../schermate/le_mie_spedizioni.dart';
 import 'api.dart';
@@ -28,6 +29,16 @@ class Notifiche {
   static const _urlDaConfermare = '/app/admin/da-confermare';
   static bool _apriDaConfermare = false;
 
+  /// Nota 638: richiesta di un cliente senza spedizione (ritiro, ricarica): si apre la campanella
+  static const _urlNotificheStaff = '/app/admin/notifiche';
+  static bool _apriNotificheStaff = false;
+
+  static bool _perNotificheStaff(RemoteMessage? messaggio) =>
+      '${messaggio?.data['url'] ?? ''}'.startsWith(_urlNotificheStaff);
+
+  /// Nota 638: chi e' entrato e' l'admin, con la campanella del gestionale (lo imposta HomeStaff)
+  static bool campanellaAdmin = false;
+
   static bool _perDaConfermare(RemoteMessage? messaggio) =>
       '${messaggio?.data['url'] ?? ''}'.startsWith(_urlDaConfermare);
 
@@ -37,11 +48,17 @@ class Notifiche {
       final iniziale = await FirebaseMessaging.instance.getInitialMessage();
       _daAprire = _spedizioneDi(iniziale) ?? _daAprire;
       _apriDaConfermare = _apriDaConfermare || _perDaConfermare(iniziale);
+      _apriNotificheStaff = _apriNotificheStaff || _perNotificheStaff(iniziale);
       // una notifica arrivata con l'app aperta: la campanella si aggiorna (nota 392 V2)
       FirebaseMessaging.onMessage.listen((_) => aggiornaNumero());
       FirebaseMessaging.onMessageOpenedApp.listen((messaggio) {
         if (_perDaConfermare(messaggio)) {
           _apriDaConfermare = true;
+          apriInAttesa();
+          return;
+        }
+        if (_perNotificheStaff(messaggio)) {
+          _apriNotificheStaff = true;
           apriInAttesa();
           return;
         }
@@ -61,6 +78,11 @@ class Notifiche {
   /// Rilegge il numero dal gestionale e lo rimette sull'icona dell'app.
   static Future<void> aggiornaNumero() async {
     try {
+      // Nota 638: per lo staff il numero e' quello della campanella del gestionale (solo admin)
+      if (Api.staff) {
+        if (campanellaAdmin) mostraNumero(await Api.adminNotificheNonLette());
+        return;
+      }
       final r = await Api.notifiche();
       mostraNumero((r['non_lette_recenti'] as num?)?.toInt() ?? 0);
     } catch (_) {
@@ -103,6 +125,11 @@ class Notifiche {
     if (_apriDaConfermare && nav != null && _profiloPronto && Api.staff) {
       _apriDaConfermare = false;
       nav.push(MaterialPageRoute(builder: (_) => const SchermataLeMieSpedizioni(modo: ModoElenco.daConfermare)));
+      return;
+    }
+    if (_apriNotificheStaff && nav != null && _profiloPronto && Api.staff) {
+      _apriNotificheStaff = false;
+      if (campanellaAdmin) nav.push(MaterialPageRoute(builder: (_) => const SchermataNotificheStaff()));
       return;
     }
     if (id == null || nav == null || !_profiloPronto) return;

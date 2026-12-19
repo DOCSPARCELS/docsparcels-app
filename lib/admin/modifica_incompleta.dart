@@ -235,7 +235,8 @@ class _SchermataModificaIncompletaState extends State<SchermataModificaIncomplet
           ? null
           : SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                // Nota 638: con la tastiera aperta il pulsante sale sopra (prima restava coperto)
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Stile.verdePulsanti,
@@ -282,7 +283,9 @@ class _SchermataModificaIncompletaState extends State<SchermataModificaIncomplet
           child: TextField(
             controller: _campi[c],
             focusNode: _fuochi[c],
-            keyboardType: tipo,
+            // Nota 638: col testo su piu' righe la tastiera aveva «a capo» e non si chiudeva
+            keyboardType: tipo ?? TextInputType.text,
+            textInputAction: TextInputAction.done,
             // nota 623 (punto 4): un indirizzo lungo va a capo e si legge intero
             minLines: 1,
             maxLines: righe ?? 1,

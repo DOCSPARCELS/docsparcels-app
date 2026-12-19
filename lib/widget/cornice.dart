@@ -1,14 +1,18 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../stile.dart';
+import '../testi.dart';
 
 /// Nota 434 V20: cornice di tutte le schermate, con e senza account.
 /// In cima la barra blu con telefono ed email (scritte centrate in altezza, si toccano),
 /// in fondo la riga «Doc's & Parcels ®», sotto il menu quando c'e'. Si mette una volta sola
 /// attorno all'app (main.dart): le schermate non la ripetono.
 /// Con la tastiera aperta la riga in fondo si nasconde, cosi' i campi restano visibili.
+/// Nota 638: la tastiera si chiude in tutti i campi toccando fuori dal campo e, su iPhone, con «Fine»
+/// nella barra sopra la tastiera (quelle coi numeri non hanno un tasto per chiudersi).
 class CorniceApp extends StatelessWidget {
   const CorniceApp({super.key, required this.child});
 
@@ -26,15 +30,30 @@ class CorniceApp extends StatelessWidget {
   static const _scritta = TextStyle(
       fontFamily: 'Montserrat', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500, height: 1.2);
 
+  /// Altezza della barra con «Fine» sopra la tastiera (nota 638)
+  static const altezzaFine = 44.0;
+
+  /// Il cursore e' in un campo dell'app (non in una pagina web, che ha gia' la sua barra)
+  static bool get _inUnCampo =>
+      FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+
+  static void _chiudiTastiera() => FocusManager.instance.primaryFocus?.unfocus();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: FocusManager.instance, builder: (context, _) => _cornice(context));
+
+  Widget _cornice(BuildContext context) {
     final mq = MediaQuery.of(context);
     final tastiera = mq.viewInsets.bottom > 0;
+    final fine = tastiera && defaultTargetPlatform == TargetPlatform.iOS && _inUnCampo;
     final sotto = tastiera ? 0.0 : mq.padding.bottom;
     // le schermate dentro la cornice non hanno piu' i margini di sistema in alto (e in basso, se c'e' la riga)
     final dentro = mq.copyWith(
       padding: mq.padding.copyWith(top: 0, bottom: tastiera ? mq.padding.bottom : 0),
       viewPadding: mq.viewPadding.copyWith(top: 0, bottom: tastiera ? mq.viewPadding.bottom : 0),
+      // le schermate si fermano sopra la barra con «Fine», non sopra la tastiera
+      viewInsets: fine ? mq.viewInsets.copyWith(bottom: mq.viewInsets.bottom + altezzaFine) : mq.viewInsets,
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -83,7 +102,23 @@ class CorniceApp extends StatelessWidget {
           ),
           ),
           Expanded(
-            child: MediaQuery(data: dentro, child: ClipRect(child: child)),
+            child: Stack(fit: StackFit.expand, children: [
+              // un tocco su un pulsante, un campo o un elenco resta loro: qui arrivano solo quelli a vuoto
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
+                onTap: tastiera ? _chiudiTastiera : null,
+                child: MediaQuery(data: dentro, child: ClipRect(child: child)),
+              ),
+              if (fine)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: mq.viewInsets.bottom,
+                  height: altezzaFine,
+                  child: const _BarraFine(),
+                ),
+            ]),
           ),
           if (!tastiera)
             Padding(
@@ -99,6 +134,29 @@ class CorniceApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Nota 638: «Fine» sopra la tastiera dell'iPhone
+class _BarraFine extends StatelessWidget {
+  const _BarraFine();
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: context.colori.card,
+        shape: Border(top: BorderSide(color: context.colori.bordo)),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Stile.verdeTesto,
+              minimumSize: const Size(80, CorniceApp.altezzaFine),
+              textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            onPressed: CorniceApp._chiudiTastiera,
+            child: Text(Testi.di(context).t('tastiera_fine')),
+          ),
+        ),
+      );
 }
 
 class _Contatto extends StatelessWidget {
