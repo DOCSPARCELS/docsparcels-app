@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// Nota 648: pop-up «Ritiro da prenotare» della home
+/// Nota 648 e 648 V2: pop-up «Ritiro da prenotare» della home
 http.Response _json(Object corpo) => http.Response.bytes(utf8.encode(jsonEncode(corpo)), 200,
     headers: {'content-type': 'application/json; charset=utf-8'});
 
@@ -19,7 +19,7 @@ Map<String, dynamic> avviso({int id = 5600001, bool orari = true, bool ups = fal
       'id': id, 'corriere': ups ? 'UPS' : 'SDA', 'servizio': ups ? 'Standard UPS' : 'Standard SDA', 'ups': ups,
       'da': {'nome': 'Ottica Prova', 'indirizzo': 'Via di Prova 12', 'citta': 'Roma'},
       'a': {'nome': 'Destinatario Prova', 'citta': 'Milano'},
-      'collo': 'Scatola · 2,5 kg · 30×20×10 cm', 'altre': 1, 'dopo_11': dopo11,
+      'collo': 'Scatola · 2,5 kg · 30×20×10 cm', 'altre': 1, 'dopo_11': dopo11, 'oggi': '2026-12-19', 'lingua': 'it',
       'giorni': [
         {'data': '2026-12-21', 'testo': 'lunedì 21.12.26'},
         {'data': '2026-12-22', 'testo': 'martedì 22.12.26'},
@@ -36,6 +36,8 @@ Map<String, dynamic> avviso({int id = 5600001, bool orari = true, bool ups = fal
       'testi': {
         'titolo': 'Ritiro da prenotare',
         'testo': 'Hai una spedizione generata per la quale non hai ancora prenotato il ritiro. Lo prenoto io?',
+        'testo_forte': 'non hai ancora prenotato il ritiro',
+        'limite': 'Il ritiro si può prenotare al massimo entro 4 giorni lavorativi',
         'quando': 'Quando vuoi il ritiro?', 'altra_data': 'Altra data', 'orari': 'Orari del ritiro',
         'modifica': 'Modifica', 'non_ora': 'Non ora', 'prenota': 'Prenota il ritiro',
         'dopo_11': 'Le richieste dopo le 11 passano al giorno lavorativo successivo',
@@ -66,10 +68,13 @@ void main() {
     await ArchivioChiave.leggi();
   });
 
+  final viste = <String>[];
+
   /// Il server finto: [avvisi] uno per volta, poi niente. Torna le richieste POST ricevute.
   Future<List<(String, Map<String, dynamic>)>> prova(
       WidgetTester tester, List<Map<String, dynamic>> avvisi, Future<void> Function() passi) async {
     final mandate = <(String, Map<String, dynamic>)>[];
+    viste.clear();
     final coda = [...avvisi];
     tester.view.physicalSize = const Size(375 * 3, 812 * 3);
     tester.view.devicePixelRatio = 3;
@@ -86,8 +91,13 @@ void main() {
       }
     }, () => MockClient((r) async {
           if (r.method == 'POST') {
+            // come il server: appena comparso non si ripropone (nota 648 V2)
+            if (coda.isNotEmpty && r.url.path.endsWith('/visto')) coda.removeAt(0);
+            if (r.url.path.endsWith('/visto')) {
+              viste.add(r.url.path);
+              return _json({'success': true});
+            }
             mandate.add((r.url.path, jsonDecode(r.body) as Map<String, dynamic>));
-            if (coda.isNotEmpty) coda.removeAt(0);
             return _json({'success': true, 'prenotato': true, 'messaggio': 'È stata generata la prenotazione del ritiro n° P1'});
           }
           return _json({'success': true, 'data': coda.isEmpty ? null : coda.first});
@@ -113,7 +123,7 @@ void main() {
     });
     expect(mandate.single.$1, '/cliente/api/spedizioni/5600001/prenota_ritiro');
     expect(mandate.single.$2, {
-      'ritiro_data': '2026-12-22', 'ritiro_punto': 'Portineria', 'ritiro_ora_pronti_dalle': '09:00',
+      'da_avviso': true, 'ritiro_data': '2026-12-22', 'ritiro_punto': 'Portineria', 'ritiro_ora_pronti_dalle': '09:00',
       'ritiro_ora_mattino_dalle': '09:00', 'ritiro_ora_mattino_alle': '13:00',
       'ritiro_ora_pomeriggio_dalle': '14:30', 'ritiro_ora_pomeriggio_alle': '18:00', //
     });
@@ -128,8 +138,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PopupRitiroMancante), findsNothing);
     });
-    expect([for (final m in mandate) m.$1],
-        ['/cliente/api/ritiro_mancante/5600001/non_ora', '/cliente/api/ritiro_mancante/5600009/non_ora']);
+    expect(mandate, isEmpty);
+    expect(viste, ['/cliente/api/ritiro_mancante/5600001/visto', '/cliente/api/ritiro_mancante/5600009/visto']);
   });
 
   testWidgets('senza orari in rubrica li chiede e non manda niente', (tester) async {
@@ -148,6 +158,14 @@ void main() {
       expect(find.textContaining('dopo le 11'), findsOneWidget);
       await tester.tap(find.text('Altra data'));
       await tester.pumpAndSettle();
+      expect(find.text('Il ritiro si può prenotare al massimo entro 4 giorni lavorativi'), findsOneWidget);
+      // il 28 e' oltre il limite: grigio, non si sceglie
+      for (final g in ['23', '28']) {
+        await tester.ensureVisible(find.text(g));
+        await tester.tap(find.text(g));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Prenota il ritiro'));
       await tester.tap(find.text('Prenota il ritiro'));
       await tester.pumpAndSettle();
     });

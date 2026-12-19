@@ -496,9 +496,9 @@ class Api {
   static Future<Map<String, dynamic>?> ritiroMancante() async =>
       (await _getCorpo('/cliente/api/ritiro_mancante'))['data'] as Map<String, dynamic>?;
 
-  /// Nota 648: «Non ora», il pop-up torna domani
-  static Future<void> ritiroMancanteNonOra(int spedizioneId) async =>
-      _postCorpo('/cliente/api/ritiro_mancante/$spedizioneId/non_ora', {});
+  /// Nota 648 V2: il pop-up e' comparso, torna dalle 17 o il giorno dopo
+  static Future<void> ritiroMancanteVisto(int spedizioneId) async =>
+      _postCorpo('/cliente/api/ritiro_mancante/$spedizioneId/visto', {});
 
   /// Nota 648: il ritiro della singola spedizione, col suo corriere. Stessa rotta del sito. {prenotato, messaggio}
   static Future<Map<String, dynamic>> prenotaRitiroSpedizione(int spedizioneId, Map<String, dynamic> dati) async =>

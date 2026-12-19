@@ -9,7 +9,8 @@ import 'pulsanti.dart';
 
 /// Nota 648: pop-up «Ritiro da prenotare» della home, per tutti i clienti: una spedizione generata senza
 /// ritiro. Testi, giorni e orari arrivano dal server (gli stessi del sito). Dopo la risposta si richiede:
-/// se c'e' anche un altro corriere da prenotare arriva il suo.
+/// se c'e' anche un altro corriere da prenotare arriva il suo. Nota 648 V2: compare una volta al primo
+/// accesso del giorno e una dalle 17; il server lo sa da [Api.ritiroMancanteVisto], mandato quando si apre.
 class RitiroMancante {
   static bool _aperto = false;
 
@@ -21,9 +22,10 @@ class RitiroMancante {
         final dati = await Api.ritiroMancante();
         // solo sopra la home: se nel frattempo il cliente ha aperto altro, se ne riparla al ritorno
         if (dati == null || !context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
-        final ancora = await showDialog<bool>(
+        final visto = Api.ritiroMancanteVisto(dati['id'] as int).then((_) => true, onError: (_) => false);
+        await showDialog<void>(
             context: context, barrierDismissible: false, builder: (_) => PopupRitiroMancante(dati: dati));
-        if (ancora != true) return;
+        if (!await visto) return;
       }
     } on ErroreApi {
       // niente avviso adesso: la home resta com'e'
@@ -61,23 +63,14 @@ class _PopupRitiroMancanteState extends State<PopupRitiroMancante> {
 
   bool get _completo => _orari.values.every((v) => v.isNotEmpty) && _punto.text.trim().isNotEmpty;
 
+  static String _iso(DateTime g) => g.toIso8601String().substring(0, 10);
+
   String _t(String chiave) => '${(widget.dati['testi'] as Map?)?[chiave] ?? ''}';
 
   @override
   void dispose() {
     _punto.dispose();
     super.dispose();
-  }
-
-  Future<void> _nonOra() async {
-    setState(() => _attesa = true);
-    var ancora = true;
-    try {
-      await Api.ritiroMancanteNonOra(widget.dati['id'] as int);
-    } on ErroreApi {
-      ancora = false;
-    }
-    if (mounted) Navigator.pop(context, ancora);
   }
 
   Future<void> _prenota() async {
@@ -97,7 +90,7 @@ class _PopupRitiroMancanteState extends State<PopupRitiroMancante> {
     });
     try {
       final r = await Api.prenotaRitiroSpedizione(
-          widget.dati['id'] as int, {..._orari, 'ritiro_data': _giorno, 'ritiro_punto': _punto.text.trim()});
+          widget.dati['id'] as int, {..._orari, 'ritiro_data': _giorno, 'ritiro_punto': _punto.text.trim(), 'da_avviso': true});
       if (mounted) {
         setState(() {
           _prenotato = r['prenotato'] == true;
@@ -168,8 +161,11 @@ class _PopupRitiroMancanteState extends State<PopupRitiroMancante> {
     final collo = '${d['collo'] ?? ''}';
     final altre = (d['altre'] as num?)?.toInt() ?? 0;
     final fatto = _fatto;
+    final frase = _t('testo'), grassetto = _t('testo_forte');
+    final inizio = grassetto.isEmpty ? -1 : frase.indexOf(grassetto);
     return PopScope(
-      canPop: false,
+      // «indietro» vale come «Non ora»; non durante la prenotazione
+      canPop: !_attesa,
       child: AlertDialog(
         backgroundColor: c.fascia,
         shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
@@ -190,7 +186,17 @@ class _PopupRitiroMancanteState extends State<PopupRitiroMancante> {
             child: fatto != null
                 ? Text(fatto, style: testo)
                 : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_t('testo'), style: testo),
+                    Text.rich(
+                        TextSpan(children: [
+                          if (inizio < 0)
+                            TextSpan(text: frase)
+                          else ...[
+                            TextSpan(text: frase.substring(0, inizio)),
+                            TextSpan(text: grassetto, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            TextSpan(text: frase.substring(inizio + grassetto.length)),
+                          ],
+                        ]),
+                        style: testo),
                     Container(
                       width: double.infinity,
                       margin: const EdgeInsets.symmetric(vertical: 12),
@@ -215,24 +221,21 @@ class _PopupRitiroMancanteState extends State<PopupRitiroMancante> {
                         const SizedBox(width: 8),
                       ],
                       _scelta(_t('altra_data'), _altraData, () => setState(() {
-                            if (!_altraData) _giorno = '${_giorni[2]['data']}';
                             _altraData = true;
                           })),
                     ]),
-                    if (_altraData)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _giorno,
-                          isDense: true,
-                          isExpanded: true,
-                          items: [
-                            for (final g in _giorni.skip(2))
-                              DropdownMenuItem(value: '${g['data']}', child: Text('${g['testo']}')),
-                          ],
-                          onChanged: (v) => setState(() => _giorno = v ?? _giorno),
-                        ),
+                    if (_altraData) ...[
+                      const SizedBox(height: 10),
+                      Text(_t('limite'), style: TextStyle(fontSize: 12.5, color: c.testo)),
+                      // i giorni fuori dall'elenco del server (oltre il limite, festivi) sono grigi
+                      CalendarDatePicker(
+                        initialDate: DateTime.parse(_giorno),
+                        firstDate: DateTime.parse('${d['oggi']}'),
+                        lastDate: DateTime.parse('${_giorni.last['data']}').add(const Duration(days: 31)),
+                        selectableDayPredicate: (g) => _giorni.any((x) => x['data'] == _iso(g)),
+                        onDateChanged: (g) => setState(() => _giorno = _iso(g)),
                       ),
+                    ],
                     if (d['dopo_11'] == true)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
@@ -288,7 +291,7 @@ class _PopupRitiroMancanteState extends State<PopupRitiroMancante> {
         actions: [
           if (fatto != null)
             PulsanteInRilievo(
-                onPressed: () => Navigator.pop(context, true), child: Text(Testi.di(context).t('ok')))
+                onPressed: () => Navigator.pop(context), child: Text(Testi.di(context).t('ok')))
           else if (_attesa)
             Column(children: [
               const CircularProgressIndicator(),
@@ -300,7 +303,7 @@ class _PopupRitiroMancanteState extends State<PopupRitiroMancante> {
               Expanded(
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), padding: EdgeInsets.zero),
-                  onPressed: _nonOra,
+                  onPressed: () => Navigator.pop(context),
                   child: Text(_t('non_ora')),
                 ),
               ),
