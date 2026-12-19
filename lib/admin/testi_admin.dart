@@ -248,7 +248,8 @@ class TestiAdmin {
     // Nota 623
     'servizi': 'Servizi',
     'preventivi': 'Preventivi',
-    'calcola_preventivo': 'Calcola preventivo',
+    'home_spedisci': 'Spedisci', // nota 641 V2
+    'home_calcola': 'Calcola',
     'n_preventivi': '{n} preventivi',
     'un_preventivo': '1 preventivo',
     'nessun_preventivo': 'Nessun preventivo',

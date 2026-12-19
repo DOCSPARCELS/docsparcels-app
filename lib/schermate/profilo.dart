@@ -19,6 +19,7 @@ import 'nuova_spedizione.dart';
 import 'pagamenti_fatture.dart';
 import 'ritiri.dart';
 import 'traccia_pubblica.dart';
+import 'prenota_ritiro.dart';
 import 'preventivo.dart';
 import '../widget/striscia_servizio.dart';
 import '../widget/spedizioni_card.dart' show spedizioniPrimoCollo;
@@ -30,8 +31,8 @@ import '../admin/notifiche_staff.dart';
 import '../admin/testi_admin.dart';
 
 /// Pagina principale (nota 434 V50 V33, home della V50 V32): testata sfumata con logo, telefono ed email,
-/// saluto e codice cliente, campanella e tre lineette («Il mio profilo»); campo Traccia; quattro pulsanti
-/// verdi; un solo box (credito per i prepagati, altrimenti le fatture da pagare); ultime spedizioni.
+/// saluto e codice cliente, campanella e tre lineette («Il mio profilo»); campo Traccia; i pulsanti
+/// verdi (nota 641 V2: tre per riga); un solo box (credito per i prepagati, altrimenti le fatture da pagare); ultime spedizioni.
 ///
 /// Nota 510 V9: con [staff] e' anche la home di admin e operatori, con gli stessi componenti: cambiano
 /// il sottotitolo (il ruolo), i pulsanti e il box (Da confermare), secondo i permessi del gestionale.
@@ -348,26 +349,40 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
         child: Text(testo, style: _scrittaContatti),
       );
 
-  /// Verde con luce in alto e ombra morbida sotto: i quattro pulsanti e il box
-  static BoxDecoration _rilievo() => BoxDecoration(
-        borderRadius: Stile.angoli,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(Stile.verdePulsanti, Colors.white, 0.14)!, Stile.verdePulsanti, Stile.verdePulsanti],
-          stops: const [0, 0.45, 1],
-        ),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 6, offset: const Offset(0, 3))],
-      );
+  /// Nota 641 V2: pulsanti e riquadro hanno la stessa altezza e lo stesso spazio attorno
+  static const _altezza = 64.0;
+  static const _spazio = 16.0;
+  static const _angoli = BorderRadius.all(Radius.circular(4));
 
-  Widget _verdeInRilievo({required double altezza, required double lato, required VoidCallback onTap, required Widget child}) =>
-      Container(
-        height: altezza,
-        decoration: _rilievo(),
+  /// Nota 641 V2: leggero rilievo. Ombra morbida sotto; nel tema chiaro anche una luce sottile in alto e
+  /// il bordo piu' scuro in basso (nello scuro la luce sembrava un bordino chiaro)
+  static BoxDecoration _rilievo(bool scuro) {
+    const base = Stile.verdePulsanti;
+    final luce = Color.lerp(base, Colors.white, 0.28)!;
+    final ombra = Color.lerp(base, Colors.black, 0.22)!;
+    const filo = 1.5 / _altezza;
+    return BoxDecoration(
+      borderRadius: _angoli,
+      color: scuro ? base : null,
+      gradient: scuro
+          ? null
+          : LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [luce, base, base, ombra],
+              stops: const [0, filo * 1.5, 1 - filo * 1.5, 1],
+            ),
+      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 6, offset: const Offset(0, 3))],
+    );
+  }
+
+  Widget _verdeInRilievo({required double lato, required VoidCallback onTap, required Widget child}) => Container(
+        height: _altezza,
+        decoration: _rilievo(context.temaScuro),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: Stile.angoli,
+            borderRadius: _angoli,
             onTap: onTap,
             // cifre proporzionali come nel resto della home (Material rimetterebbe quelle del tema)
             child: DefaultTextStyle.merge(
@@ -378,65 +393,57 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
         ),
       );
 
-  /// Uno dei quattro pulsanti verdi: icona e scritta bianche su una riga
+  /// Uno dei pulsanti verdi: icona sopra e scritta sotto, al centro (nota 641 V2). Sui telefoni stretti
+  /// o con le scritte grandi del telefono si rimpicciolisce tutto insieme, senza tagliare le parole
   Widget _pulsanteVerde(Widget icona, String testo, VoidCallback onTap) => _verdeInRilievo(
-        altezza: 52,
-        lato: 10,
+        lato: 6,
         onTap: onTap,
-        child: Row(children: [
-          IconTheme.merge(data: const IconThemeData(color: Colors.white, size: 20), child: icona),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(testo,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              IconTheme.merge(data: const IconThemeData(color: Colors.white, size: 26), child: icona),
+              const SizedBox(height: 2),
+              Text(testo,
+                  maxLines: 1,
+                  style: const TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w400, color: Colors.white)),
+            ]),
           ),
-        ]),
+        ),
       );
 
   /// Il box sotto i pulsanti: credito per i prepagati, altrimenti le fatture da pagare. Mai tutti e due,
-  /// nessun collegamento dentro: toccandolo si apre la scheda Credito o Fatture
+  /// nessun collegamento dentro: toccandolo si apre la scheda Credito o Fatture.
+  /// Nota 641 V2: senza icona e senza grassetto, l'importo poco piu' grande
   Widget? _box(Testi t) {
     if (widget.staff) return null; // nota 645: «Incomplete» e' uno dei pulsanti
-    const bianco = TextStyle(color: Colors.white);
-    final tenue = bianco.copyWith(fontSize: 12, color: Colors.white.withValues(alpha: 0.85));
-    Widget box(IconData icona, String titolo, Widget dato, VoidCallback onTap) => _verdeInRilievo(
-          altezza: 64,
+    const scritta = TextStyle(color: Colors.white, fontSize: 16, height: 1.2, fontWeight: FontWeight.w400);
+    final importo = scritta.copyWith(fontSize: 18);
+    Widget box(String titolo, InlineSpan dato, VoidCallback onTap) => _verdeInRilievo(
           lato: 14,
           onTap: onTap,
-          child: Row(children: [
-            Icon(icona, color: Colors.white, size: 24),
-            const SizedBox(width: 12),
-            Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [Text(titolo, style: tenue), dato]),
+                  children: [Text(titolo, style: scritta), const SizedBox(height: 2), Text.rich(dato, style: scritta)]),
             ),
-          ]),
+          ),
         );
     if (_credito?['attivo'] == true) {
-      return box(
-          Symbols.account_balance_wallet,
-          t.t('il_tuo_credito'),
-          Text(euro((_credito?['saldo'] as num?) ?? 0, t.lingua),
-              style: bianco.copyWith(fontSize: 20, fontWeight: FontWeight.w700, height: 1.15)),
+      return box(t.t('il_tuo_credito'), TextSpan(text: euro((_credito?['saldo'] as num?) ?? 0, t.lingua), style: importo),
           () => _apri(_sezionePagamenti(scheda: 1)));
     }
     if (_haFatture) {
       return box(
-          Symbols.receipt_long,
-          t.t('le_tue_fatture'),
-          Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                    text: '$_fattureDaPagare ${t.t('da_pagare').toLowerCase()}  ',
-                    style: bianco.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
-                TextSpan(
-                    text: euro(_totaleDaPagare, t.lingua), style: bianco.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
-              ]),
-              style: const TextStyle(height: 1.15)),
+          t.t('fatture'),
+          TextSpan(children: [
+            TextSpan(text: '$_fattureDaPagare ${t.t('da_pagare').toLowerCase()}  '),
+            TextSpan(text: euro(_totaleDaPagare, t.lingua), style: importo),
+          ]),
           () => _apri(_sezionePagamenti()));
     }
     return null;
@@ -491,13 +498,15 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   /// Nota 638: la campanella c'e' per i clienti e per l'admin (quella del gestionale)
   bool get _conCampanella => !widget.staff || _io?['ruolo'] == 'admin';
 
-  /// Testata: sfumatura unica dal blu allo sfondo, logo e contatti, saluto, Traccia e i quattro pulsanti
-  Widget _testata(Testi t, List<Widget> pulsanti, bool larga) {
+  /// Testata: sfumatura unica dal blu allo sfondo, logo e contatti, saluto, Traccia, i pulsanti, il riquadro
+  /// e il titolo [sotto] («Ultime spedizioni»). Nota 641 V2: nel chiaro il bianco arriva appena sotto il
+  /// riquadro (lo staff: sotto la seconda riga), nello scuro la sfumatura continua fin dietro il titolo
+  Widget _testata(Testi t, List<Widget> pulsanti, int perRiga, Widget? box, Widget? sotto) {
     final scuro = context.temaScuro;
     final fondo = ColoriHome.fondo(context);
     final nome = '${_io?['nome_completo'] ?? ''}'.trim().split(RegExp(r'\s+')).first;
     final codice = '${_io?['codice'] ?? ''}'.trim();
-    return Stack(children: [
+    final contenuto = Stack(children: [
       Positioned.fill(
         child: LayoutBuilder(
           builder: (_, k) => DecoratedBox(
@@ -505,9 +514,9 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Stile.blu, Stile.blu, fondo, fondo],
+                colors: [Stile.blu, Stile.blu, fondo],
                 // blu pieno fino a 165 nel chiaro, 125,8 nello scuro, poi sfuma fino allo sfondo
-                stops: [0, ((scuro ? 125.8 : 165.0) / k.maxHeight).clamp(0.0, 1.0), 1, 1],
+                stops: [0, ((scuro ? 125.8 : 165.0) / k.maxHeight).clamp(0.0, 1.0), 1],
               ),
             ),
           ),
@@ -515,8 +524,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       ),
       Padding(
         // Nota 434 V50 V54: stessi margini laterali delle card delle ultime spedizioni (16)
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-        child: Column(children: [
+        padding: const EdgeInsets.fromLTRB(_spazio, 6, _spazio, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: EdgeInsets.zero, // nota 434 V50 V54: logo e contatti allineati alle card
             child: Column(children: [
@@ -560,7 +569,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                   ),
                 ),
                 if (_conCampanella) const SizedBox(width: 24),
-                // Nota 641: l'Assistente, per chi ha l'interruttore «AI» acceso nella sezione Utenti
+                // Nota 641: l'Assistente, per chi ha l'interruttore «Vocale» acceso nella sezione Utenti
                 if (widget.staff && HomeStaff.assistente) ...[
                   IconaAssistente(onTap: () => _apri(const SchermataAssistente())),
                   const SizedBox(width: 20),
@@ -591,59 +600,53 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
           ),
           const SizedBox(height: 14),
           _campoTraccia(t),
-          const SizedBox(height: 32), // nota 434 V50 V47 V4: come sopra «Ultime spedizioni» (era 22)
-          if (larga)
+          for (var r = 0; r < pulsanti.length; r += perRiga) ...[
+            const SizedBox(height: _spazio),
             Row(children: [
-              for (var i = 0; i < pulsanti.length; i++) ...[
-                if (i > 0) const SizedBox(width: 14),
-                Expanded(child: pulsanti[i]),
+              for (var i = r; i < r + perRiga; i++) ...[
+                if (i > r) const SizedBox(width: _spazio),
+                // i posti senza permesso restano vuoti
+                Expanded(child: i < pulsanti.length ? pulsanti[i] : const SizedBox.shrink()),
               ],
-            ])
-          else
-            // nota 645: lo staff ha anche la terza riga (Incomplete e Ritiri)
-            for (var r = 0; r * 2 < pulsanti.length; r++) ...[
-              if (r > 0) const SizedBox(height: 14),
-              Row(children: [
-                Expanded(child: pulsanti[r * 2]),
-                const SizedBox(width: 14),
-                Expanded(child: r * 2 + 1 < pulsanti.length ? pulsanti[r * 2 + 1] : const SizedBox.shrink()),
-              ]),
-            ],
+            ]),
+          ],
+          if (box != null) ...[const SizedBox(height: _spazio), box],
+          if (scuro && sotto != null) sotto,
         ]),
       ),
+    ]);
+    if (scuro || sotto == null) return contenuto;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      contenuto,
+      Padding(padding: const EdgeInsets.symmetric(horizontal: _spazio), child: sotto),
     ]);
   }
 
   Widget _contenuto(Testi t) {
     // Nota 510 V9: i pulsanti dello staff, secondo i permessi del gestionale
     final voci = widget.staff ? HomeStaff.voci(_card) : [
-      (const Icon(Symbols.package_2) as Widget, t.t('home_spedizione'), const SchermataNuovaSpedizione() as Widget),
-      (const Icon(Symbols.calculate), t.t('home_preventivo'), const SchermataPreventivo() as Widget),
-      // nota 434 V29: «Ritiri» apre l'elenco, con «Prenota un nuovo ritiro» in alto
-      (const IconaRitiro(size: 20), t.t('ritiri'), const SchermataRitiri() as Widget),
-      (const Icon(Symbols.list_alt), t.t('le_mie_spedizioni'), const SchermataLeMieSpedizioni() as Widget),
+      (const Icon(Symbols.package_2) as Widget, t.t('home_spedisci'), const SchermataNuovaSpedizione() as Widget),
+      (const Icon(Symbols.calculate), t.t('home_calcola'), const SchermataPreventivo() as Widget),
+      // Nota 641 V2: «Ritiro» prenota subito; l'elenco dei ritiri sta nel menu in basso, come le spedizioni
+      (const IconaRitiro(size: 26), t.t('ritiro'), const SchermataPrenotaRitiro() as Widget),
     ];
-    // iPad: i quattro pulsanti su una riga
+    final pulsanti = [for (final (icona, testo, schermata) in voci) _pulsanteVerde(icona, testo, () => _apri(schermata))];
+    // iPad: i pulsanti dello staff su una riga sola
     final larga = MediaQuery.of(context).size.width >= 700;
-    final pulsanti = [
-      for (final (icona, testo, schermata) in voci) _pulsanteVerde(icona, testo, () => _apri(schermata)),
-      // lo staff puo' averne meno di quattro: i posti vuoti restano vuoti
-      for (var i = voci.length; i < 4; i++) const SizedBox.shrink(),
-    ];
-    final box = _box(t);
+    final titolo = _ultime.isEmpty
+        ? null
+        : Padding(
+            // nota 641 V2: piu' vicino ai pulsanti (era 32)
+            padding: EdgeInsets.only(top: context.temaScuro ? 20 : 8),
+            child: Text(t.t('ultime_spedizioni'),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ColoriHome.verde(context))),
+          );
     return ListView(controller: _scorri, padding: EdgeInsets.zero, children: [
-      _testata(t, pulsanti, larga),
-      // il box sta sotto la testata (cosi' la sfumatura non cambia): 10 + 4 = 14 dai pulsanti
-      if (box != null) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: box), // V50 V54: margini delle card
+      _testata(t, pulsanti, larga && pulsanti.length > 3 ? pulsanti.length : 3, _box(t), titolo),
       if (_ultime.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.fromLTRB(_spazio, context.temaScuro ? 0 : 12, _spazio, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 32, bottom: 8), // nota 434 V50 V47 V4 (era 16)
-              child: Text(t.t('ultime_spedizioni'),
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ColoriHome.verde(context))),
-            ),
             // nota 434 V50 V47 V4: fra le card lo stesso spazio della lista «Le mie spedizioni» (era 12)
             for (final riga in _ultime) Padding(padding: const EdgeInsets.only(bottom: 32), child: _scorrevole(riga)),
           ]),
@@ -802,7 +805,7 @@ class _UltimaSpedizione extends StatelessWidget {
             if (spedizioniPrimoCollo(riga, t.lingua) != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-                child: Text(spedizioniPrimoCollo(riga, t.lingua)!, style: TextStyle(fontSize: 12, color: tenue)),
+                child: Text(spedizioniPrimoCollo(riga, t.lingua)!, style: TextStyle(fontSize: 12, color: testo)), // nota 641 V2
               ),
             // Nota 434 V4: richiesta di eliminazione in corso, come nella lista e nella scheda
             if (riga['eliminazione_richiesta'] == true)
@@ -864,8 +867,8 @@ class CardApp extends StatelessWidget {
   }
 }
 
-/// Barra in basso (nota 434 V21): Home, Spedizioni, Nuova, Fatture, Contatti (la rubrica).
-/// Il profilo si apre dall'avatar in alto, i ritiri da «Prenota ritiro».
+/// Barra in basso (nota 434 V21, 641 V2): Home, Spedizioni, Ritiri, Contatti (la rubrica), Fatture.
+/// Il profilo si apre dalle tre lineette in alto.
 class BarraInBasso extends StatelessWidget {
   const BarraInBasso(
       {super.key, required this.attiva, required this.apri, required this.fatture, this.codiceCliente = '', this.cardStaff});
@@ -898,22 +901,25 @@ class BarraInBasso extends StatelessWidget {
           NavigationDestination(icon: const Icon(Symbols.list), label: t.t('spedizioni')),
           staff == null ? () => const SchermataLeMieSpedizioni() : () => const SchermataLeMieSpedizioni(modo: ModoElenco.spedizioni)
         ),
-      if (staff == null || staff['nuova_spedizione'] == true)
+      // Nota 641 V2: «Ritiri» al posto di «Nuova», Fatture per ultima
+      if (staff == null || staff['ritiri'] == true)
         (
-          NavigationDestination(icon: const Icon(Symbols.add_circle), label: t.t('nav_nuova')),
-          staff == null ? () => const SchermataNuovaSpedizione() : () => HomeStaff.nuovaSpedizione()
-        ),
-      if (staff == null || staff['fatture'] == true)
-        (
-          NavigationDestination(icon: const Icon(Symbols.credit_card), label: t.t('fatture')),
-          staff == null ? fatture : () => HomeStaff.fatture()
+          NavigationDestination(icon: const IconaRitiro(size: 26), label: t.t('ritiri')),
+          staff == null ? () => const SchermataRitiri() : () => HomeStaff.ritiri()
         ),
       if (staff == null || staff['contatti'] == true)
         (
           NavigationDestination(icon: const Icon(Icons.people), label: t.t('contatti')),
           staff == null ? () => SchermataRubrica(codiceCliente: codiceCliente) : () => HomeStaff.contatti()
         ),
+      if (staff == null || staff['fatture'] == true)
+        (
+          NavigationDestination(icon: const Icon(Symbols.credit_card), label: t.t('fatture')),
+          staff == null ? fatture : () => HomeStaff.fatture()
+        ),
     ];
+    // la barra vuole almeno due voci: finche' i permessi non sono letti resta solo il posto
+    if (voci.length < 2) return const SizedBox(height: 80);
     return BordoMenu(
       child: NavigationBar(
         selectedIndex: attiva,

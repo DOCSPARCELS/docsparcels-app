@@ -159,7 +159,7 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
                 if (fatta == true && mounted) setState(() => _opzioni = {...?_opzioni, 'inviata': true});
               },
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.request_quote_outlined, size: 20),
+                const Icon(Icons.euro, size: 20),
                 const SizedBox(width: 10),
                 Text(TestiAdmin.t('richiesta_pagamento')),
               ]),
@@ -212,7 +212,7 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               _attesa
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.request_quote_outlined, size: 20),
+                  : const Icon(Icons.euro, size: 20),
               const SizedBox(width: 10),
               Text(TestiAdmin.t('richiedi_pagamento')),
             ]),

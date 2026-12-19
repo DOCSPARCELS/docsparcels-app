@@ -261,11 +261,12 @@ void main() {
       expect(find.text('+ Nuovo ritiro'), findsNothing);
       expect(chiesti, isNotEmpty);
     });
-    test('home: terza riga con Incomplete e Ritiri', () {
+    test('641 V2: home dello staff, due righe da tre', () {
       final voci = HomeStaff.voci(
           const {'nuova_spedizione': true, 'preventivo': true, 'spedizioni': true, 'da_confermare': true, 'ritiri': true});
-      expect([for (final v in voci) v.$2].skip(4).toList(), ['Incomplete', 'Ritiri']);
-      expect(voci.length, 6);
+      expect([for (final v in voci) v.$2], ['Spedisci', 'Calcola', 'Ritiri', 'Spedizioni', 'Preventivi', 'Incomplete']);
+      // «Genera» spento: niente Spedisci
+      expect([for (final v in HomeStaff.voci(const {'preventivo': true, 'ritiri': true})) v.$2], ['Calcola', 'Ritiri', 'Preventivi']);
     });
   });
 }

@@ -53,7 +53,7 @@ class HomeStaff {
   /// niente «Spedisci» dal preventivo o dalla scheda del contatto (il server rifiuta comunque)
   static bool puoSpedire = true;
 
-  /// Nota 641: icona dell'Assistente (interruttore «AI» dell'utente)
+  /// Nota 641: icona dell'Assistente (interruttore «Vocale» dell'utente)
   static bool assistente = false;
 
   /// Nota 617 V3: Modifica e Salva del form contatto del gestionale
@@ -86,23 +86,22 @@ class HomeStaff {
   }
 
   /// I pulsanti verdi della home, come quelli dei clienti, secondo i permessi del gestionale.
-  /// Nota 623: due righe da due, Nuova spedizione | Calcola preventivo e Spedizioni | Preventivi;
-  /// Contatti resta solo nel menu in basso.
-  /// Nota 645: terza riga, Incomplete | Ritiri (al posto della card larga «Incomplete»)
+  /// Nota 641 V2: due righe da tre, Spedisci | Calcola | Ritiri e Spedizioni | Preventivi | Incomplete;
+  /// Contatti e Fatture stanno nel menu in basso.
   static List<(Widget, String, Widget)> voci(Map<String, dynamic> card) => [
         if (card['nuova_spedizione'] == true)
-          (const Icon(Symbols.package_2) as Widget, TestiAdmin.t('nuova_spedizione'), nuovaSpedizione()),
-        if (card['preventivo'] == true) (const Icon(Symbols.calculate), TestiAdmin.t('calcola_preventivo'), preventivo()),
+          (const Icon(Symbols.package_2) as Widget, TestiAdmin.t('home_spedisci'), nuovaSpedizione()),
+        if (card['preventivo'] == true) (const Icon(Symbols.calculate), TestiAdmin.t('home_calcola'), preventivo()),
+        if (card['ritiri'] == true)
+          (const IconaRitiro(size: 26), TestiAdmin.t('ritiri'), const SchermataRitiriStaff() as Widget),
         if (card['spedizioni'] == true)
           (const Icon(Symbols.list_alt), TestiAdmin.t('spedizioni'),
               const SchermataLeMieSpedizioni(modo: ModoElenco.spedizioni) as Widget),
         if (card['preventivo'] == true)
-          (const Icon(Symbols.request_quote), TestiAdmin.t('preventivi'), const SchermataPreventiviStaff() as Widget),
+          (const Icon(Symbols.euro), TestiAdmin.t('preventivi'), const SchermataPreventiviStaff() as Widget),
         if (card['da_confermare'] == true)
           (const Icon(Symbols.pending_actions), TestiAdmin.t('da_confermare'),
               const SchermataLeMieSpedizioni(modo: ModoElenco.daConfermare) as Widget),
-        if (card['ritiri'] == true)
-          (const IconaRitiro(size: 20), TestiAdmin.t('ritiri'), const SchermataRitiriStaff() as Widget),
       ];
 
   // Le sezioni dei passi successivi della nota 510 V8: finche' non ci sono, «In arrivo»
@@ -142,6 +141,7 @@ class HomeStaff {
       titolo: TestiAdmin.t('preventivo'), cliente: c, verso: 'a', occasionale: true, poi: () => SchermataPreventivo(arrivo: c));
   static Widget preventivoDa(Map<String, dynamic> c) => SchermataSceltaCliente(
       titolo: TestiAdmin.t('preventivo'), cliente: c, verso: 'da', occasionale: true, poi: () => SchermataPreventivo(partenza: c));
+  static Widget ritiri() => const SchermataRitiriStaff();
   static Widget contatti() => const SchermataRubrica(codiceCliente: '', staff: true);
   static Widget fatture() => const SchermataPagamentiFatture(conCredito: false);
 }

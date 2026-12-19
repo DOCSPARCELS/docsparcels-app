@@ -58,12 +58,13 @@ class Testi {
       'nuova_spedizione': 'Nuova spedizione',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Spedizione',
+      'home_spedisci': 'Spedisci', // nota 641 V2
+      'home_calcola': 'Calcola',
       'lettera_vettura': 'Lettera di vettura', // nota 434 V50 V35
       'peso_totale': 'Peso totale',
       'peso_reale': 'Peso', // nota 434 V50 V41 V2
       'dimensioni': 'Dimensioni',
       'peso_dimensioni': 'Peso e dimensioni',
-      'home_preventivo': 'Preventivo',
       'mittente': 'Mittente',
       'destinatario': 'Destinatario',
       'colli_titolo': 'Colli',
@@ -337,7 +338,6 @@ class Testi {
       'ultime_spedizioni': 'Ultime spedizioni',
       // nota 434 V50 V33: box e card della home
       'il_tuo_credito': 'Il tuo credito',
-      'le_tue_fatture': 'Le tue fatture',
       'home_da': 'Da',
       'home_a': 'A',
       'misure_sicuro': 'Sei sicuro delle misure? Questa scatola ha un peso volumetrico di {kg} kg',
@@ -447,7 +447,6 @@ class Testi {
       'errore_chiave_non_valida': 'Accesso scaduto: entra di nuovo',
       'errore_servizio_non_disponibile': 'Servizio non disponibile, riprova',
       'errore_rete': 'Nessuna connessione: controlla internet e riprova',
-      'nav_nuova': 'Nuova', // nota 434 V20
       'profilo': 'Profilo', // nota 434 V20
       'fatture_da_pagare_titolo': 'Fatture da pagare', // nota 434 V20
       'ingresso_titolo': 'Spedizioni in Italia e nel mondo', // nota 434 V20
@@ -635,12 +634,13 @@ class Testi {
       'nuova_spedizione': 'New shipment',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Shipment',
+      'home_spedisci': 'Ship', // nota 641 V2
+      'home_calcola': 'Calculate',
       'lettera_vettura': 'Waybill',
       'peso_totale': 'Total weight',
       'peso_reale': 'Weight', // nota 434 V50 V41 V2
       'dimensioni': 'Dimensions',
       'peso_dimensioni': 'Weight and dimensions',
-      'home_preventivo': 'Quote',
       'mittente': 'Sender',
       'destinatario': 'Recipient',
       'colli_titolo': 'Packages',
@@ -903,7 +903,6 @@ class Testi {
       'ultime_spedizioni': 'Latest shipments',
       // nota 434 V50 V33: box e card della home
       'il_tuo_credito': 'Your credit',
-      'le_tue_fatture': 'Your invoices',
       'home_da': 'From',
       'home_a': 'To',
       'misure_sicuro': 'Are the dimensions right? This box has a volumetric weight of {kg} kg',
@@ -1013,7 +1012,6 @@ class Testi {
       'errore_chiave_non_valida': 'Session expired: sign in again',
       'errore_servizio_non_disponibile': 'Service unavailable, try again',
       'errore_rete': 'No connection: check the internet and try again',
-      'nav_nuova': 'New', // nota 434 V20
       'profilo': 'Profile', // nota 434 V20
       'fatture_da_pagare_titolo': 'Invoices to pay', // nota 434 V20
       'ingresso_titolo': 'Shipping in Italy and worldwide', // nota 434 V20
@@ -1201,12 +1199,13 @@ class Testi {
       'nuova_spedizione': 'Nuevo envío',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Envío',
+      'home_spedisci': 'Enviar', // nota 641 V2
+      'home_calcola': 'Calcular',
       'lettera_vettura': 'Carta de porte',
       'peso_totale': 'Peso total',
       'peso_reale': 'Peso', // nota 434 V50 V41 V2
       'dimensioni': 'Dimensiones',
       'peso_dimensioni': 'Peso y dimensiones',
-      'home_preventivo': 'Presupuesto',
       'mittente': 'Remitente',
       'destinatario': 'Destinatario',
       'colli_titolo': 'Bultos',
@@ -1469,7 +1468,6 @@ class Testi {
       'ultime_spedizioni': 'Últimos envíos',
       // nota 434 V50 V33: box e card della home
       'il_tuo_credito': 'Tu crédito',
-      'le_tue_fatture': 'Tus facturas',
       'home_da': 'De',
       'home_a': 'A',
       'misure_sicuro': '¿Las medidas son correctas? Esta caja tiene un peso volumétrico de {kg} kg',
@@ -1579,7 +1577,6 @@ class Testi {
       'errore_chiave_non_valida': 'Acceso caducado: entra de nuevo',
       'errore_servizio_non_disponibile': 'Servicio no disponible, inténtalo de nuevo',
       'errore_rete': 'Sin conexión: comprueba internet e inténtalo de nuevo',
-      'nav_nuova': 'Nuevo', // nota 434 V20
       'profilo': 'Perfil', // nota 434 V20
       'fatture_da_pagare_titolo': 'Facturas por pagar', // nota 434 V20
       'ingresso_titolo': 'Envíos en Italia y en todo el mundo', // nota 434 V20
@@ -1767,12 +1764,13 @@ class Testi {
       'nuova_spedizione': 'Nouvel envoi',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Envoi',
+      'home_spedisci': 'Expédier', // nota 641 V2
+      'home_calcola': 'Calculer',
       'lettera_vettura': 'Lettre de transport',
       'peso_totale': 'Poids total',
       'peso_reale': 'Poids', // nota 434 V50 V41 V2
       'dimensioni': 'Dimensions',
       'peso_dimensioni': 'Poids et dimensions',
-      'home_preventivo': 'Devis',
       'mittente': 'Expéditeur',
       'destinatario': 'Destinataire',
       'colli_titolo': 'Colis',
@@ -2035,7 +2033,6 @@ class Testi {
       'ultime_spedizioni': 'Derniers envois',
       // nota 434 V50 V33: box e card della home
       'il_tuo_credito': 'Votre crédit',
-      'le_tue_fatture': 'Vos factures',
       'home_da': 'De',
       'home_a': 'À',
       'misure_sicuro': 'Les dimensions sont-elles correctes ? Ce carton a un poids volumétrique de {kg} kg',
@@ -2145,7 +2142,6 @@ class Testi {
       'errore_chiave_non_valida': 'Accès expiré : reconnectez-vous',
       'errore_servizio_non_disponibile': 'Service indisponible, réessayez',
       'errore_rete': 'Pas de connexion : vérifiez internet et réessayez',
-      'nav_nuova': 'Nouveau', // nota 434 V20
       'profilo': 'Profil', // nota 434 V20
       'fatture_da_pagare_titolo': 'Factures à payer', // nota 434 V20
       'ingresso_titolo': 'Expéditions en Italie et dans le monde', // nota 434 V20
@@ -2333,12 +2329,13 @@ class Testi {
       'nuova_spedizione': 'Neue Sendung',
       // 23.11.26: scritte brevi delle voci della home
       'home_spedizione': 'Sendung',
+      'home_spedisci': 'Versenden', // nota 641 V2
+      'home_calcola': 'Berechnen',
       'lettera_vettura': 'Frachtbrief',
       'peso_totale': 'Gesamtgewicht',
       'peso_reale': 'Gewicht', // nota 434 V50 V41 V2
       'dimensioni': 'Maße',
       'peso_dimensioni': 'Gewicht und Maße',
-      'home_preventivo': 'Angebot',
       'mittente': 'Absender',
       'destinatario': 'Empfänger',
       'colli_titolo': 'Packstücke',
@@ -2601,7 +2598,6 @@ class Testi {
       'ultime_spedizioni': 'Letzte Sendungen',
       // nota 434 V50 V33: box e card della home
       'il_tuo_credito': 'Ihr Guthaben',
-      'le_tue_fatture': 'Ihre Rechnungen',
       'home_da': 'Von',
       'home_a': 'An',
       'misure_sicuro': 'Stimmen die Maße? Dieser Karton hat ein Volumengewicht von {kg} kg',
@@ -2711,7 +2707,6 @@ class Testi {
       'errore_chiave_non_valida': 'Zugang abgelaufen: bitte erneut anmelden',
       'errore_servizio_non_disponibile': 'Dienst nicht verfügbar, bitte erneut versuchen',
       'errore_rete': 'Keine Verbindung: prüfen Sie das Internet und versuchen Sie es erneut',
-      'nav_nuova': 'Neu', // nota 434 V20
       'profilo': 'Profil', // nota 434 V20
       'fatture_da_pagare_titolo': 'Offene Rechnungen', // nota 434 V20
       'ingresso_titolo': 'Versand in Italien und weltweit', // nota 434 V20
