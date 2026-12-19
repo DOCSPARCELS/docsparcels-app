@@ -171,6 +171,7 @@ class Testi {
       'nessuna_nazione': 'Nessuna nazione trovata',
       'documenti': 'Documenti',
       'in_lavorazione': 'In lavorazione',
+      'in_richiesta': 'In richiesta', // nota 652: come il sito
       'merce': 'Merce',
       'collo': 'Collo',
       'peso_kg': 'Peso (kg)',
@@ -268,7 +269,7 @@ class Testi {
       'assicurazione_costo': "Costa il {percentuale} del valore, minimo {minimo}. Lascia vuoto se non vuoi l'assicurazione.",
       'elim_conferma_riserva': "Vuoi chiedere l'eliminazione di questa spedizione? La conferma l'agenzia.",
       'elim_richiesta_inviata_riserva': "Richiesta inviata: l'agenzia eliminerà la spedizione e ti avviserà.",
-      'elim_richiesta_aperta_riserva': 'Eliminazione richiesta',
+      'stato_richiesta_elim': 'Richiesta eliminazione', // nota 652
       'copiato': 'Copiato',
       'apri_mappa': 'Apri la mappa',
       'fattura': 'Fattura',
@@ -747,6 +748,7 @@ class Testi {
       'nessuna_nazione': 'No country found',
       'documenti': 'Documents',
       'in_lavorazione': 'Processing',
+      'in_richiesta': 'Requested', // nota 652: come il sito
       'merce': 'Goods',
       'collo': 'Package',
       'peso_kg': 'Weight (kg)',
@@ -833,7 +835,7 @@ class Testi {
       'assicurazione_costo': 'It costs {percentuale} of the value, minimum {minimo}. Leave empty if you do not want insurance.',
       'elim_conferma_riserva': 'Do you want to ask for this shipment to be deleted? The agency will confirm.',
       'elim_richiesta_inviata_riserva': 'Request sent: the agency will delete the shipment and let you know.',
-      'elim_richiesta_aperta_riserva': 'Deletion requested',
+      'stato_richiesta_elim': 'Deletion requested', // nota 652
       'copiato': 'Copied',
       'apri_mappa': 'Open the map',
       'fattura': 'Invoice',
@@ -1312,6 +1314,7 @@ class Testi {
       'nessuna_nazione': 'Ningún país encontrado',
       'documenti': 'Documentos',
       'in_lavorazione': 'En preparación',
+      'in_richiesta': 'Solicitada', // nota 652: come il sito
       'merce': 'Mercancía',
       'collo': 'Bulto',
       'peso_kg': 'Peso (kg)',
@@ -1398,7 +1401,7 @@ class Testi {
       'assicurazione_costo': 'Cuesta el {percentuale} del valor, mínimo {minimo}. Déjalo vacío si no quieres el seguro.',
       'elim_conferma_riserva': '¿Quieres pedir la eliminación de este envío? La agencia la confirmará.',
       'elim_richiesta_inviata_riserva': 'Solicitud enviada: la agencia eliminará el envío y te avisará.',
-      'elim_richiesta_aperta_riserva': 'Eliminación solicitada',
+      'stato_richiesta_elim': 'Eliminación solicitada', // nota 652
       'copiato': 'Copiado',
       'apri_mappa': 'Abrir el mapa',
       'fattura': 'Factura',
@@ -1877,6 +1880,7 @@ class Testi {
       'nessuna_nazione': 'Aucun pays trouvé',
       'documenti': 'Documents',
       'in_lavorazione': 'En préparation',
+      'in_richiesta': 'Demandé', // nota 652: come il sito
       'merce': 'Marchandise',
       'collo': 'Colis',
       'peso_kg': 'Poids (kg)',
@@ -1963,7 +1967,7 @@ class Testi {
       'assicurazione_costo': "Elle coûte {percentuale} de la valeur, minimum {minimo}. Laissez vide si vous ne souhaitez pas d'assurance.",
       'elim_conferma_riserva': "Voulez-vous demander la suppression de cet envoi ? L'agence la confirmera.",
       'elim_richiesta_inviata_riserva': "Demande envoyée : l'agence supprimera l'envoi et vous préviendra.",
-      'elim_richiesta_aperta_riserva': 'Suppression demandée',
+      'stato_richiesta_elim': 'Suppression demandée', // nota 652
       'copiato': 'Copié',
       'apri_mappa': 'Ouvrir la carte',
       'fattura': 'Facture',
@@ -2442,6 +2446,7 @@ class Testi {
       'nessuna_nazione': 'Kein Land gefunden',
       'documenti': 'Dokumente',
       'in_lavorazione': 'In Bearbeitung',
+      'in_richiesta': 'Angefragt', // nota 652: come il sito
       'merce': 'Ware',
       'collo': 'Packstück',
       'peso_kg': 'Gewicht (kg)',
@@ -2528,7 +2533,7 @@ class Testi {
       'assicurazione_costo': 'Sie kostet {percentuale} des Werts, mindestens {minimo}. Lassen Sie das Feld leer, wenn Sie keine Versicherung möchten.',
       'elim_conferma_riserva': 'Möchten Sie die Löschung dieser Sendung beantragen? Die Agentur bestätigt sie.',
       'elim_richiesta_inviata_riserva': 'Anfrage gesendet: die Agentur löscht die Sendung und benachrichtigt Sie.',
-      'elim_richiesta_aperta_riserva': 'Löschung beantragt',
+      'stato_richiesta_elim': 'Löschung beantragt', // nota 652
       'copiato': 'Kopiert',
       'apri_mappa': 'Karte öffnen',
       'fattura': 'Rechnung',

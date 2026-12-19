@@ -654,7 +654,7 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
   /// Nota 373 V17: colori dello stato piu' scuri nel tema chiaro (sul bianco erano troppo chiari)
   Color _scuro(Color c) => context.temaScuro ? c : (Color.lerp(c, Colors.black, 0.35) ?? c);
 
-  /// Richieste inviate e spedizioni da pagare: «In lavorazione» in arancio a destra (nota 373 V5).
+  /// Richieste inviate («In richiesta», nota 652) e spedizioni da pagare («In lavorazione», nota 373 V5), in arancio.
   /// Nota 390: le bozze mai inviate non sono «in lavorazione» ma «Bozza», in grigio.
   static bool _inLavorazione(Map<String, dynamic> r) => r['da_pagare'] == true || '${r['tipo']}' == 'richiesta';
 
@@ -690,30 +690,31 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
     final esito = await eliminaSpedizione(context, numero, azione, _testiElim);
     if (esito == EsitoEliminazione.eliminata) return true;
     if (esito == EsitoEliminazione.richiestaInviata && mounted) {
-      // La spedizione resta: non scorre piu' e mostra «richiesta in corso» finche' l'assistenza non la elimina
-      setState(() {
-        r['elimina'] = null;
-        r['eliminazione_richiesta'] = true;
-      });
+      // La spedizione resta: non scorre piu' e lo stato e' «Richiesta eliminazione» (nota 652)
+      setState(() => segnaRichiestaEliminazione(r));
     }
     return false;
   }
 
   /// Nota 434 V50 V35: card come card_le_mie_spedizioni.png. In alto data, MOS a gruppi e stato
   /// (colore del codice di tracking del gestionale, campo 'colore'); al centro Da e A; in basso
-  /// servizio ▪ vettore e importo. Restano il riquadro della richiesta di eliminazione e il «Paga».
+  /// servizio ▪ vettore e importo. Resta il «Paga».
   Widget _riga(Testi t, Map<String, dynamic> r) {
     final lavorazione = _inLavorazione(r);
     final bozza = _bozza(r);
     final totale = r['totale'] as num?;
     // Nota 510 V8: in Da confermare dello staff lo stato e' la provenienza (Dal modulo, Incompleta)
     final provenienza = r['provenienza'] as String?;
-    final stato = provenienza ?? (lavorazione
-        ? t.t('in_lavorazione')
-        : bozza
-            ? t.t('stato_bozza')
-            : '${r['stato'] ?? ''}'.trim());
-    final coloreStato = (lavorazione || bozza || provenienza != null)
+    // Nota 652: stessi stati del sito, «Richiesta eliminazione» e «In richiesta»; da pagare resta «In lavorazione»
+    final eliminazione = r['eliminazione_richiesta'] == true;
+    final stato = provenienza ?? (eliminazione
+        ? statoRichiestaEliminazione(t, _testiElim)
+        : lavorazione
+            ? t.t('${r['tipo']}' == 'richiesta' ? 'in_richiesta' : 'in_lavorazione')
+            : bozza
+                ? t.t('stato_bozza')
+                : '${r['stato'] ?? ''}'.trim());
+    final coloreStato = (eliminazione || lavorazione || bozza || provenienza != null)
         ? _scuro(_arancio)
         : spedizioniColore(r['colore']) ?? (r['consegnata'] == true ? Stile.verdeTesto : spedizioniTenue(context));
     String pulito(dynamic v) => Api.nomeProprio(v == null ? '' : '$v'.trim());
@@ -771,11 +772,6 @@ class _SchermataLeMieSpedizioniState extends State<SchermataLeMieSpedizioni> wit
                 Text(SchermataProfiloState.euro(totale, t.lingua),
                     style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w700, fontSize: 15)),
             ]),
-          ],
-          // Nota 406: richiesta di eliminazione aperta, come il sito; sparisce quando l'assistenza elimina
-          if (r['eliminazione_richiesta'] == true) ...[
-            const SizedBox(height: 8),
-            RiquadroEliminazioneRichiesta(testo: '${_testiElim['elim_richiesta_aperta'] ?? ''}'),
           ],
           if (r['da_pagare'] == true && r['pagamento'] != null) ...[
             const SizedBox(height: 8),

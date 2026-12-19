@@ -376,10 +376,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     }
     if (esito == EsitoEliminazione.richiestaInviata) {
       _cambiata = true;
-      setState(() {
-        s['elimina'] = null;
-        s['eliminazione_richiesta'] = true;
-      });
+      setState(() => segnaRichiestaEliminazione(s));
     }
   }
 
@@ -392,7 +389,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
 
   /// Nota 434 V50 V35: come dettaglio_spedizione_V5.png. Card con data e stato + Da e A, card dei dati,
   /// pulsanti Invia / Etichetta / Elimina su una riga, tracciamento in fondo. Le parti che c'erano gia'
-  /// (Paga, richiesta di eliminazione, punti, ritiro, altri documenti) restano, nello stesso stile.
+  /// (Paga, punti, ritiro, altri documenti) restano, nello stesso stile.
   Widget _contenuto(Testi t) {
     final s = _sped ?? {};
     final elimina = !widget.vecchia && s['elimina'] != null && s['eliminazione_richiesta'] != true;
@@ -452,12 +449,6 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        // Nota 434 V4: richiesta di eliminazione gia' partita (dalla lista o da qui)
-        if (s['eliminazione_richiesta'] == true)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: RiquadroEliminazioneRichiesta(testo: '${testiElim['elim_richiesta_aperta'] ?? ''}'),
-          ),
         // Nota 434 V6: «Paga» anche qui, non solo nell'elenco
         if (_daPagare != null)
           Padding(
@@ -489,6 +480,12 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
           // Nota 434 V50 V40 V2: niente stato in alto (sotto c'e' gia' il tracciamento)
           // Nota 530 V2: data a sinistra e MOS a gruppi al centro
           fascia: SpedizioniFascia(data: '${s['data'] ?? ''}', numero: _mosGruppi(widget.id)),
+          // Nota 652: «Richiesta eliminazione» come nelle card degli elenchi, finche' l'ufficio non decide
+          piede: s['eliminazione_richiesta'] == true
+              ? SpedizioniStato(
+                  stato: statoRichiestaEliminazione(t, testiElim),
+                  colore: context.temaScuro ? const Color(0xFFFF9800) : const Color(0xFFB36A00))
+              : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

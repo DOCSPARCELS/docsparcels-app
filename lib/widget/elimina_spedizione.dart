@@ -93,28 +93,16 @@ Future<void> avvisoEliminazione(BuildContext context, String testo) => showDialo
       ),
     );
 
-/// Riquadro rosso «Eliminazione richiesta»: sparisce quando l'assistenza elimina la spedizione.
-class RiquadroEliminazioneRichiesta extends StatelessWidget {
-  const RiquadroEliminazioneRichiesta({super.key, required this.testo});
-
-  final String testo;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-            color: Stile.rosso.withValues(alpha: 0.08), border: Border.all(color: Stile.rosso), borderRadius: Stile.angoli),
-        child: Row(children: [
-          const Icon(Icons.delete_outline, color: Stile.rosso, size: 16),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(_testo(testo, Testi.di(context).t('elim_richiesta_aperta_riserva')),
-                style: const TextStyle(color: Stile.rosso, fontSize: 12, fontWeight: FontWeight.w600)),
-          ),
-        ]),
-      );
+/// Nota 652: richiesta partita. La riga prende subito lo stato «Richiesta eliminazione» in arancione,
+/// lo stesso che poi manda il server, finche' l'ufficio non la accetta o la rifiuta.
+void segnaRichiestaEliminazione(Map<String, dynamic> riga) {
+  riga['elimina'] = null;
+  riga['eliminazione_richiesta'] = true;
 }
+
+/// Nota 652: scritta dello stato, dal server (testi_eliminazione) o dell'app.
+String statoRichiestaEliminazione(Testi t, Map<dynamic, dynamic> testi) =>
+    _testo(testi['stato_richiesta_elim'], t.t('stato_richiesta_elim'));
 
 /// Sfondo rosso dello scorrimento verso sinistra.
 Widget sfondoElimina(BuildContext context) => Container(

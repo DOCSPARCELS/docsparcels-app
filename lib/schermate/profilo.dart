@@ -669,7 +669,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   /// Nota 434 V4: eliminare scorrendo anche dalla home, con le stesse regole e funzioni della lista
   Widget _scorrevole(Map<String, dynamic> riga) {
     final card = _UltimaSpedizione(riga: riga, apri: _apri,
-        testoRichiesta: '${_testiElim['elim_richiesta_aperta'] ?? ''}');
+        statoEliminazione: statoRichiestaEliminazione(Testi.di(context), _testiElim));
     final azione = riga['da_pagare'] == true ? null : riga['elimina'] as String?;
     if (azione == null || riga['id'] is! int) return card;
     return Dismissible(
@@ -679,11 +679,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       confirmDismiss: (_) async {
         final esito = await eliminaSpedizione(context, riga['id'] as int, azione, _testiElim);
         if (esito == EsitoEliminazione.richiestaInviata && mounted) {
-          // resta in elenco col riquadro rosso, e non scorre piu'
-          setState(() {
-            riga['elimina'] = null;
-            riga['eliminazione_richiesta'] = true;
-          });
+          // resta in elenco con lo stato «Richiesta eliminazione» (nota 652), e non scorre piu'
+          setState(() => segnaRichiestaEliminazione(riga));
         }
         return esito == EsitoEliminazione.eliminata;
       },
@@ -712,13 +709,13 @@ class ColoriHome {
 /// MOS a gruppi al centro (senza la parola «MOS»), stato a destra solo scritto; sotto Da, A e Servizio.
 /// Si apre toccando la card.
 class _UltimaSpedizione extends StatelessWidget {
-  const _UltimaSpedizione({required this.riga, required this.apri, this.testoRichiesta = ''});
+  const _UltimaSpedizione({required this.riga, required this.apri, this.statoEliminazione = ''});
 
   final Map<String, dynamic> riga;
   final Future<void> Function(Widget) apri;
 
-  /// Nota 434 V4: testo del riquadro rosso «Eliminazione richiesta»
-  final String testoRichiesta;
+  /// Nota 652: scritta dello stato «Richiesta eliminazione»
+  final String statoEliminazione;
 
   static const _arancio = Color(0xFFFF9800);
 
@@ -731,11 +728,17 @@ class _UltimaSpedizione extends StatelessWidget {
     final id = riga['id'] as int?;
     final tipo = '${riga['tipo']}';
     final lavorazione = riga['da_pagare'] == true || tipo == 'richiesta';
-    final stato = lavorazione ? t.t('in_lavorazione') : '${riga['stato'] ?? ''}'.trim();
+    // Nota 652: stessi stati del sito, «Richiesta eliminazione» e «In richiesta»; da pagare resta «In lavorazione»
+    final eliminazione = riga['eliminazione_richiesta'] == true;
+    final stato = eliminazione
+        ? statoEliminazione
+        : lavorazione
+            ? t.t(tipo == 'richiesta' ? 'in_richiesta' : 'in_lavorazione')
+            : '${riga['stato'] ?? ''}'.trim();
     // Nota 434 V50 V35: lo stato ha il colore del codice di tracking del gestionale (lo manda il server);
     // senza colore restano il verde (consegnata) e il blu di prima
     final daServer = _coloreServer(riga['colore']);
-    final coloreStato = lavorazione
+    final coloreStato = eliminazione || lavorazione
         ? _arancio
         : daServer ??
             (riga['consegnata'] == true ? ColoriHome.verde(context) : ColoriHome.blu(context));
@@ -818,12 +821,6 @@ class _UltimaSpedizione extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
                 child: Text(spedizioniPrimoCollo(riga, t.lingua)!, style: TextStyle(fontSize: 12, color: testo)), // nota 641 V2
-              ),
-            // Nota 434 V4: richiesta di eliminazione in corso, come nella lista e nella scheda
-            if (riga['eliminazione_richiesta'] == true)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-                child: RiquadroEliminazioneRichiesta(testo: testoRichiesta),
               ),
             // Nota 434 V50 V40 V2: stato in fondo, su tutta la larghezza (V47 V4: senza la riga sopra),
             // centrato e in grassetto nel colore del codice di tracciamento del gestionale
