@@ -12,9 +12,12 @@ import '../schermate/profilo.dart';
 import '../servizi/api.dart';
 import '../servizi/notifiche.dart';
 import '../stile.dart';
+import '../widget/icona_ritiro.dart';
 import '../widget/scelta_tema.dart';
+import 'assistente.dart';
 import 'blocco_staff.dart';
 import 'per_cliente.dart';
+import 'ritiri_staff.dart';
 import 'testi_admin.dart';
 
 /// Nota 510 V3, rifatta con la nota 510 V9: la home di admin e operatori e' la home dei clienti
@@ -26,10 +29,9 @@ class SchermataHomeStaff extends StatelessWidget {
   Widget build(BuildContext context) => const SchermataProfilo(staff: true);
 }
 
-/// Dati della home dello staff: permessi (con le card), numero Da confermare, ultime spedizioni.
+/// Dati della home dello staff: permessi (con le card) e ultime spedizioni.
 typedef DatiHomeStaff = ({
   Map<String, dynamic> permessi,
-  Map<String, dynamic>? daConfermare,
   List<Map<String, dynamic>> ultime,
 });
 
@@ -51,6 +53,9 @@ class HomeStaff {
   /// niente «Spedisci» dal preventivo o dalla scheda del contatto (il server rifiuta comunque)
   static bool puoSpedire = true;
 
+  /// Nota 641: icona dell'Assistente (interruttore «AI» dell'utente)
+  static bool assistente = false;
+
   /// Nota 617 V3: Modifica e Salva del form contatto del gestionale
   static bool modificaContatti = false;
 
@@ -63,6 +68,7 @@ class HomeStaff {
     generaSubito = permessi['genera_subito'] == true;
     puoSpedire = permessi['puo_spedire'] != false;
     modificaContatti = permessi['modifica_contatti'] == true;
+    assistente = permessi['assistente'] == true;
     // le letture facoltative non fermano la home (solo la chiave non valida riporta all'entrata)
     Future<Map<String, dynamic>?> facoltativa(Future<Map<String, dynamic>> chiamata) async {
       try {
@@ -73,17 +79,16 @@ class HomeStaff {
       }
     }
 
-    final letture = await Future.wait<Map<String, dynamic>?>([
-      card['da_confermare'] == true ? facoltativa(Api.adminDaConfermare()) : Future.value(null),
-      card['spedizioni'] == true ? facoltativa(Api.leMieSpedizioni()) : Future.value(null),
-    ]);
-    final ultime = ((letture[1]?['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>().take(5).toList();
-    return (permessi: permessi, daConfermare: letture[0], ultime: ultime);
+    // Nota 645: la card «Incomplete» col suo conteggio non c'e' piu', e' uno dei pulsanti
+    final elenco = card['spedizioni'] == true ? await facoltativa(Api.leMieSpedizioni()) : null;
+    final ultime = ((elenco?['spedizioni'] as List?) ?? []).cast<Map<String, dynamic>>().take(5).toList();
+    return (permessi: permessi, ultime: ultime);
   }
 
-  /// I quattro pulsanti verdi della home, come quelli dei clienti, secondo i permessi del gestionale.
+  /// I pulsanti verdi della home, come quelli dei clienti, secondo i permessi del gestionale.
   /// Nota 623: due righe da due, Nuova spedizione | Calcola preventivo e Spedizioni | Preventivi;
-  /// Contatti resta solo nel menu in basso
+  /// Contatti resta solo nel menu in basso.
+  /// Nota 645: terza riga, Incomplete | Ritiri (al posto della card larga «Incomplete»)
   static List<(Widget, String, Widget)> voci(Map<String, dynamic> card) => [
         if (card['nuova_spedizione'] == true)
           (const Icon(Symbols.package_2) as Widget, TestiAdmin.t('nuova_spedizione'), nuovaSpedizione()),
@@ -93,6 +98,11 @@ class HomeStaff {
               const SchermataLeMieSpedizioni(modo: ModoElenco.spedizioni) as Widget),
         if (card['preventivo'] == true)
           (const Icon(Symbols.request_quote), TestiAdmin.t('preventivi'), const SchermataPreventiviStaff() as Widget),
+        if (card['da_confermare'] == true)
+          (const Icon(Symbols.pending_actions), TestiAdmin.t('da_confermare'),
+              const SchermataLeMieSpedizioni(modo: ModoElenco.daConfermare) as Widget),
+        if (card['ritiri'] == true)
+          (const IconaRitiro(size: 20), TestiAdmin.t('ritiri'), const SchermataRitiriStaff() as Widget),
       ];
 
   // Le sezioni dei passi successivi della nota 510 V8: finche' non ci sono, «In arrivo»
@@ -187,6 +197,7 @@ Future<void> esciStaff(BuildContext context, {bool conferma = true}) async {
     if (si != true) return;
   }
   BloccoStaff.disattiva();
+  ConversazioneAssistente.azzera();
   await Api.esci();
   if (!context.mounted) return;
   Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const SchermataEntrata()), (_) => false);

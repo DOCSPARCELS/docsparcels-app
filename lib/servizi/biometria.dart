@@ -39,11 +39,12 @@ class Biometria {
 
   /// Chiede lo sblocco, con i testi della finestra nella lingua dell'app. Ritorna true se riuscito;
   /// se non riesce per un errore, il motivo resta in [ultimoErrore].
-  static Future<bool> sblocca(Testi testi) async {
+  /// [motivo]: il testo della finestra, se non e' quello per entrare nell'app (nota 641: i costi).
+  static Future<bool> sblocca(Testi testi, {String? motivo}) async {
     ultimoErrore = null;
     try {
       return await _auth.authenticate(
-        localizedReason: testi.t('motivo_sblocco'),
+        localizedReason: motivo ?? testi.t('motivo_sblocco'),
         biometricOnly: true,
         authMessages: [
           AndroidAuthMessages(

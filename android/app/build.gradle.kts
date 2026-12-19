@@ -75,3 +75,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Nota 643: misura della scatola con la realta' aumentata
+    implementation("com.google.ar:core:1.52.0")
+}

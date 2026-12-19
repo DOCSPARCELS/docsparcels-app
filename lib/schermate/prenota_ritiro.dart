@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../admin/per_cliente.dart' show SchermataSceltaCliente;
+import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
@@ -19,7 +21,11 @@ import 'nuova_spedizione.dart' show SceltaRubrica, SchermataNuovaSpedizione;
 /// orari, punto di ritiro e colli. Il ritiro nasce «Da prenotare» (o si prenota da solo
 /// se il cliente ha l'autoritiro, come sul sito).
 class SchermataPrenotaRitiro extends StatefulWidget {
-  const SchermataPrenotaRitiro({super.key});
+  const SchermataPrenotaRitiro({super.key, this.vettoriStaff});
+
+  /// Nota 645: aperta dalla sezione Ritiri dello staff (per il cliente scelto in [Api.perCliente]).
+  /// I corrieri sono quelli del form del ritiro del gestionale e il ritiro nasce «Da prenotare»
+  final List<String>? vettoriStaff;
 
   @override
   State<SchermataPrenotaRitiro> createState() => _SchermataPrenotaRitiroState();
@@ -175,7 +181,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       _nazioni = r[1] as List<Map<String, dynamic>>;
       _tipologie = ((dati['tipologie'] as List?) ?? []).cast<Map<String, dynamic>>();
       _imballaggi = ((dati['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>();
-      _vettori = ((dati['vettori_ritiro'] as List?) ?? []).map((v) => '$v').toList();
+      _vettori = widget.vettoriStaff ?? ((dati['vettori_ritiro'] as List?) ?? []).map((v) => '$v').toList();
       _primoGiorno = '${dati['prima_data_spedizione'] ?? ''}';
       _festivi = ((dati['festivi'] as List?) ?? []).map((g) => '$g').toSet();
       _giorno = _primoGiorno!.isEmpty ? null : _primoGiorno;
@@ -274,14 +280,17 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
     if (!mounted) return;
     // nota 434 V27: con UPS (oggi non si puo' scegliere) lo stesso avviso del ritiro a pagamento;
     // con «Annulla» il ritiro nasce «Da prenotare», senza prenotazione
-    final confermaUps = _vettore == 'UPS' ? await confermaRitiroUps(context) : true;
+    // nota 645: lo staff qui lo salva soltanto, l'avviso UPS arriva con «Prenota»
+    final staff = widget.vettoriStaff != null;
+    final confermaUps = _vettore == 'UPS' && !staff ? await confermaRitiroUps(context) : true;
     if (!mounted) return;
     setState(() {
       _invio = true;
       _errore = null;
     });
     try {
-      final r = await Api.prenotaRitiro({
+      final r = await (staff ? Api.nuovoRitiroStaff : Api.prenotaRitiro)({
+        if (staff) 'codice_cliente': Api.perCliente == SchermataSceltaCliente.codiceOccasionale ? '' : Api.perCliente,
         'conferma_ups': confermaUps,
         'mitt_societa': _societa.text.trim(),
         'mitt_contatto': _contatto.text.trim(),
@@ -475,7 +484,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
   Widget build(BuildContext context) {
     final t = _t;
     return Scaffold(
-      appBar: barraApp(context, titolo: t.t('prenota_ritiro')),
+      appBar: barraApp(context, titolo: widget.vettoriStaff != null ? TestiAdmin.t('nuovo_ritiro') : t.t('prenota_ritiro')),
       body: SafeArea(
         child: _attesa
             ? const Center(child: CircularProgressIndicator())
@@ -656,7 +665,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                     child: _invio
                         ? const SizedBox(
                             width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text(t.t('chiedi_ritiro')),
+                        : Text(widget.vettoriStaff != null ? TestiAdmin.t('salva_ritiro') : t.t('chiedi_ritiro')),
                   ),
                 ]),
               ),

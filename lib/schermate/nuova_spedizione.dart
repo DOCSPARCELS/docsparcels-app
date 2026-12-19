@@ -25,6 +25,7 @@ import '../widget/accordo_cap_citta.dart';
 import '../widget/campo_cap.dart';
 import '../widget/codice_contatto.dart';
 import '../widget/indirizzo_google.dart';
+import '../widget/misura_scatola.dart';
 import '../widget/pulisci_campi.dart';
 import '../widget/sezione_dogana.dart';
 import '../widget/avvisi_ritiro.dart';
@@ -1996,6 +1997,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               Expanded(
                   child: Text('${t.t('collo')} ${i + 1}',
                       style: TextStyle(color: context.colori.testo, fontWeight: FontWeight.w600, fontSize: 16))),
+              // Nota 643: misure con la fotocamera; restano correggibili nelle caselle, il peso si scrive
+              PulsanteMisura(
+                onMisure: (m) => setState(() {
+                  _colli[i].lunghezza.text = '${m.lunghezza}';
+                  _colli[i].larghezza.text = '${m.larghezza}';
+                  _colli[i].altezza.text = '${m.altezza}';
+                }),
+              ),
               if (_colli.length > 1)
                 IconButton(
                   tooltip: t.t('togli_collo'),

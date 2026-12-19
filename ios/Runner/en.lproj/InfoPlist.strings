@@ -1,3 +1,5 @@
-/* Nota 434 V28 */
-"NSCameraUsageDescription" = "To scan the QR code or barcode of your shipment and to take your profile photo.";
-"NSPhotoLibraryUsageDescription" = "To choose your profile photo.";
+/* Nota 434 V28, note 641 e 643 */
+"NSCameraUsageDescription" = "To scan the QR code or barcode of your shipment, measure the box, photograph an address and take your profile photo.";
+"NSPhotoLibraryUsageDescription" = "To choose your profile photo or a photo to attach.";
+"NSMicrophoneUsageDescription" = "To talk to the Assistant while holding the microphone button.";
+"NSSpeechRecognitionUsageDescription" = "To turn what you say to the Assistant into text.";

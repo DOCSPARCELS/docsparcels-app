@@ -460,6 +460,37 @@ class Api {
   static Future<Map<String, dynamic>> prenotaRitiro(Map<String, dynamic> dati) async =>
       _postCorpo('/cliente/api/ritiri', dati, tempo: const Duration(seconds: 60));
 
+  /// Nota 645 (staff): i ritiri della sezione Ritiri del gestionale. [quando]: oggi, domani,
+  /// da_prenotare, tutti. {ritiri, pagina, pagine, totale, puo_prenotare, vettori}
+  static Future<Map<String, dynamic>> ritiriStaff(String quando, {int pagina = 1}) async =>
+      ((await _getCorpo('/app/api/admin/ritiri?quando=$quando&page=$pagina'))['data'] as Map<String, dynamic>?) ?? {};
+
+  static Future<Map<String, dynamic>> ritiroStaff(int id) async =>
+      ((await _getCorpo('/app/api/admin/ritiri/$id'))['data'] as Map<String, dynamic>?) ?? {};
+
+  /// Nota 645 (staff): nuovo ritiro «Da prenotare». Ritorna {ritiro, messaggio}
+  static Future<Map<String, dynamic>> nuovoRitiroStaff(Map<String, dynamic> dati) async =>
+      ((await _postCorpo('/app/api/admin/ritiri', dati, tempo: const Duration(seconds: 60)))['data'] as Map<String, dynamic>?) ?? {};
+
+  /// Nota 645 (staff): «Prenota ritiro» del gestionale; il corriere puo' metterci un po'.
+  /// Ritorna {ritiro, prenotazione, messaggio}
+  static Future<Map<String, dynamic>> prenotaRitiroStaff(int id) async =>
+      ((await _postCorpo('/app/api/admin/ritiri/$id/prenota', {}, tempo: const Duration(seconds: 120)))['data']
+          as Map<String, dynamic>?) ??
+      {};
+
+  /// Nota 641 (staff): un messaggio all'Assistente, o il Sì / No alla card. [dati]: conversazione, turno,
+  /// testo, allegati, azione, conferma. Ritorna {conversazione, turno, testo, scheda, chiedi, errore}.
+  /// L'Assistente puo' lavorare anche un paio di minuti.
+  static Future<Map<String, dynamic>> assistente(Map<String, dynamic> dati) async =>
+      ((await _postCorpo('/app/api/admin/assistente', dati, tempo: const Duration(seconds: 180)))['data']
+          as Map<String, dynamic>?) ??
+      {};
+
+  /// Nota 641: la risposta di un messaggio gia' mandato, se la connessione e' caduta ({in_corso: true} se lavora ancora)
+  static Future<Map<String, dynamic>> assistenteRisposta(int conversazione, String turno) async =>
+      ((await _getCorpo('/app/api/admin/assistente/$conversazione/$turno'))['data'] as Map<String, dynamic>?) ?? {};
+
   /// Nota 434 V26: Si' all'avviso UPS dopo l'invio. Stessa rotta del sito (prenota_ritiro con
   /// conferma_ups): il server prenota coi dati del ritiro gia' salvati sulla spedizione.
   static Future<Map<String, dynamic>> confermaRitiroUps(int spedizioneId) async =>

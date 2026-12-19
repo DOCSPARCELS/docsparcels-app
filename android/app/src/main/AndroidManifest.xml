@@ -6,6 +6,13 @@
          Google Play li rifiuta. Le foto del profilo usano il selettore di sistema (image_picker). -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
+    <!-- Note 641 e 643: microfono dell'Assistente e fotocamera per misurare la scatola. Niente di questo
+         e' obbligatorio: l'app si installa anche sui telefoni che non li hanno. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -34,6 +41,8 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <!-- Nota 643: realta' aumentata facoltativa (Google Play Services for AR) -->
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
@@ -56,6 +65,13 @@
         <intent>
             <action android:name="android.intent.action.DIAL"/>
             <data android:scheme="tel"/>
+        </intent>
+        <!-- Nota 641: ascolto e lettura con i servizi del telefono -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
     </queries>
 </manifest>

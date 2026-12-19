@@ -1,3 +1,5 @@
-/* Nota 434 V28 */
-"NSCameraUsageDescription" = "Um den QR-Code oder Barcode der Sendung zu lesen und Ihr Profilfoto aufzunehmen.";
-"NSPhotoLibraryUsageDescription" = "Um Ihr Profilfoto auszuwählen.";
+/* Nota 434 V28, note 641 e 643 */
+"NSCameraUsageDescription" = "Um den QR-Code oder Barcode der Sendung zu lesen, das Paket zu messen, eine Adresse zu fotografieren und Ihr Profilfoto aufzunehmen.";
+"NSPhotoLibraryUsageDescription" = "Um Ihr Profilfoto oder ein Foto zum Anhängen auszuwählen.";
+"NSMicrophoneUsageDescription" = "Um mit dem Assistenten zu sprechen, während Sie das Mikrofon gedrückt halten.";
+"NSSpeechRecognitionUsageDescription" = "Um das, was Sie dem Assistenten sagen, in Text umzuwandeln.";

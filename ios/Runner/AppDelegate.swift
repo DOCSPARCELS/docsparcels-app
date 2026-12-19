@@ -12,5 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // Nota 643: misura della scatola con la fotocamera
+    if let registro = engineBridge.pluginRegistry.registrar(forPlugin: "MisuraScatola") {
+      MisuraScatola.registra(registro)
+    }
   }
 }

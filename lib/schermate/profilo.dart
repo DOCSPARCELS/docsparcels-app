@@ -24,6 +24,7 @@ import '../widget/striscia_servizio.dart';
 import '../widget/spedizioni_card.dart' show spedizioniPrimoCollo;
 import '../widget/elimina_spedizione.dart';
 import '../widget/menu_ospite.dart';
+import '../admin/assistente.dart';
 import '../admin/home_staff.dart';
 import '../admin/notifiche_staff.dart';
 import '../admin/testi_admin.dart';
@@ -62,7 +63,6 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   bool _attesa = true;
 
   /// Nota 510 V9: numeri del box Da confermare dello staff
-  Map<String, dynamic>? _daConfermare;
 
   /// Card dello staff permesse dal gestionale (spedizioni, nuova_spedizione, contatti, fatture...)
   Map<String, dynamic> get _card => ((_io?['card'] as Map?) ?? {}).cast<String, dynamic>();
@@ -88,7 +88,6 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     if (!mounted) return;
     setState(() {
       _io = dati.permessi;
-      _daConfermare = dati.daConfermare;
       _ultime = dati.ultime;
     });
     // Nota 510 V8: il telefono dello staff riceve gli avvisi delle richieste da confermare.
@@ -399,7 +398,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
   /// Il box sotto i pulsanti: credito per i prepagati, altrimenti le fatture da pagare. Mai tutti e due,
   /// nessun collegamento dentro: toccandolo si apre la scheda Credito o Fatture
   Widget? _box(Testi t) {
-    if (widget.staff) return _boxStaff();
+    if (widget.staff) return null; // nota 645: «Incomplete» e' uno dei pulsanti
     const bianco = TextStyle(color: Colors.white);
     final tenue = bianco.copyWith(fontSize: 12, color: Colors.white.withValues(alpha: 0.85));
     Widget box(IconData icona, String titolo, Widget dato, VoidCallback onTap) => _verdeInRilievo(
@@ -441,38 +440,6 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
           () => _apri(_sezionePagamenti()));
     }
     return null;
-  }
-
-  /// Nota 510 V9: il box dello staff e' Da confermare, nello stesso riquadro del credito o delle fatture
-  Widget? _boxStaff() {
-    if (_card['da_confermare'] != true) return null;
-    const bianco = TextStyle(color: Colors.white);
-    final tenue = bianco.copyWith(fontSize: 12, color: Colors.white.withValues(alpha: 0.85));
-    final totale = (_daConfermare?['totale'] as num?)?.toInt();
-    final richieste = (_daConfermare?['richieste'] as num?)?.toInt() ?? 0;
-    final incomplete = (_daConfermare?['incomplete'] as num?)?.toInt() ?? 0;
-    return _verdeInRilievo(
-      altezza: 64,
-      lato: 14,
-      onTap: () => _apri(const SchermataLeMieSpedizioni(modo: ModoElenco.daConfermare)),
-      child: Row(children: [
-        const Icon(Symbols.pending_actions, color: Colors.white, size: 24),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(TestiAdmin.t('da_confermare'), style: tenue),
-            Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: totale == null ? '–  ' : '$totale  ', style: bianco.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
-                  TextSpan(
-                      text: '$richieste ${TestiAdmin.t('richieste_modulo')} · $incomplete ${TestiAdmin.t('incomplete')}',
-                      style: bianco.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
-                ]),
-                style: const TextStyle(height: 1.15)),
-          ]),
-        ),
-      ]),
-    );
   }
 
   /// Campo Traccia: trasparente, solo il bordo verde sotto; lente, scritta e QR bianchi
@@ -593,6 +560,11 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                   ),
                 ),
                 if (_conCampanella) const SizedBox(width: 24),
+                // Nota 641: l'Assistente, per chi ha l'interruttore «AI» acceso nella sezione Utenti
+                if (widget.staff && HomeStaff.assistente) ...[
+                  IconaAssistente(onTap: () => _apri(const SchermataAssistente())),
+                  const SizedBox(width: 20),
+                ],
                 // Nota 540: freccia di uscita anche nella home, con la conferma come nel profilo
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -628,12 +600,13 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
               ],
             ])
           else
-            for (var r = 0; r < 2; r++) ...[
+            // nota 645: lo staff ha anche la terza riga (Incomplete e Ritiri)
+            for (var r = 0; r * 2 < pulsanti.length; r++) ...[
               if (r > 0) const SizedBox(height: 14),
               Row(children: [
                 Expanded(child: pulsanti[r * 2]),
                 const SizedBox(width: 14),
-                Expanded(child: pulsanti[r * 2 + 1]),
+                Expanded(child: r * 2 + 1 < pulsanti.length ? pulsanti[r * 2 + 1] : const SizedBox.shrink()),
               ]),
             ],
         ]),

@@ -11,7 +11,12 @@
 		<key>NSFaceIDUsageDescription</key>
 		<string>Per entrare nell'app Doc's &amp; Parcels con Face ID invece della password.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Per scegliere la foto del tuo profilo in Doc's &amp; Parcels.</string>
+		<string>Per scegliere la foto del tuo profilo o una foto da allegare.</string>
+		<!-- Nota 641: voce dell'Assistente (staff) -->
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Per parlare con l'Assistente tenendo premuto il microfono.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>Per trasformare in testo quello che dici all'Assistente.</string>
 		<key>CFBundleLocalizations</key>
 		<array>
 			<string>it</string>
@@ -21,7 +26,7 @@
 			<string>de</string>
 		</array>
 		<key>NSCameraUsageDescription</key>
-		<string>Per leggere il QR o il codice a barre della spedizione e per scattare la foto del tuo profilo.</string>
+		<string>Per leggere il QR o il codice a barre della spedizione, misurare la scatola, fotografare un indirizzo e scattare la foto del tuo profilo.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>
