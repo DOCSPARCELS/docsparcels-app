@@ -171,6 +171,8 @@ class Api {
           headers: await _intestazioni(conChiave: false),
           body: jsonEncode({
             ...corpo,
+            // Nota 638 V2: come entra(), admin e operatori entrano anche con Google e Apple
+            'area_staff': true,
             'telefono': Platform.isIOS ? 'iPhone' : 'Android',
             'piattaforma': Platform.isIOS ? 'ios' : 'android',
             'versione': Config.versione,
@@ -180,7 +182,7 @@ class Api {
     await ArchivioChiave.salva(dati['chiave'] as String);
     await ArchivioChiave.salvaAccessoCon(percorso.contains('apple') ? 'apple' : 'google');
     final utente = (dati['utente'] as Map<String, dynamic>?) ?? {};
-    await ArchivioChiave.salvaRuolo('${utente['ruolo'] ?? ''}'); // nota 510 V3: sempre un cliente
+    await ArchivioChiave.salvaRuolo('${utente['ruolo'] ?? ''}');
     return utente;
   }
 

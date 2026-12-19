@@ -176,6 +176,13 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
         if (collegato != true) return;
       }
       if (!mounted) return;
+      // Nota 638 V2: admin e operatori vanno nell'area dello staff, come con la password
+      final staff = await ArchivioChiave.eStaff();
+      if (!mounted) return;
+      if (staff) {
+        await _entraStaff(testi);
+        return;
+      }
       await _proponiBiometria(testi);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SchermataProfilo()));
