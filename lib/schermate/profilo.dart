@@ -404,6 +404,9 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
         ),
       );
 
+  /// Nota 650: scritta dei pulsanti e del riquadro Fatture/credito, stessa grandezza (era 16)
+  static const _scrittaPulsanti = TextStyle(fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w400, color: Colors.white);
+
   /// Uno dei pulsanti verdi: icona sopra e scritta sotto, al centro (nota 641 V2). Sui telefoni stretti
   /// o con le scritte grandi del telefono si rimpicciolisce tutto insieme, senza tagliare le parole
   Widget _pulsanteVerde(Widget icona, String testo, VoidCallback onTap) => _verdeInRilievo(
@@ -417,7 +420,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
               const SizedBox(height: 2),
               Text(testo,
                   maxLines: 1,
-                  style: const TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w400, color: Colors.white)),
+                  style: _scrittaPulsanti),
             ]),
           ),
         ),
@@ -425,36 +428,26 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
 
   /// Il box sotto i pulsanti: credito per i prepagati, altrimenti le fatture da pagare. Mai tutti e due,
   /// nessun collegamento dentro: toccandolo si apre la scheda Credito o Fatture.
-  /// Nota 641 V2: senza icona e senza grassetto, l'importo poco piu' grande
+  /// Nota 650: tutto su una riga, «Fatture · 2 da pagare · € 186,40», senza icona e senza grassetto
   Widget? _box(Testi t) {
     if (widget.staff) return null; // nota 645: «Incomplete» e' uno dei pulsanti
-    const scritta = TextStyle(color: Colors.white, fontSize: 16, height: 1.2, fontWeight: FontWeight.w400);
-    final importo = scritta.copyWith(fontSize: 18);
-    Widget box(String titolo, InlineSpan dato, VoidCallback onTap) => _verdeInRilievo(
+    Widget box(List<String> parti, VoidCallback onTap) => _verdeInRilievo(
           lato: 14,
           onTap: onTap,
           child: Align(
             alignment: Alignment.centerLeft,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [Text(titolo, style: scritta), const SizedBox(height: 2), Text.rich(dato, style: scritta)]),
+              child: Text(parti.join(' · '), maxLines: 1, style: _scrittaPulsanti),
             ),
           ),
         );
     if (_credito?['attivo'] == true) {
-      return box(t.t('il_tuo_credito'), TextSpan(text: euro((_credito?['saldo'] as num?) ?? 0, t.lingua), style: importo),
-          () => _apri(_sezionePagamenti(scheda: 1)));
+      return box([t.t('credito'), euro((_credito?['saldo'] as num?) ?? 0, t.lingua)], () => _apri(_sezionePagamenti(scheda: 1)));
     }
     if (_haFatture) {
       return box(
-          t.t('fatture'),
-          TextSpan(children: [
-            TextSpan(text: '$_fattureDaPagare ${t.t('da_pagare').toLowerCase()}  '),
-            TextSpan(text: euro(_totaleDaPagare, t.lingua), style: importo),
-          ]),
+          [t.t('fatture'), '$_fattureDaPagare ${t.t('da_pagare').toLowerCase()}', euro(_totaleDaPagare, t.lingua)],
           () => _apri(_sezionePagamenti()));
     }
     return null;
@@ -575,8 +568,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                       backgroundColor: Stile.rosso,
                       textColor: Colors.white,
                       label: Text(numero > 99 ? '99+' : '$numero'),
-                      // nota 646 V2: il giallo della campanella a colori del gestionale
-                      child: const Icon(Symbols.notifications, color: Color(0xFFFFCC33), size: 26),
+                      // nota 650: solo il contorno giallo, vuota dentro
+                      child: const Icon(Symbols.notifications, color: Color(0xFFFFDC5D), fill: 0, size: 26),
                     ),
                   ),
                 ),
@@ -613,7 +606,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
           const SizedBox(height: 14),
           _campoTraccia(t),
           for (var r = 0; r < pulsanti.length; r += perRiga) ...[
-            const SizedBox(height: _spazio),
+            // nota 650: la prima riga un po' piu' staccata dalla riga verde di Traccia
+            SizedBox(height: r == 0 ? _spazio + 4 : _spazio),
             Row(children: [
               for (var i = r; i < r + perRiga; i++) ...[
                 if (i > r) const SizedBox(width: _spazio),

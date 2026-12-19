@@ -13,6 +13,7 @@ import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../widget/avviso_cellulare.dart';
 import '../stile.dart';
+import '../widget/calendario_ritiro.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
 import '../widget/riquadro_bonifico.dart';
@@ -202,7 +203,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   String? _primaData; // AAAA-MM-GG
   // Nota 436 V5: festivi (AAAA-MM-GG) che il giorno del ritiro non puo' avere, dal server
   Set<String> _festivi = {};
-  bool _giornoLavorativo(DateTime d) => d.weekday <= 5 && !_festivi.contains(_iso(d));
+  String? _ultimoRitiro; // nota 648 V3: ultimo giorno prenotabile, dal server
   static String _iso(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   String? get _dataSpedizione => _primaData;
@@ -271,6 +272,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _mitt.codiceRubrica = '${_dati['codice_cliente'] ?? ''}';
       _dest.nazione = _nazione('IT');
       _primaData = '${_dati['prima_data_spedizione'] ?? ''}';
+      _ultimoRitiro = '${_dati['ultima_data_ritiro'] ?? ''}';
       _festivi = ((_dati['festivi'] as List?) ?? []).map((g) => '$g').toSet();
       // Nota 452: orari e punto di ritiro della scheda del cliente, come nell'area admin
       // (una bozza ripresa li sovrascrive con i suoi, se li ha)
@@ -1438,6 +1440,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       final dati = await Api.datiNuovaSpedizione();
       final prima = '${dati['prima_data_spedizione'] ?? ''}';
       if (prima.length >= 10) _primaData = prima.substring(0, 10);
+      _ultimoRitiro = '${dati['ultima_data_ritiro'] ?? ''}';
     } catch (_) {}
     if (!mounted) return;
     final ritiroIndietro = _ritiro == true &&
@@ -2649,25 +2652,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   Future<void> _scegliData(void Function(String) imposta, String? attuale) async {
     // Nota 436 V2: il calendario parte sempre dal primo giorno utile del server
-    final primo = DateTime.tryParse(_primaData ?? '') ?? DateTime.now();
-    final ultimo = primo.add(const Duration(days: 60));
-    // Nota 434 V6: una data fuori dal calendario (es. ritiro passato in una bozza) non deve
-    // impedirgli di aprirsi: si parte dal primo giorno valido, mai sabato, domenica o festivo
-    var iniziale = DateTime.tryParse(attuale ?? '') ?? primo;
-    if (iniziale.isBefore(primo) || iniziale.isAfter(ultimo)) iniziale = primo;
-    while (!_giornoLavorativo(iniziale)) {
-      iniziale = iniziale.add(const Duration(days: 1));
-    }
-    final scelto = await showDatePicker(
-      context: context,
-      initialDate: iniziale,
-      firstDate: primo,
-      lastDate: ultimo.isBefore(iniziale) ? iniziale : ultimo,
-      selectableDayPredicate: _giornoLavorativo, // nota 436 V5: niente festivi
-    );
-    if (scelto == null) return;
-    final iso = '${scelto.year}-${scelto.month.toString().padLeft(2, '0')}-${scelto.day.toString().padLeft(2, '0')}';
-    setState(() => imposta(iso));
+    final scelto = await CalendarioRitiro.scegli(context,
+        primo: _primaData, ultimo: _ultimoRitiro, festivi: _festivi, attuale: attuale); // nota 648 V3
+    if (scelto == null || !mounted) return;
+    setState(() => imposta(scelto));
   }
 
   Future<void> _scegliOra(String chiave) async {

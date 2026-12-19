@@ -124,6 +124,7 @@ class Testi {
       'porta_al_punto': 'Porterai il pacco al centro autorizzato di partenza:', // nota 464 V7
       'scegli_ritiro': 'Scegli se vuoi il ritiro',
       'giorno_ritiro': 'Giorno del ritiro',
+      'limite_ritiro': 'Il ritiro si può prenotare al massimo entro 4 giorni lavorativi',
       'mattino_dalle': 'Mattino dalle',
       'pomeriggio_dalle': 'Pomeriggio dalle',
       'alle': 'Alle',
@@ -338,7 +339,6 @@ class Testi {
       'inverti': 'Inverti partenza e arrivo',
       'ultime_spedizioni': 'Ultime spedizioni',
       // nota 434 V50 V33: box e card della home
-      'il_tuo_credito': 'Il tuo credito',
       'home_da': 'Da',
       'home_a': 'A',
       'misure_sicuro': 'Sei sicuro delle misure? Questa scatola ha un peso volumetrico di {kg} kg',
@@ -701,6 +701,7 @@ class Testi {
       'porta_al_punto': 'You will take the parcel to the authorised drop-off centre:', // nota 464 V7
       'scegli_ritiro': 'Choose whether you want a pickup',
       'giorno_ritiro': 'Pickup day',
+      'limite_ritiro': 'The pickup can be booked up to 4 working days ahead',
       'mattino_dalle': 'Morning from',
       'pomeriggio_dalle': 'Afternoon from',
       'alle': 'To',
@@ -904,7 +905,6 @@ class Testi {
       'inverti': 'Swap origin and destination',
       'ultime_spedizioni': 'Latest shipments',
       // nota 434 V50 V33: box e card della home
-      'il_tuo_credito': 'Your credit',
       'home_da': 'From',
       'home_a': 'To',
       'misure_sicuro': 'Are the dimensions right? This box has a volumetric weight of {kg} kg',
@@ -1267,6 +1267,7 @@ class Testi {
       'porta_al_punto': 'Llevarás el paquete al centro autorizado de salida:', // nota 464 V7
       'scegli_ritiro': 'Elige si quieres la recogida',
       'giorno_ritiro': 'Día de recogida',
+      'limite_ritiro': 'La recogida se puede reservar como máximo con 4 días laborables de antelación',
       'mattino_dalle': 'Mañana desde',
       'pomeriggio_dalle': 'Tarde desde',
       'alle': 'Hasta',
@@ -1470,7 +1471,6 @@ class Testi {
       'inverti': 'Invertir origen y destino',
       'ultime_spedizioni': 'Últimos envíos',
       // nota 434 V50 V33: box e card della home
-      'il_tuo_credito': 'Tu crédito',
       'home_da': 'De',
       'home_a': 'A',
       'misure_sicuro': '¿Las medidas son correctas? Esta caja tiene un peso volumétrico de {kg} kg',
@@ -1833,6 +1833,7 @@ class Testi {
       'porta_al_punto': "Vous apporterez le colis au centre agréé de départ :", // nota 464 V7
       'scegli_ritiro': "Choisissez si vous voulez l'enlèvement",
       'giorno_ritiro': "Jour d'enlèvement",
+      'limite_ritiro': "L'enlèvement peut être réservé au maximum 4 jours ouvrables à l'avance",
       'mattino_dalle': 'Matin de',
       'pomeriggio_dalle': 'Après-midi de',
       'alle': 'À',
@@ -2036,7 +2037,6 @@ class Testi {
       'inverti': 'Inverser départ et arrivée',
       'ultime_spedizioni': 'Derniers envois',
       // nota 434 V50 V33: box e card della home
-      'il_tuo_credito': 'Votre crédit',
       'home_da': 'De',
       'home_a': 'À',
       'misure_sicuro': 'Les dimensions sont-elles correctes ? Ce carton a un poids volumétrique de {kg} kg',
@@ -2399,6 +2399,7 @@ class Testi {
       'porta_al_punto': "Sie bringen das Paket zur autorisierten Abgabestelle:", // nota 464 V7
       'scegli_ritiro': "Wählen Sie, ob Sie eine Abholung möchten",
       'giorno_ritiro': 'Abholtag',
+      'limite_ritiro': 'Die Abholung kann höchstens 4 Werktage im Voraus gebucht werden',
       'mattino_dalle': 'Vormittag von',
       'pomeriggio_dalle': 'Nachmittag von',
       'alle': 'Bis',
@@ -2602,7 +2603,6 @@ class Testi {
       'inverti': 'Start und Ziel tauschen',
       'ultime_spedizioni': 'Letzte Sendungen',
       // nota 434 V50 V33: box e card della home
-      'il_tuo_credito': 'Ihr Guthaben',
       'home_da': 'Von',
       'home_a': 'An',
       'misure_sicuro': 'Stimmen die Maße? Dieser Karton hat ein Volumengewicht von {kg} kg',

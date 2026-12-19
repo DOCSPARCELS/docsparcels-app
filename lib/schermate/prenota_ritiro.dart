@@ -5,6 +5,7 @@ import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
+import '../widget/calendario_ritiro.dart';
 import '../testi.dart';
 import '../widget/avvisi_ritiro.dart';
 import '../widget/barra.dart';
@@ -61,8 +62,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
   String? _primoGiorno;
   // Nota 436 V5: festivi (AAAA-MM-GG) che il giorno del ritiro non puo' avere, dal server
   Set<String> _festivi = {};
-  bool _giornoLavorativo(DateTime d) => d.weekday <= 5 && !_festivi.contains(
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+  String? _ultimoGiorno; // nota 648 V3: ultimo giorno prenotabile, dal server
 
   final _societa = TextEditingController();
   final _contatto = TextEditingController();
@@ -183,6 +183,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       _imballaggi = ((dati['imballaggi'] as List?) ?? []).cast<Map<String, dynamic>>();
       _vettori = widget.vettoriStaff ?? ((dati['vettori_ritiro'] as List?) ?? []).map((v) => '$v').toList();
       _primoGiorno = '${dati['prima_data_spedizione'] ?? ''}';
+      _ultimoGiorno = '${dati['ultima_data_ritiro'] ?? ''}';
       _festivi = ((dati['festivi'] as List?) ?? []).map((g) => '$g').toSet();
       _giorno = _primoGiorno!.isEmpty ? null : _primoGiorno;
       String v(dynamic x) => x == null ? '' : '$x'.trim();
@@ -378,22 +379,11 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
       iso == null || iso.length < 10 ? '' : '${iso.substring(8, 10)}.${iso.substring(5, 7)}.${iso.substring(2, 4)}';
 
   Future<void> _scegliGiorno() async {
-    final primo = DateTime.tryParse(_primoGiorno ?? '') ?? DateTime.now();
-    var iniziale = DateTime.tryParse(_giorno ?? '') ?? primo;
-    if (iniziale.isBefore(primo)) iniziale = primo;
-    while (!_giornoLavorativo(iniziale)) {
-      iniziale = iniziale.add(const Duration(days: 1));
-    }
-    final scelto = await showDatePicker(
-      context: context,
-      initialDate: iniziale,
-      firstDate: primo,
-      lastDate: primo.add(const Duration(days: 60)),
-      selectableDayPredicate: _giornoLavorativo, // nota 436 V5: niente festivi
-    );
-    if (scelto == null) return;
+    final scelto = await CalendarioRitiro.scegli(context,
+        primo: _primoGiorno, ultimo: _ultimoGiorno, festivi: _festivi, attuale: _giorno); // nota 648 V3
+    if (scelto == null || !mounted) return;
     setState(() {
-      _giorno = '${scelto.year}-${scelto.month.toString().padLeft(2, '0')}-${scelto.day.toString().padLeft(2, '0')}';
+      _giorno = scelto;
       _mancanti.remove('giorno');
     });
   }

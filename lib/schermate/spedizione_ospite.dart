@@ -7,6 +7,7 @@ import '../widget/primo_mancante.dart';
 import '../widget/avviso_cellulare.dart';
 import '../widget/indirizzo_google.dart';
 import '../stile.dart';
+import '../widget/calendario_ritiro.dart';
 import '../testi.dart';
 import '../widget/barra.dart';
 import '../widget/menu_ospite.dart';
@@ -576,22 +577,11 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
   }
 
   Future<void> _scegliGiorno() async {
-    final primo = DateTime.parse(_primoGiorno());
-    var iniziale = DateTime.tryParse(_giorno ?? '') ?? primo;
-    if (iniziale.isBefore(primo)) iniziale = primo;
-    while (!_giornoLavorativo(iniziale)) {
-      iniziale = iniziale.add(const Duration(days: 1));
-    }
-    final scelto = await showDatePicker(
-      context: context,
-      initialDate: iniziale,
-      firstDate: primo,
-      lastDate: primo.add(const Duration(days: 60)),
-      selectableDayPredicate: _giornoLavorativo, // nota 436 V5: niente festivi
-    );
-    if (scelto == null) return;
+    final scelto = await CalendarioRitiro.scegli(context,
+        primo: _primoGiorno(), festivi: _festivi, attuale: _giorno); // nota 648 V3
+    if (scelto == null || !mounted) return;
     setState(() {
-      _giorno = _iso(scelto);
+      _giorno = scelto;
       _mancanti.remove('giorno');
     });
   }
