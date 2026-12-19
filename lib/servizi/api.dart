@@ -491,6 +491,19 @@ class Api {
   static Future<Map<String, dynamic>> assistenteRisposta(int conversazione, String turno) async =>
       ((await _getCorpo('/app/api/admin/assistente/$conversazione/$turno'))['data'] as Map<String, dynamic>?) ?? {};
 
+  /// Nota 648: pop-up «Ritiro da prenotare» della home: spedizione, giorni, orari e testi dal server.
+  /// null se non c'e' niente da prenotare.
+  static Future<Map<String, dynamic>?> ritiroMancante() async =>
+      (await _getCorpo('/cliente/api/ritiro_mancante'))['data'] as Map<String, dynamic>?;
+
+  /// Nota 648: «Non ora», il pop-up torna domani
+  static Future<void> ritiroMancanteNonOra(int spedizioneId) async =>
+      _postCorpo('/cliente/api/ritiro_mancante/$spedizioneId/non_ora', {});
+
+  /// Nota 648: il ritiro della singola spedizione, col suo corriere. Stessa rotta del sito. {prenotato, messaggio}
+  static Future<Map<String, dynamic>> prenotaRitiroSpedizione(int spedizioneId, Map<String, dynamic> dati) async =>
+      _postCorpo('/cliente/api/spedizioni/$spedizioneId/prenota_ritiro', dati, tempo: const Duration(seconds: 120));
+
   /// Nota 434 V26: Si' all'avviso UPS dopo l'invio. Stessa rotta del sito (prenota_ritiro con
   /// conferma_ups): il server prenota coi dati del ritiro gia' salvati sulla spedizione.
   static Future<Map<String, dynamic>> confermaRitiroUps(int spedizioneId) async =>

@@ -10,6 +10,7 @@ import '../widget/barra.dart' show tornaInCima;
 import '../widget/cornice.dart';
 import '../widget/lettore_codice.dart';
 import '../widget/icona_ritiro.dart';
+import '../widget/ritiro_mancante.dart';
 import 'dettaglio_spedizione.dart';
 import 'entrata.dart';
 import 'le_mie_spedizioni.dart';
@@ -81,6 +82,13 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
     tornaInCima.addListener(_inCima);
     if (widget.staff) HomeStaff.avvia();
     _carica();
+    if (!widget.staff) _ritorno = AppLifecycleListener(onResume: _tornaInVista);
+  }
+
+  /// Nota 648: l'app lasciata aperta sulla home chiede di nuovo del ritiro quando torna davanti
+  AppLifecycleListener? _ritorno;
+  void _tornaInVista() {
+    if (mounted && _io != null) RitiroMancante.controlla(context);
   }
 
   /// Nota 510 V9: la home dello staff legge permessi, numero Da confermare e ultime spedizioni
@@ -162,6 +170,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
       // Una notifica toccata ad app chiusa apre ora il dettaglio della spedizione
       Notifiche.profiloPronto();
       Notifiche.aggiornaNumero();
+      // Nota 648: spedizione generata senza ritiro (non blocca la home)
+      RitiroMancante.controlla(context);
     } on ErroreApi catch (e) {
       if (widget.staff && (e.codice == 'chiave_non_valida' || e.codice == 'solo_staff')) {
         // chiave scaduta (7 giorni senza uso) o utente non piu' dello staff: si rientra
@@ -257,6 +267,7 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
 
   @override
   void dispose() {
+    _ritorno?.dispose();
     CorniceApp.osservatore.unsubscribe(this);
     _inVista(false);
     _traccia.dispose();
@@ -564,7 +575,8 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
                       backgroundColor: Stile.rosso,
                       textColor: Colors.white,
                       label: Text(numero > 99 ? '99+' : '$numero'),
-                      child: const Icon(Symbols.notifications, color: Colors.white, size: 26),
+                      // nota 646 V2: il giallo della campanella a colori del gestionale
+                      child: const Icon(Symbols.notifications, color: Color(0xFFFFCC33), size: 26),
                     ),
                   ),
                 ),
