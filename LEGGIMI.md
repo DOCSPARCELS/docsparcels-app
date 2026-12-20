@@ -48,6 +48,6 @@ Il progetto iPhone ha già il file Firebase tra le risorse, il permesso per le n
 (`ios/Runner/Runner.entitlements`, aps-environment production) e le notifiche in background.
 
 ## Build con GitHub Actions (`.github/workflows/app.yml`, nota 659)
-Si lancia a mano: GitHub > Actions > «Compila l'app» > «Run workflow» > scegli il flusso (iPhone prova, iPhone per
-App Store, Android per il Play Store). Mai da sola. Le chiavi sono nei Secrets del repository, elencati in testa al file.
+Si lancia dal Pannello server di prova («Build app») oppure da GitHub > Actions > «Compila l'app» > «Run workflow»,
+scegliendo il flusso (iPhone prova, iPhone per App Store, Android per il Play Store). Mai da sola. Le chiavi sono nei Secrets del repository, elencati in testa al file.
 Codemagic resta utilizzabile: se si cambia un passo in `codemagic.yaml` va cambiato anche qui.

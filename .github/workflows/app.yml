@@ -1,5 +1,8 @@
 # Nota 659: compila l'app sui computer di GitHub, al posto di Codemagic (codemagic.yaml resta com'e').
-# Parte SOLO a mano: GitHub > Actions > «Compila l'app» > «Run workflow» > scegli il flusso.
+# Parte SOLO se qualcuno la lancia, mai a ogni modifica:
+#  - dal Pannello server di prova, «Build app» (nota 659 V2): manda un'etichetta git build/ios-prova-...,
+#    build/ios-store-... o build/android-... ;
+#  - da GitHub > Actions > «Compila l'app» > «Run workflow» > scegli il flusso.
 #
 # Stessi flussi di codemagic.yaml: se si cambia un passo la', va cambiato anche qui.
 # Le chiavi stanno in Settings > Secrets and variables > Actions, mai nel repository:
@@ -10,8 +13,11 @@
 # Il repository e' pubblico: registri e file allegati alle build li puo' vedere chiunque. Per questo
 # l'app compilata non viene allegata e nessun passo scrive il contenuto di una chiave.
 name: Compila l'app
+run-name: ${{ inputs.flusso || github.ref_name }}
 
 on:
+  push:
+    tags: ['build/ios-prova-*', 'build/ios-store-*', 'build/android-*']
   workflow_dispatch:
     inputs:
       flusso:
@@ -27,23 +33,49 @@ on:
 permissions:
   contents: read
 
-# una build alla volta per flusso: due insieme prenderebbero lo stesso numero
-concurrency:
-  group: app-${{ inputs.flusso }}
-
 env:
   CODEMAGIC_CLI: codemagic-cli-tools==0.73.3   # firma, numero di build e caricamento, come su Codemagic
 
 jobs:
+  scelta:
+    name: Scelta del flusso
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      flusso: ${{ steps.scelta.outputs.flusso }}
+    steps:
+      - id: scelta
+        env:
+          A_MANO: ${{ inputs.flusso }}
+          ETICHETTA: ${{ github.ref_name }}
+        run: |
+          case "$A_MANO" in
+            'iPhone prova'*) F=ios-prova ;;
+            'iPhone per App Store'*) F=ios-store ;;
+            'Android'*) F=android ;;
+            '') case "$ETICHETTA" in
+                  build/ios-prova-*) F=ios-prova ;;
+                  build/ios-store-*) F=ios-store ;;
+                  build/android-*) F=android ;;
+                  *) echo "::error::Etichetta non riconosciuta"; exit 1 ;;
+                esac ;;
+            *) echo "::error::Flusso non riconosciuto"; exit 1 ;;
+          esac
+          echo "flusso=$F" >> "$GITHUB_OUTPUT"
+
   iphone:
-    name: ${{ inputs.flusso }}
-    if: startsWith(inputs.flusso, 'iPhone')
+    name: iPhone
+    needs: scelta
+    if: startsWith(needs.scelta.outputs.flusso, 'ios-')
+    # una build alla volta per flusso: due insieme prenderebbero lo stesso numero
+    concurrency:
+      group: app-${{ needs.scelta.outputs.flusso }}
     runs-on: xcode-27   # Mac con l'ultimo Xcode, come «xcode: latest» su Codemagic
     timeout-minutes: 60
     env:
-      PROVA: ${{ startsWith(inputs.flusso, 'iPhone prova') }}
-      BUNDLE: ${{ startsWith(inputs.flusso, 'iPhone prova') && 'com.docsparcels.app.prova' || 'com.docsparcels.app' }}
-      APP_STORE_APPLE_ID: ${{ startsWith(inputs.flusso, 'iPhone prova') && '6849310724' || '6837154046' }}
+      PROVA: ${{ needs.scelta.outputs.flusso == 'ios-prova' }}
+      BUNDLE: ${{ needs.scelta.outputs.flusso == 'ios-prova' && 'com.docsparcels.app.prova' || 'com.docsparcels.app' }}
+      APP_STORE_APPLE_ID: ${{ needs.scelta.outputs.flusso == 'ios-prova' && '6849310724' || '6837154046' }}
       SERVER_PROVA: https://prova.docsparcels.com
       NOME_PROVA: DocsParcels Prova
       # client OAuth iOS «App iPhone Prova» (pubblico, non segreto)
@@ -59,8 +91,8 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           P8: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           CERTIFICATO: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
-          NOME_PLIST: ${{ startsWith(inputs.flusso, 'iPhone prova') && 'GOOGLE_SERVICE_INFO_PLIST_PROVA' || 'GOOGLE_SERVICE_INFO_PLIST' }}
-          PLIST: ${{ startsWith(inputs.flusso, 'iPhone prova') && secrets.GOOGLE_SERVICE_INFO_PLIST_PROVA || secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          NOME_PLIST: ${{ needs.scelta.outputs.flusso == 'ios-prova' && 'GOOGLE_SERVICE_INFO_PLIST_PROVA' || 'GOOGLE_SERVICE_INFO_PLIST' }}
+          PLIST: ${{ needs.scelta.outputs.flusso == 'ios-prova' && secrets.GOOGLE_SERVICE_INFO_PLIST_PROVA || secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
           ferma() { echo "::error::$1"; exit 1; }
           [ -n "$ISSUER" ] || ferma "Manca il secret APP_STORE_CONNECT_ISSUER_ID"
@@ -136,7 +168,7 @@ jobs:
           NUMERO=$((ULTIMA + 1))
           echo "VERSIONE=$VERSIONE" >> "$GITHUB_ENV"
           echo "NUMERO=$NUMERO" >> "$GITHUB_ENV"
-          echo "Versione $VERSIONE, build $NUMERO, $BUNDLE"
+          echo "::notice title=Versione::$VERSIONE ($NUMERO)"   # la legge il Pannello server
           # ${OPZIONI[@]+...}: la bash del Mac (3.2) si ferma su un elenco vuoto
           flutter build ipa --release --build-name="$VERSIONE" --build-number="$NUMERO" \
             ${OPZIONI[@]+"${OPZIONI[@]}"} --export-options-plist="$HOME/export_options.plist"
@@ -152,13 +184,34 @@ jobs:
             # Note 635 e 638: solo il caricamento, poi Apple la da' da sola al gruppo «Interni».
             # Mai --testflight (e' la revisione per i tester esterni) ne' --app-store.
             app-store-connect publish --path "$IPA"
-            echo "✅ App di prova $VERSIONE ($NUMERO) caricata: arriva su TestFlight quando Apple ha finito di elaborarla" >> "$GITHUB_STEP_SUMMARY"
+            echo "✅ App di prova $VERSIONE ($NUMERO) caricata" >> "$GITHUB_STEP_SUMMARY"
           else
             # in revisione da sola e in vendita appena Apple approva; una revisione in corso viene sostituita
             app-store-connect publish --path "$IPA" --testflight --app-store --version-string "$VERSIONE" \
               --release-type AFTER_APPROVAL --cancel-previous-submissions
             echo "✅ App $VERSIONE ($NUMERO) mandata in revisione ad Apple" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Attesa di TestFlight
+        if: env.PROVA == 'true'
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          # la build e' gia' caricata: se Apple tarda si avvisa soltanto, non e' un errore
+          for i in $(seq 1 20); do
+            for STATO in VALID INVALID FAILED; do
+              TROVATA=$(app-store-connect builds list --application-id "$APP_STORE_APPLE_ID" --pre-release-version "$VERSIONE" \
+                --build-version-number "$NUMERO" --processing-state "$STATO" --json 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' 2>/dev/null) || TROVATA=0
+              if [ "${TROVATA:-0}" -gt 0 ]; then
+                [ "$STATO" = VALID ] || { echo "::error::Apple ha rifiutato la build $NUMERO ($STATO): guarda l'email di Apple"; exit 1; }
+                echo "::notice title=TestFlight::pronta su TestFlight"; exit 0
+              fi
+            done
+            sleep 60
+          done
+          echo "::warning title=TestFlight::caricata, Apple la sta ancora elaborando"
 
       - name: Toglie le chiavi dalla macchina
         if: always()
@@ -167,8 +220,12 @@ jobs:
           keychain delete || true
 
   android:
-    name: ${{ inputs.flusso }}
-    if: startsWith(inputs.flusso, 'Android')
+    name: Android
+    needs: scelta
+    if: needs.scelta.outputs.flusso == 'android'
+    # una build alla volta per flusso: due insieme prenderebbero lo stesso numero
+    concurrency:
+      group: app-${{ needs.scelta.outputs.flusso }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -231,7 +288,7 @@ jobs:
           NUMERO=$((ULTIMA + 1))
           echo "VERSIONE=$VERSIONE" >> "$GITHUB_ENV"
           echo "NUMERO=$NUMERO" >> "$GITHUB_ENV"
-          echo "Versione $VERSIONE, build $NUMERO"
+          echo "::notice title=Versione::$VERSIONE ($NUMERO)"   # la legge il Pannello server
           flutter build appbundle --release --build-name="$VERSIONE" --build-number="$NUMERO"
 
       - name: Caricamento su Google Play (produzione, in revisione)
