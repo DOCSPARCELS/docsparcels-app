@@ -8,6 +8,7 @@ import 'package:docsparcels_app/servizi/api.dart';
 import 'package:docsparcels_app/servizi/chiave.dart';
 import 'package:docsparcels_app/stile.dart';
 import 'package:docsparcels_app/widget/calendario_ritiro.dart';
+import 'package:docsparcels_app/widget/cornice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -163,7 +164,7 @@ void main() {
   });
 
   testWidgets('650: home dello staff, anche su un telefono stretto', (tester) async {
-    for (final l in [390.0, 360.0]) {
+    for (final l in [390.0, 360.0, 320.0]) {
       await home(tester, staff: true, larghezza: l);
       final testi = ['Spedisci', 'Calcola', 'Ritiri', 'Spedizioni', 'Preventivi', 'Incomplete'];
       for (final s in testi) {
@@ -173,8 +174,21 @@ void main() {
       final su = tester.getRect(find.ancestor(of: find.text('Spedisci'), matching: find.byType(InkWell)).first);
       final giu = tester.getRect(find.ancestor(of: find.text('Preventivi'), matching: find.byType(InkWell)).first);
       expect(giu.top - su.bottom, closeTo(16, 0.1));
-      if (l == 390) await foto(tester, 'app_staff');
+      if (l != 360) await foto(tester, l == 390 ? 'app_staff' : 'app_staff_320');
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  // iPhone SE: logo, contatti, campanella e pulsanti restano dentro i 320 punti
+  for (final (nome, credito, scuro) in [('fatture', false, false), ('credito', true, true)]) {
+    testWidgets('650: home del cliente a 320 punti, $nome', (tester) async {
+      await home(tester, staff: false, credito: credito, scuro: scuro, larghezza: 320);
+      expect(tester.takeException(), null);
+      for (final s in [CorniceApp.telefono, CorniceApp.email, 'Spedisci', 'Calcola', 'Ritiro']) {
+        final r = tester.getRect(find.text(s).first);
+        expect((r.left >= 0, r.right <= 320), (true, true), reason: s);
+      }
+      await foto(tester, 'app_cliente_${nome}_320');
+    });
+  }
 }

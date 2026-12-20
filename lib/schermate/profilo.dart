@@ -535,12 +535,19 @@ class SchermataProfiloState extends State<SchermataProfilo> with RouteAware {
             child: Column(children: [
               Row(children: [
                 Image.asset('assets/immagini/logo_scuro.png', height: 48, semanticLabel: "Doc's & Parcels"),
-                const Spacer(),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  _contatto(CorniceApp.telefono, Uri(scheme: 'tel', path: CorniceApp.telefono.replaceAll(' ', ''))),
-                  const SizedBox(height: 6),
-                  _contatto(CorniceApp.email, Uri(scheme: 'mailto', path: CorniceApp.email)),
-                ]),
+                const SizedBox(width: 8),
+                // nota 650: sui telefoni stretti (iPhone SE, 320 punti) i contatti si rimpiccioliscono
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      _contatto(CorniceApp.telefono, Uri(scheme: 'tel', path: CorniceApp.telefono.replaceAll(' ', ''))),
+                      const SizedBox(height: 6),
+                      _contatto(CorniceApp.email, Uri(scheme: 'mailto', path: CorniceApp.email)),
+                    ]),
+                  ),
+                ),
               ]),
               const SizedBox(height: 24),
               Row(children: [

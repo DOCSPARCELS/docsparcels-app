@@ -379,7 +379,15 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
                           _Stato.lavora => Stile.matita,
                         })),
                 const SizedBox(width: 6),
-                Text(TestiAdmin.t('assistente_${_stato.name}'), style: const TextStyle(fontSize: 12, color: Color(0xFFC8C8C8))),
+                // nota 650: a 320 punti la scritta si rimpicciolisce invece di uscire
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(TestiAdmin.t('assistente_${_stato.name}'),
+                        style: const TextStyle(fontSize: 12, color: Color(0xFFC8C8C8))),
+                  ),
+                ),
               ]),
             ),
           )),

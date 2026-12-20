@@ -91,6 +91,10 @@ void main() {
   });
 
   testWidgets('641: riepilogo con Sì e No, la conferma porta il codice della card', (tester) async {
+    // nota 650: anche sull'iPhone SE, 320 punti
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    addTearDown(tester.view.reset);
     final mandati = <Map<String, dynamic>>[];
     await http.runWithClient(() async {
       await tester.pumpWidget(const MaterialApp(home: SchermataAssistente()));
