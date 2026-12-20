@@ -95,8 +95,13 @@ jobs:
           PLIST: ${{ needs.scelta.outputs.flusso == 'ios-prova' && secrets.GOOGLE_SERVICE_INFO_PLIST_PROVA || secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
           ferma() { echo "::error::$1"; exit 1; }
-          [ -n "$ISSUER" ] || ferma "Manca il secret APP_STORE_CONNECT_ISSUER_ID"
-          [ -n "$KEY_ID" ] || ferma "Manca il secret APP_STORE_CONNECT_KEY_IDENTIFIER"
+          # spazi e a capo incollati per sbaglio si tolgono; i passi dopo leggono questi due da GITHUB_ENV
+          ISSUER=$(printf '%s' "$ISSUER" | tr -d '[:space:]'); KEY_ID=$(printf '%s' "$KEY_ID" | tr -d '[:space:]')
+          [[ "$ISSUER" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]] || ferma "APP_STORE_CONNECT_ISSUER_ID manca o non ha la forma giusta (36 caratteri, gruppi separati da trattini)"
+          [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || ferma "APP_STORE_CONNECT_KEY_IDENTIFIER manca o non ha la forma giusta (10 lettere maiuscole e numeri)"
+          echo "::add-mask::$ISSUER"; echo "::add-mask::$KEY_ID"
+          echo "APP_STORE_CONNECT_ISSUER_ID=$ISSUER" >> "$GITHUB_ENV"
+          echo "APP_STORE_CONNECT_KEY_IDENTIFIER=$KEY_ID" >> "$GITHUB_ENV"
           [[ "$P8" == *"BEGIN PRIVATE KEY"* ]] || ferma "APP_STORE_CONNECT_PRIVATE_KEY manca o non e' il testo del file .p8"
           [[ "$CERTIFICATO" == *"PRIVATE KEY"* ]] || ferma "CERTIFICATE_PRIVATE_KEY manca o non e' il testo del file .pem"
           # va bene il testo del file incollato com'e' oppure in base64
@@ -105,6 +110,24 @@ jobs:
           else printf '%s' "$PLIST" | tr -d ' \r\n\t' | base64 --decode > "$F" || true; fi
           [ "$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' "$F" 2>/dev/null)" = "$BUNDLE" ] \
             || ferma "$NOME_PLIST manca o non e' il file di Firebase di $BUNDLE"
+
+      # subito, prima di scaricare Flutter: una chiave sbagliata si scopre in pochi secondi
+      - name: Prova della chiave di App Store Connect
+        env:
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cm"
+          "$RUNNER_TEMP/cm/bin/pip" install --quiet "$CODEMAGIC_CLI"
+          echo "$RUNNER_TEMP/cm/bin" >> "$GITHUB_PATH"
+          if ! "$RUNNER_TEMP/cm/bin/app-store-connect" get-latest-testflight-build-number "$APP_STORE_APPLE_ID" --all-versions > /dev/null 2> "$RUNNER_TEMP/apple.txt"; then
+            cat "$RUNNER_TEMP/apple.txt"
+            if grep -q "returned 401" "$RUNNER_TEMP/apple.txt"; then
+              echo "::error::Apple non riconosce la chiave: ID chiave, file .p8 e Issuer ID non sono della stessa chiave, oppure la chiave e' stata revocata"
+            elif grep -q "returned 403" "$RUNNER_TEMP/apple.txt"; then
+              echo "::error::La chiave di App Store Connect non ha i permessi, oppure c'e' un contratto Apple da accettare"
+            else echo "::error::App Store Connect non risponde come previsto: guarda il registro"; fi
+            exit 1
+          fi
 
       # Nota 634 V2: solo su questa macchina l'app diventa «DocsParcels Prova». Il repository resta quello dell'app vera.
       - name: Trasforma in app di prova
@@ -123,24 +146,19 @@ jobs:
           grep -q "PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE;" ios/Runner.xcodeproj/project.pbxproj || { echo "::error::identificativo non cambiato"; exit 1; }
           grep -q "$SCHEMA_PROVA" ios/Runner/Info.plist || { echo "::error::schema URL di Google non cambiato"; exit 1; }
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - name: Installazione di Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
 
-      - name: Librerie dell'app e strumenti di firma
-        run: |
-          flutter pub get
-          python3 -m venv "$RUNNER_TEMP/cm"
-          "$RUNNER_TEMP/cm/bin/pip" install --quiet "$CODEMAGIC_CLI"
-          echo "$RUNNER_TEMP/cm/bin" >> "$GITHUB_PATH"
+      - name: Librerie dell'app
+        run: flutter pub get
 
       - name: Prove automatiche
         run: flutter test
 
       - name: Firma dell'app (certificato e profilo App Store creati se mancano)
         env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
         run: |
@@ -151,8 +169,6 @@ jobs:
 
       - name: Compilazione (numero di build = ultimo in App Store Connect + 1)
         env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
           VERSIONE=$(grep '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')
@@ -175,8 +191,6 @@ jobs:
 
       - name: Caricamento su App Store Connect
         env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
           IPA=$(ls build/ios/ipa/*.ipa | head -1)
@@ -195,8 +209,6 @@ jobs:
       - name: Attesa di TestFlight
         if: env.PROVA == 'true'
         env:
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
           # la build e' gia' caricata: se Apple tarda si avvisa soltanto, non e' un errore
@@ -264,7 +276,8 @@ jobs:
           distribution: temurin
           java-version: '21'   # nota 434 V36: il controllo lint di Android vuole Java 21
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - name: Installazione di Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
 
