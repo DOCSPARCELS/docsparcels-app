@@ -487,6 +487,12 @@ class Api {
           as Map<String, dynamic>?) ??
       {};
 
+  /// Nota 668: la risposta letta con la voce naturale di Google (mp3 in base64), o null: allora legge il telefono.
+  static Future<String?> assistenteVoce(String testo) async {
+    final r = await _postCorpo('/app/api/admin/assistente/voce', {'testo': testo}, tempo: const Duration(seconds: 8));
+    return (r['data'] as Map<String, dynamic>?)?['audio'] as String?;
+  }
+
   /// Nota 641: la risposta di un messaggio gia' mandato, se la connessione e' caduta ({in_corso: true} se lavora ancora)
   static Future<Map<String, dynamic>> assistenteRisposta(int conversazione, String turno) async =>
       ((await _getCorpo('/app/api/admin/assistente/$conversazione/$turno'))['data'] as Map<String, dynamic>?) ?? {};

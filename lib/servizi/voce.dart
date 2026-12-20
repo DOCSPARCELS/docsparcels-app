@@ -1,13 +1,22 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:audioplayers/audioplayers.dart';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+import 'api.dart';
 
 /// Nota 641: voce dell'Assistente, solo con i servizi gratuiti del telefono (ascolto di Apple o Google,
 /// lettura con le voci italiane installate). Le voci di Siri («Voce 1, 2, 3…») Apple non le da' alle app:
 /// si usa la migliore voce italiana che il telefono mette a disposizione.
+/// Nota 668: prima la voce naturale di Google del gestionale (la stessa dell'agente vocale); se non arriva
+/// (rete, switch spento, servizio non raggiungibile) quella del telefono.
 class Voce {
   Voce._();
 
@@ -15,6 +24,8 @@ class Voce {
 
   final _ascolto = SpeechToText();
   final _lettura = FlutterTts();
+  AudioPlayer? _lettore; // creato alla prima voce naturale (nelle prove il lettore non c'e')
+  int _giro = 0; // ogni lettura nuova o «zitto» fa scadere la voce che sta ancora arrivando
   bool _letturaPronta = false;
   bool _premuto = false;
   String _sentito = '';
@@ -137,6 +148,9 @@ class Voce {
   /// Legge la risposta. Se la voce non c'e' resta il testo scritto.
   Future<void> leggi(String testo) async {
     if (testo.trim().isEmpty) return;
+    final giro = ++_giro;
+    await zitto(giro: giro);
+    if (await _naturale(perLaVoce(testo), giro) || giro != _giro) return;
     try {
       await _prepara();
       // dopo l'ascolto l'iPhone manderebbe la voce nell'altoparlante dell'orecchio
@@ -147,7 +161,30 @@ class Voce {
     } catch (_) {}
   }
 
-  Future<void> zitto() async {
+  /// La voce di Google dal gestionale. true = la sta leggendo.
+  Future<bool> _naturale(String testo, int giro) async {
+    try {
+      final audio = await Api.assistenteVoce(testo);
+      if (audio == null || audio.isEmpty || giro != _giro) return false;
+      final file = File('${(await getTemporaryDirectory()).path}/assistente_voce.mp3');
+      await file.writeAsBytes(base64Decode(audio), flush: true);
+      if (giro != _giro) return false;
+      // dopo l'ascolto l'iPhone manderebbe la voce nell'altoparlante dell'orecchio
+      final lettore = _lettore ??= AudioPlayer();
+      await lettore.setAudioContext(AudioContext(
+          iOS: AudioContextIOS(category: AVAudioSessionCategory.playback, options: const {AVAudioSessionOptions.duckOthers})));
+      await lettore.play(DeviceFileSource(file.path));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> zitto({int? giro}) async {
+    if (giro == null) _giro++;
+    try {
+      await _lettore?.stop();
+    } catch (_) {}
     try {
       await _lettura.stop();
     } catch (_) {}
