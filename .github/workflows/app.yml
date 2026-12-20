@@ -1,0 +1,246 @@
+# Nota 659: compila l'app sui computer di GitHub, al posto di Codemagic (codemagic.yaml resta com'e').
+# Parte SOLO a mano: GitHub > Actions > «Compila l'app» > «Run workflow» > scegli il flusso.
+#
+# Stessi flussi di codemagic.yaml: se si cambia un passo la', va cambiato anche qui.
+# Le chiavi stanno in Settings > Secrets and variables > Actions, mai nel repository:
+#   iPhone:  APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER, APP_STORE_CONNECT_PRIVATE_KEY,
+#            CERTIFICATE_PRIVATE_KEY, GOOGLE_SERVICE_INFO_PLIST_PROVA (app di prova), GOOGLE_SERVICE_INFO_PLIST (app vera)
+#   Android: GOOGLE_SERVICES_JSON, GCLOUD_SERVICE_ACCOUNT_CREDENTIALS, ANDROID_KEYSTORE_BASE64, ANDROID_KEY_PROPERTIES
+#
+# Il repository e' pubblico: registri e file allegati alle build li puo' vedere chiunque. Per questo
+# l'app compilata non viene allegata e nessun passo scrive il contenuto di una chiave.
+name: Compila l'app
+
+on:
+  workflow_dispatch:
+    inputs:
+      flusso:
+        description: Cosa compilare
+        type: choice
+        required: true
+        default: iPhone prova (TestFlight interno)
+        options:
+          - iPhone prova (TestFlight interno)
+          - iPhone per App Store (va in revisione e poi in vendita)
+          - Android per il Play Store (va in revisione e poi in vendita)
+
+permissions:
+  contents: read
+
+# una build alla volta per flusso: due insieme prenderebbero lo stesso numero
+concurrency:
+  group: app-${{ inputs.flusso }}
+
+env:
+  CODEMAGIC_CLI: codemagic-cli-tools==0.73.3   # firma, numero di build e caricamento, come su Codemagic
+
+jobs:
+  iphone:
+    name: ${{ inputs.flusso }}
+    if: startsWith(inputs.flusso, 'iPhone')
+    runs-on: xcode-27   # Mac con l'ultimo Xcode, come «xcode: latest» su Codemagic
+    timeout-minutes: 60
+    env:
+      PROVA: ${{ startsWith(inputs.flusso, 'iPhone prova') }}
+      BUNDLE: ${{ startsWith(inputs.flusso, 'iPhone prova') && 'com.docsparcels.app.prova' || 'com.docsparcels.app' }}
+      APP_STORE_APPLE_ID: ${{ startsWith(inputs.flusso, 'iPhone prova') && '6849310724' || '6837154046' }}
+      SERVER_PROVA: https://prova.docsparcels.com
+      NOME_PROVA: DocsParcels Prova
+      # client OAuth iOS «App iPhone Prova» (pubblico, non segreto)
+      GOOGLE_IOS_PROVA: 597046259972-7dc3oe4c8odjngm0d8vj7lgrho04ssq5.apps.googleusercontent.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Controllo delle chiavi e file di Firebase
+        env:
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          P8: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATO: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+          NOME_PLIST: ${{ startsWith(inputs.flusso, 'iPhone prova') && 'GOOGLE_SERVICE_INFO_PLIST_PROVA' || 'GOOGLE_SERVICE_INFO_PLIST' }}
+          PLIST: ${{ startsWith(inputs.flusso, 'iPhone prova') && secrets.GOOGLE_SERVICE_INFO_PLIST_PROVA || secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          ferma() { echo "::error::$1"; exit 1; }
+          [ -n "$ISSUER" ] || ferma "Manca il secret APP_STORE_CONNECT_ISSUER_ID"
+          [ -n "$KEY_ID" ] || ferma "Manca il secret APP_STORE_CONNECT_KEY_IDENTIFIER"
+          [[ "$P8" == *"BEGIN PRIVATE KEY"* ]] || ferma "APP_STORE_CONNECT_PRIVATE_KEY manca o non e' il testo del file .p8"
+          [[ "$CERTIFICATO" == *"PRIVATE KEY"* ]] || ferma "CERTIFICATE_PRIVATE_KEY manca o non e' il testo del file .pem"
+          # va bene il testo del file incollato com'e' oppure in base64
+          F=ios/Runner/GoogleService-Info.plist
+          if [[ "$PLIST" == *"<plist"* ]]; then printf '%s' "$PLIST" > "$F"
+          else printf '%s' "$PLIST" | tr -d ' \r\n\t' | base64 --decode > "$F" || true; fi
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' "$F" 2>/dev/null)" = "$BUNDLE" ] \
+            || ferma "$NOME_PLIST manca o non e' il file di Firebase di $BUNDLE"
+
+      # Nota 634 V2: solo su questa macchina l'app diventa «DocsParcels Prova». Il repository resta quello dell'app vera.
+      - name: Trasforma in app di prova
+        if: env.PROVA == 'true'
+        run: |
+          GOOGLE_VERO=$(/usr/libexec/PlistBuddy -c "Print :GIDClientID" ios/Runner/Info.plist)
+          SCHEMA_VERO="com.googleusercontent.apps.${GOOGLE_VERO%.apps.googleusercontent.com}"
+          SCHEMA_PROVA="com.googleusercontent.apps.${GOOGLE_IOS_PROVA%.apps.googleusercontent.com}"
+          # solo il Runner (riga con il punto e virgola subito dopo): i test restano com'erano
+          sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = com.docsparcels.app;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE;/" ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName \"$NOME_PROVA\"" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :GIDClientID $GOOGLE_IOS_PROVA" ios/Runner/Info.plist
+          sed -i '' "s/$SCHEMA_VERO/$SCHEMA_PROVA/" ios/Runner/Info.plist
+          rm -rf ios/Runner/Assets.xcassets/AppIcon.appiconset
+          cp -R ios/icone_prova/AppIcon.appiconset ios/Runner/Assets.xcassets/
+          grep -q "PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE;" ios/Runner.xcodeproj/project.pbxproj || { echo "::error::identificativo non cambiato"; exit 1; }
+          grep -q "$SCHEMA_PROVA" ios/Runner/Info.plist || { echo "::error::schema URL di Google non cambiato"; exit 1; }
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+
+      - name: Librerie dell'app e strumenti di firma
+        run: |
+          flutter pub get
+          python3 -m venv "$RUNNER_TEMP/cm"
+          "$RUNNER_TEMP/cm/bin/pip" install --quiet "$CODEMAGIC_CLI"
+          echo "$RUNNER_TEMP/cm/bin" >> "$GITHUB_PATH"
+
+      - name: Prove automatiche
+        run: flutter test
+
+      - name: Firma dell'app (certificato e profilo App Store creati se mancano)
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE" --type IOS_APP_STORE --strict-match-identifier --create
+          keychain add-certificates
+          xcode-project use-profiles --export-options-plist "$HOME/export_options.plist"
+
+      - name: Compilazione (numero di build = ultimo in App Store Connect + 1)
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          VERSIONE=$(grep '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')
+          ULTIMA=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" --all-versions | grep -Eo '^[0-9]+$' | tail -1) || true
+          [ -n "$ULTIMA" ] || { echo "::error::Numero di build non letto da App Store Connect"; exit 1; }
+          OPZIONI=()
+          if [ "$PROVA" = true ]; then
+            # mai sotto il numero scritto in pubspec.yaml: quella build puo' essere ancora in attesa su Codemagic
+            SCRITTA=$(grep '^version:' pubspec.yaml | sed -E 's/.*\+//' | tr -dc '0-9')
+            if [ "${SCRITTA:-0}" -gt "$ULTIMA" ]; then ULTIMA=$SCRITTA; fi
+            OPZIONI=(--dart-define=SERVER="$SERVER_PROVA" --dart-define=PROVA=true --dart-define=GOOGLE_IOS="$GOOGLE_IOS_PROVA")
+          fi
+          NUMERO=$((ULTIMA + 1))
+          echo "VERSIONE=$VERSIONE" >> "$GITHUB_ENV"
+          echo "NUMERO=$NUMERO" >> "$GITHUB_ENV"
+          echo "Versione $VERSIONE, build $NUMERO, $BUNDLE"
+          # ${OPZIONI[@]+...}: la bash del Mac (3.2) si ferma su un elenco vuoto
+          flutter build ipa --release --build-name="$VERSIONE" --build-number="$NUMERO" \
+            ${OPZIONI[@]+"${OPZIONI[@]}"} --export-options-plist="$HOME/export_options.plist"
+
+      - name: Caricamento su App Store Connect
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          if [ "$PROVA" = true ]; then
+            # Note 635 e 638: solo il caricamento, poi Apple la da' da sola al gruppo «Interni».
+            # Mai --testflight (e' la revisione per i tester esterni) ne' --app-store.
+            app-store-connect publish --path "$IPA"
+            echo "✅ App di prova $VERSIONE ($NUMERO) caricata: arriva su TestFlight quando Apple ha finito di elaborarla" >> "$GITHUB_STEP_SUMMARY"
+          else
+            # in revisione da sola e in vendita appena Apple approva; una revisione in corso viene sostituita
+            app-store-connect publish --path "$IPA" --testflight --app-store --version-string "$VERSIONE" \
+              --release-type AFTER_APPROVAL --cancel-previous-submissions
+            echo "✅ App $VERSIONE ($NUMERO) mandata in revisione ad Apple" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Toglie le chiavi dalla macchina
+        if: always()
+        run: |
+          rm -f ios/Runner/GoogleService-Info.plist "$HOME/export_options.plist"
+          keychain delete || true
+
+  android:
+    name: ${{ inputs.flusso }}
+    if: startsWith(inputs.flusso, 'Android')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PACCHETTO: com.docsparcels.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Controllo delle chiavi, file di Firebase e firma
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          CREDENZIALI: ${{ secrets.GCLOUD_SERVICE_ACCOUNT_CREDENTIALS }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PROPRIETA: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          ferma() { echo "::error::$1"; exit 1; }
+          # va bene il testo del file incollato com'e' oppure in base64
+          F=android/app/google-services.json
+          if [[ "$GOOGLE_SERVICES_JSON" == *'"project_info"'* ]]; then printf '%s' "$GOOGLE_SERVICES_JSON" > "$F"
+          else printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d ' \r\n\t' | base64 --decode > "$F" || true; fi
+          python3 -c "import json,sys; assert json.load(open(sys.argv[1], encoding='utf-8-sig'))['project_info']['project_id']" "$F" 2>/dev/null \
+            || ferma "GOOGLE_SERVICES_JSON manca o non e' il file google-services.json"
+          [[ "$CREDENZIALI" == *'"private_key"'* ]] || ferma "GCLOUD_SERVICE_ACCOUNT_CREDENTIALS manca o non e' il file JSON di Google Play"
+          [ -n "$KEYSTORE" ] || ferma "Manca il secret ANDROID_KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE" | tr -d ' \r\n\t' | base64 --decode > "$RUNNER_TEMP/firma.jks" || ferma "ANDROID_KEYSTORE_BASE64 non e' in base64"
+          P=android/key.properties
+          printf '%s\n' "$PROPRIETA" | tr -d '\r' | sed '1s/^\xEF\xBB\xBF//' | grep -E '^ *(storePassword|keyPassword|keyAlias) *=' > "$P" || true
+          [ "$(wc -l < "$P")" -eq 3 ] || ferma "ANDROID_KEY_PROPERTIES manca o non e' il file key.properties"
+          # GitHub nasconde nei registri le righe intere del secret: qui si nascondono anche le sole password
+          sed -nE 's/^ *(storePassword|keyPassword) *= *//p' "$P" | while IFS= read -r v; do echo "::add-mask::$v"; done
+          echo "storeFile=$RUNNER_TEMP/firma.jks" >> "$P"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'   # nota 434 V36: il controllo lint di Android vuole Java 21
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+
+      - name: Librerie dell'app e strumenti di Google Play
+        run: |
+          flutter pub get
+          python3 -m venv "$RUNNER_TEMP/cm"
+          "$RUNNER_TEMP/cm/bin/pip" install --quiet "$CODEMAGIC_CLI"
+          echo "$RUNNER_TEMP/cm/bin" >> "$GITHUB_PATH"
+
+      - name: Prove automatiche
+        run: flutter test
+
+      - name: Compilazione (numero di build = ultimo su Google Play + 1)
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GCLOUD_SERVICE_ACCOUNT_CREDENTIALS }}
+        run: |
+          VERSIONE=$(grep '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')
+          ULTIMA=$(google-play get-latest-build-number --package-name "$PACCHETTO" | grep -Eo '^[0-9]+$' | tail -1) || true
+          [ -n "$ULTIMA" ] || { echo "::error::Numero di build non letto da Google Play"; exit 1; }
+          NUMERO=$((ULTIMA + 1))
+          echo "VERSIONE=$VERSIONE" >> "$GITHUB_ENV"
+          echo "NUMERO=$NUMERO" >> "$GITHUB_ENV"
+          echo "Versione $VERSIONE, build $NUMERO"
+          flutter build appbundle --release --build-name="$VERSIONE" --build-number="$NUMERO"
+
+      - name: Caricamento su Google Play (produzione, in revisione)
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS: ${{ secrets.GCLOUD_SERVICE_ACCOUNT_CREDENTIALS }}
+        run: |
+          google-play bundles publish --bundle build/app/outputs/bundle/release/app-release.aab --track production
+          echo "✅ App Android $VERSIONE ($NUMERO) mandata in revisione a Google" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Toglie le chiavi dalla macchina
+        if: always()
+        run: rm -f android/key.properties android/app/google-services.json "$RUNNER_TEMP/firma.jks"

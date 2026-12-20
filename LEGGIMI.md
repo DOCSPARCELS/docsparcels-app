@@ -46,3 +46,8 @@ Codemagic compila la versione iPhone sui suoi Mac e la manda in TestFlight. Serv
 - in `codemagic.yaml`, `APP_STORE_APPLE_ID` = il numero dell'app in App Store Connect.
 Il progetto iPhone ha già il file Firebase tra le risorse, il permesso per le notifiche push
 (`ios/Runner/Runner.entitlements`, aps-environment production) e le notifiche in background.
+
+## Build con GitHub Actions (`.github/workflows/app.yml`, nota 659)
+Si lancia a mano: GitHub > Actions > «Compila l'app» > «Run workflow» > scegli il flusso (iPhone prova, iPhone per
+App Store, Android per il Play Store). Mai da sola. Le chiavi sono nei Secrets del repository, elencati in testa al file.
+Codemagic resta utilizzabile: se si cambia un passo in `codemagic.yaml` va cambiato anche qui.
