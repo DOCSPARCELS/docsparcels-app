@@ -146,14 +146,17 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
 
   // ------------------------------------------------------------ messaggi
 
-  Future<void> _invia({String? testo, String? azione, String? conferma}) async {
-    if (_stato == _Stato.lavora) return;
+  /// [password]: quella dei costi (nota 655), in un campo a parte della richiesta: non e' un messaggio.
+  /// Ritorna il motivo se il gestionale non l'ha accettata.
+  Future<String?> _invia({String? testo, String? azione, String? conferma, String? password}) async {
+    if (_stato == _Stato.lavora) return null;
     final detto = (testo ?? _testo.text).trim();
     final allegati = azione == null ? _allegati : const <Allegato>[];
-    if (detto.isEmpty && allegati.isEmpty && azione == null) return;
+    if (detto.isEmpty && allegati.isEmpty && azione == null) return null;
     Voce.unica.zitto();
+    final mia = Battuta(mia: true, testo: detto, allegati: allegati);
     setState(() {
-      _battute.add(Battuta(mia: true, testo: detto, allegati: allegati));
+      _battute.add(mia);
       if (azione == null) {
         if (testo == null) _testo.clear();
         _allegati = [];
@@ -173,6 +176,7 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
         if (allegati.isNotEmpty) 'allegati': [for (final a in allegati) {'tipo': a.tipo, 'dati': base64Encode(a.dati)}],
         if (azione != null) 'azione': azione,
         if (conferma != null) 'conferma': conferma,
+        if (password != null) 'password': password,
       });
       ConversazioneAssistente.id = (r['conversazione'] as num?)?.toInt() ?? ConversazioneAssistente.id;
       chiediCosti = r['chiedi'] == 'costi';
@@ -182,6 +186,11 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
           scheda: (r['scheda'] as Map?)?.cast<String, dynamic>(),
           errore: r['errore'] == true);
     } on ErroreApi catch (e) {
+      if (password != null && e.codice.startsWith('password_')) {
+        _battute.remove(mia);
+        if (mounted) setState(() => _stato = _Stato.pronto);
+        return e.messaggio ?? TestiAdmin.t('assistente_errore');
+      }
       risposta = Battuta(
           mia: false,
           errore: true,
@@ -193,7 +202,7 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
     }
     ConversazioneAssistente.usata();
     _battute.add(risposta);
-    if (!mounted) return;
+    if (!mounted) return null;
     setState(() => _stato = _Stato.pronto);
     _inFondo();
     if (chiediCosti) {
@@ -201,6 +210,7 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
     } else {
       Voce.unica.leggi(risposta.testo);
     }
+    return null;
   }
 
   /// Se la connessione cade mentre l'Assistente lavora non si rimanda il messaggio (potrebbe rifare
@@ -223,12 +233,28 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
     }
   }
 
-  /// Costi dei fornitori: prima Face ID o impronta
+  /// Costi dei fornitori: Face ID (o impronta) oppure la password, a scelta (nota 655)
   Future<void> _sbloccaCosti() async {
     final testi = Testi.di(context);
-    final ok = await Biometria.disponibile() && await Biometria.sblocca(testi, motivo: TestiAdmin.t('costi_motivo'));
+    final biometria = await Biometria.disponibile();
+    String? errore;
+    while (mounted) {
+      final scelta = await showDialog<({bool biometria, String password})>(
+          context: context, builder: (_) => SbloccaCosti(biometria: biometria, errore: errore));
+      if (!mounted) return;
+      if (scelta == null) break;
+      if (scelta.biometria) {
+        if (await Biometria.sblocca(testi, motivo: TestiAdmin.t('costi_motivo'))) {
+          if (mounted) await _invia(testo: TestiAdmin.t('mostra_costi'), azione: 'costi');
+          return;
+        }
+        errore = Biometria.ultimoErrore;
+      } else {
+        errore = await _invia(testo: TestiAdmin.t('mostra_costi'), azione: 'costi', password: scelta.password);
+        if (errore == null) return;
+      }
+    }
     if (!mounted) return;
-    if (ok) return _invia(testo: TestiAdmin.t('mostra_costi'), azione: 'costi');
     setState(() => _battute.add(Battuta(mia: false, testo: TestiAdmin.t('costi_senza_sblocco'))));
     _inFondo();
   }
@@ -258,7 +284,7 @@ class _SchermataAssistenteState extends State<SchermataAssistente> with WidgetsB
       _stato = _Stato.pronto;
       _sentito = '';
     });
-    if (testo.isNotEmpty) return _invia(testo: testo);
+    if (testo.isNotEmpty) await _invia(testo: testo);
   }
 
   // ------------------------------------------------------------ allegati
@@ -608,7 +634,13 @@ class SchedaAssistente extends StatelessWidget {
     if (scheda['tipo'] == 'misure') {
       return FutureBuilder(
         future: MisuraScatola.stato(),
-        builder: (context, s) => Row(children: [
+        builder: (context, s) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (s.data?.disponibile == false)
+            Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(Testi.di(context).t('misura_non_supportata'),
+                    style: TextStyle(fontSize: 12, height: 1.35, color: context.colori.testo))),
+          Row(children: [
           // dove il telefono non puo' misurare resta solo «Scrivi misure»
           if (s.data?.disponibile == true) ...[
             Expanded(
@@ -621,7 +653,8 @@ class SchedaAssistente extends StatelessWidget {
                     misura)),
             const SizedBox(width: 8),
           ],
-          Expanded(child: _bordato(TestiAdmin.t('scrivi_misure'), scriviMisure)),
+            Expanded(child: _bordato(TestiAdmin.t('scrivi_misure'), scriviMisure)),
+          ]),
         ]),
       );
     }
@@ -633,6 +666,80 @@ class SchedaAssistente extends StatelessWidget {
       Expanded(child: _bordato('${scheda['no'] ?? 'No'}', rifiuta)),
     ]);
   }
+}
+
+/// Nota 655: come vedere i costi dei fornitori. La password sta solo in questo campo protetto: va al
+/// gestionale in una voce a parte della richiesta e non compare fra i messaggi.
+class SbloccaCosti extends StatefulWidget {
+  const SbloccaCosti({super.key, required this.biometria, this.errore});
+
+  /// Il telefono ha Face ID o un'impronta; senza, resta solo la password
+  final bool biometria;
+  final String? errore;
+
+  @override
+  State<SbloccaCosti> createState() => _SbloccaCostiState();
+}
+
+class _SbloccaCostiState extends State<SbloccaCosti> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _usa() {
+    if (_password.text.trim().isEmpty) return;
+    Navigator.pop(context, (biometria: false, password: _password.text));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: Stile.angoli),
+        scrollable: true,
+        title: Text(TestiAdmin.t('costi_titolo'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.errore != null)
+            Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(widget.errore!, textAlign: TextAlign.center, style: const TextStyle(color: Stile.rosso, fontSize: 14))),
+          if (widget.biometria) ...[
+            PulsanteInRilievo(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                onPressed: () => Navigator.pop(context, (biometria: true, password: '')),
+                child: FittedBox(child: Text(TestiAdmin.t('costi_biometria')))),
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(TestiAdmin.t('costi_oppure'), textAlign: TextAlign.center, style: TextStyle(color: Stile.grigio))),
+          ],
+          TextField(
+            controller: _password,
+            autofocus: !widget.biometria,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            keyboardType: TextInputType.visiblePassword,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _usa(),
+            decoration: InputDecoration(labelText: TestiAdmin.t('costi_password')),
+          ),
+        ]),
+        actions: [
+          Row(children: [
+            Expanded(
+                child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    onPressed: () => Navigator.pop(context),
+                    child: FittedBox(child: Text(TestiAdmin.t('annulla'))))),
+            const SizedBox(width: 12),
+            Expanded(
+                child: ElevatedButton(
+                    onPressed: _usa, child: FittedBox(child: Text(TestiAdmin.t('costi_mostra'))))),
+          ]),
+        ],
+      );
 }
 
 class _ScriviMisure extends StatefulWidget {

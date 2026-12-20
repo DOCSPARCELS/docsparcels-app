@@ -15,11 +15,11 @@ import 'pulsanti.dart';
 
 typedef MisureScatola = ({int lunghezza, int larghezza, int altezza});
 
-/// Nota 643: apre la fotocamera per misurare la scatola. null = chiusa senza misure.
+/// Note 643 e 658: apre la fotocamera per misurare la scatola. null = chiusa senza misure.
 Future<MisureScatola?> misuraScatola(BuildContext context) =>
     Navigator.of(context).push<MisureScatola>(MaterialPageRoute(builder: (_) => const SchermataMisuraScatola()));
 
-/// «Misura» accanto al collo. Dove il telefono non puo' misurare non compare.
+/// «Misura» accanto al collo. Dove il telefono non puo' misurare il pulsante e' grigio e, toccato, lo dice.
 class PulsanteMisura extends StatelessWidget {
   const PulsanteMisura({super.key, required this.onMisure});
 
@@ -28,30 +28,38 @@ class PulsanteMisura extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FutureBuilder(
         future: MisuraScatola.stato(),
-        builder: (context, s) => s.data?.disponibile != true
-            ? const SizedBox.shrink()
-            : TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: Stile.verdeTesto,
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-                icon: const Icon(Symbols.straighten, size: 20),
-                label: Text(Testi.di(context).t('misura')),
-                onPressed: () async {
-                  final m = await misuraScatola(context);
-                  if (m != null) onMisure(m);
-                },
-              ),
+        builder: (context, s) {
+          final puo = s.data?.disponibile;
+          if (puo == null) return const SizedBox.shrink();
+          return TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: puo ? Stile.verdeTesto : context.colori.grigioLeggero,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            icon: const Icon(Symbols.straighten, size: 20),
+            label: Text(Testi.di(context).t('misura')),
+            onPressed: () async {
+              if (!puo) {
+                ScaffoldMessenger.of(context)
+                  ..clearSnackBars()
+                  ..showSnackBar(SnackBar(content: Text(Testi.di(context).t('misura_non_supportata'))));
+                return;
+              }
+              final m = await misuraScatola(context);
+              if (m != null) onMisure(m);
+            },
+          );
+        },
       );
 }
 
 class SchermataMisuraScatola extends StatefulWidget {
   const SchermataMisuraScatola({super.key, @visibleForTesting this.vistaFinta});
 
-  /// Nei test al posto della fotocamera: riceve la funzione a cui mandare i punti, come fa il telefono
-  final Widget Function(void Function(Map<String, dynamic>) punti)? vistaFinta;
+  /// Nei test al posto della fotocamera: riceve la funzione a cui mandare i fotogrammi, come fa il telefono
+  final Widget Function(void Function(Map<String, dynamic>) fotogramma)? vistaFinta;
 
   @override
   State<SchermataMisuraScatola> createState() => _SchermataMisuraScatolaState();
@@ -63,22 +71,31 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
   bool _pronta = false;
   bool _installa = false;
 
-  /// La fotocamera ha capito dove sono le superfici: si possono toccare gli angoli
-  bool _segue = false;
   String? _errore;
   String? _avviso;
   Timer? _tempoAvviso;
 
-  /// Punti toccati nel mondo (metri) e dove si vedono ora sullo schermo (null = fuori dall'inquadratura)
+  /// Dopo un po' che la fotocamera non trova un piano: si propone di scrivere le misure
+  Timer? _tempoFermo;
+  bool _fermo = false;
+
+  FotogrammaMisura? _fotogramma;
+
+  /// Angoli segnati nel mondo (metri), dove cade ora il mirino, e perche' li' non si puo' segnare
   List<List<double>> _punti = [];
-  List<Offset?> _schermo = [];
-  MisureScatola? _misure;
+  List<double>? _mira;
+  String? _perche;
+
+  /// Il pannello con le misure: trovate, o da scrivere a mano
+  bool _pannelloAperto = false;
+  bool _aMano = false;
   final _campi = [TextEditingController(), TextEditingController(), TextEditingController()];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _aspetta();
     if (widget.vistaFinta != null) {
       _pronta = true;
       return;
@@ -93,6 +110,7 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tempoAvviso?.cancel();
+    _tempoFermo?.cancel();
     _vista?.setMethodCallHandler(null);
     for (final c in _campi) {
       c.dispose();
@@ -103,7 +121,13 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _installa ? _prepara() : _vista?.invokeMethod('riprendi').catchError((_) => null);
+      if (_installa) {
+        _prepara();
+      } else {
+        // la fotocamera riparte da capo: gli angoli segnati prima non valgono piu'
+        if (!_pannelloAperto) _rifai();
+        _vista?.invokeMethod('riprendi').catchError((_) => null);
+      }
     } else if (state == AppLifecycleState.paused) {
       _vista?.invokeMethod('pausa').catchError((_) => null);
     }
@@ -117,7 +141,7 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
       _pronta = esito == 'ok';
       _errore = switch (esito) {
         'ok' || 'installa' => null,
-        'permesso' => 'fotocamera_negata',
+        'permesso' => 'misura_fotocamera',
         _ => 'misura_non_riuscita',
       };
     });
@@ -127,41 +151,34 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
     final canale = MethodChannel('${MisuraScatola.tipoVista}_$id');
     canale.setMethodCallHandler((c) async {
       if (!mounted) return;
-      if (c.method == 'punti') _arrivati((c.arguments as Map).cast<String, dynamic>());
-      if (c.method == 'errore') setState(() => _errore = c.arguments == 'permesso' ? 'fotocamera_negata' : 'misura_non_riuscita');
+      if (c.method == 'fotogramma') _arrivato((c.arguments as Map).cast<String, dynamic>());
+      if (c.method == 'errore') setState(() => _errore = c.arguments == 'permesso' ? 'misura_fotocamera' : 'misura_non_riuscita');
     });
     _vista = canale;
   }
 
-  /// A ogni fotogramma: {segue, mondo: [x,y,z,…], schermo: [x,y,visibile,…]}
-  void _arrivati(Map<String, dynamic> d) {
-    List<double> numeri(dynamic v) => [for (final n in (v as List? ?? const [])) (n as num).toDouble()];
-    final mondo = numeri(d['mondo']), schermo = numeri(d['schermo']);
-    final punti = [for (var i = 0; i + 2 < mondo.length; i += 3) mondo.sublist(i, i + 3)];
-    final nuovi = punti.length != _punti.length;
-    setState(() {
-      _segue = d['segue'] == true;
-      _punti = punti;
-      _schermo = [
-        for (var i = 0; i + 2 < schermo.length; i += 3) schermo[i + 2] > 0 ? Offset(schermo[i], schermo[i + 1]) : null
-      ];
-    });
-    if (nuovi && punti.length == 4) _calcola();
-  }
+  void _aspetta() => _tempoFermo ??= Timer(const Duration(seconds: 20), () {
+        if (mounted) setState(() => _fermo = true);
+      });
 
-  void _calcola() {
-    final m = MisuraScatola.misure(_punti);
-    if (m == null) {
-      _rifai();
-      _mostraAvviso('misura_angoli_no');
-      return;
-    }
+  void _arrivato(Map<String, dynamic> d) {
+    if (_pannelloAperto && _aMano) return;
+    final f = FotogrammaMisura(d);
     setState(() {
-      _misure = m;
-      for (final (i, v) in [m.lunghezza, m.larghezza, m.altezza].indexed) {
-        _campi[i].text = '$v';
-      }
+      _fotogramma = f;
+      if (_pannelloAperto) return;
+      final m = MisuraScatola.mirino(_punti, f);
+      final prima = _mira, ora = m.punto;
+      // la mano trema: finche' il mirino resta li' vicino il punto si muove piano
+      _mira = prima != null && ora != null && MisuraScatola.distanza(prima, ora) < 0.02
+          ? [for (var k = 0; k < 3; k++) prima[k] + (ora[k] - prima[k]) * 0.4]
+          : ora;
+      _perche = m.perche;
     });
+    if (_perche == 'misura_muovi') return _aspetta();
+    _tempoFermo?.cancel();
+    _tempoFermo = null;
+    _fermo = false;
   }
 
   void _mostraAvviso(String chiave) {
@@ -172,29 +189,60 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
     });
   }
 
-  Future<void> _tocca(Offset p) async {
-    if (_misure != null || _punti.length >= 4 || _vista == null) return;
-    bool? preso;
-    try {
-      preso = await _vista!.invokeMethod<bool>('tocca', {'x': p.dx, 'y': p.dy});
-    } catch (_) {}
-    if (!mounted) return;
-    if (preso == true) {
-      HapticFeedback.selectionClick();
-      setState(() => _avviso = null);
-    } else {
-      _mostraAvviso('misura_muovi');
+  /// «+» (o un tocco sulla fotocamera): segna l'angolo sotto il mirino
+  void _segna() {
+    if (_pannelloAperto || _errore != null || !_pronta) return;
+    final p = _mira;
+    if (p == null || _perche != null) {
+      HapticFeedback.heavyImpact();
+      return _mostraAvviso(_perche ?? 'misura_muovi');
     }
+    HapticFeedback.selectionClick();
+    setState(() {
+      _avviso = null;
+      _punti = [..._punti, p];
+      _mira = null;
+    });
+    if (_punti.length == 4) _calcola();
   }
 
-  void _rifai() {
-    _vista?.invokeMethod('azzera').catchError((_) => null);
+  void _calcola() {
+    final m = MisuraScatola.misure(_punti);
+    if (m == null) {
+      _rifai();
+      return _mostraAvviso('misura_correggi');
+    }
     setState(() {
-      _misure = null;
-      _punti = [];
-      _schermo = [];
+      _pannelloAperto = true;
+      _aMano = false;
+      for (final (i, v) in [m.lunghezza, m.larghezza, m.altezza].indexed) {
+        _campi[i].text = '$v';
+      }
     });
   }
+
+  void _indietro() => setState(() {
+        _punti = _punti.sublist(0, _punti.length - 1);
+        _mira = null;
+        _avviso = null;
+      });
+
+  void _rifai() => setState(() {
+        _pannelloAperto = false;
+        _aMano = false;
+        _punti = [];
+        _mira = null;
+        _avviso = null;
+      });
+
+  void _scrivi() => setState(() {
+        _pannelloAperto = true;
+        _aMano = true;
+        _avviso = null;
+        for (final c in _campi) {
+          c.clear();
+        }
+      });
 
   void _usa() {
     final v = [for (final c in _campi) int.tryParse(c.text.trim()) ?? 0];
@@ -203,7 +251,7 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
   }
 
   Widget _fotocamera() {
-    if (widget.vistaFinta != null) return widget.vistaFinta!(_arrivati);
+    if (widget.vistaFinta != null) return widget.vistaFinta!(_arrivato);
     if (!_pronta) return const SizedBox.expand();
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       return UiKitView(viewType: MisuraScatola.tipoVista, onPlatformViewCreated: _vistaCreata);
@@ -229,23 +277,62 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
   }
 
   Widget _suggerimento(Testi t) {
+    final passo = 'misura_passo${math.min(_punti.length + 1, 4)}';
     final chiave = _errore ??
         _avviso ??
         (_installa
             ? 'misura_installa'
-            : !_segue
-                ? 'misura_muovi'
-                : 'misura_inquadra');
+            : _fermo
+                ? 'misura_non_riesco'
+                : _perche == 'misura_spostati' || (_perche == null && _fotogramma != null)
+                    ? passo
+                    : _perche ?? 'misura_muovi');
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: const BoxDecoration(color: Color(0x8C000000), borderRadius: Stile.angoli),
       child: Text(
-        [t.t(chiave), if (chiave == 'misura_inquadra') '${math.min(_punti.length + 1, 4)} / 4'].join('\n'),
+        [if (chiave == passo) '${math.min(_punti.length + 1, 4)} / 4', t.t(chiave)].join('\n'),
         textAlign: TextAlign.center,
         style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.35),
       ),
     );
+  }
+
+  /// In basso, come nell'app Misure: togli l'ultimo angolo, «+», scrivi a mano
+  Widget _comandi(Testi t) {
+    final puo = _mira != null && _perche == null;
+    Widget tondo(IconData icona, String nome, VoidCallback? onTap) => IconButton(
+          tooltip: nome,
+          style: IconButton.styleFrom(
+              backgroundColor: const Color(0x8C000000),
+              foregroundColor: Colors.white,
+              disabledForegroundColor: Colors.white38,
+              minimumSize: const Size(50, 50)),
+          icon: Icon(icona, size: 24),
+          onPressed: onTap,
+        );
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      tondo(Symbols.undo, t.t('misura_indietro'), _punti.isEmpty ? null : _indietro),
+      Semantics(
+        button: true,
+        label: t.t('misura_segna'),
+        child: GestureDetector(
+          key: const ValueKey('misura_piu'),
+          onTap: _segna,
+          child: Container(
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: puo ? Stile.verdePulsanti : const Color(0x99777777),
+                border: Border.all(color: Colors.white, width: 4)),
+            child: const Icon(Symbols.add, color: Colors.white, size: 40, weight: 600),
+          ),
+        ),
+      ),
+      tondo(Symbols.keyboard, t.t('misura_scrivi'), _scrivi),
+    ]);
   }
 
   Widget _pannello(Testi t) => Material(
@@ -253,7 +340,7 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(t.t('misura_trovate'),
+            Text(t.t(_aMano ? 'misura_scrivi' : 'misura_trovate'),
                 style: const TextStyle(color: Color(0xFF2E7D32), fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -302,7 +389,7 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
                       foregroundColor: const Color(0xFF2E7D32),
                       side: const BorderSide(color: Color(0xFF2E7D32))),
                   onPressed: _rifai,
-                  child: Text(t.t('misura_rifai')),
+                  child: FittedBox(child: Text(t.t(_aMano ? 'misura_torna' : 'misura_rifai'))),
                 ),
               ),
             ]),
@@ -323,9 +410,14 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
         GestureDetector(
           key: const ValueKey('misura_tocco'),
           behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => _tocca(d.localPosition),
+          onTap: _segna,
           child: CustomPaint(
-            painter: DisegnoMisura(punti: _punti, schermo: _schermo, finita: _misure != null),
+            painter: DisegnoMisura(
+                punti: _punti,
+                mira: _pannelloAperto ? null : _mira,
+                fotogramma: _fotogramma,
+                mirino: !_pannelloAperto && _errore == null && _pronta,
+                buono: _mira != null && _perche == null),
             size: Size.infinite,
           ),
         ),
@@ -336,8 +428,8 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
           child: Column(children: [
             Container(
               color: const Color(0xBF16163F),
-              height: 56,
-              padding: const EdgeInsets.only(left: 4, right: 16),
+              height: 56 + MediaQuery.paddingOf(context).top,
+              padding: EdgeInsets.only(left: 4, right: 16, top: MediaQuery.paddingOf(context).top),
               child: Row(children: [
                 IconButton(
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -353,50 +445,60 @@ class _SchermataMisuraScatolaState extends State<SchermataMisuraScatola> with Wi
                 if (_lidar) const Text('LiDAR', style: TextStyle(color: Color(0xFFC8C8C8), fontSize: 12)),
               ]),
             ),
-            if (_misure == null || _avviso != null || _errore != null)
-              Padding(padding: const EdgeInsets.fromLTRB(30, 30, 30, 0), child: _suggerimento(t)),
-            if (_misure == null && _punti.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white, side: const BorderSide(color: Colors.white), minimumSize: const Size(110, 40)),
-                  onPressed: _rifai,
-                  child: Text(t.t('misura_rifai')),
-                ),
-              ),
+            if (!_pannelloAperto || _avviso != null)
+              Padding(padding: const EdgeInsets.fromLTRB(30, 20, 30, 0), child: _suggerimento(t)),
           ]),
         ),
-        if (_misure != null) Positioned(left: 0, right: 0, bottom: 0, child: _pannello(t)),
+        if (!_pannelloAperto)
+          Positioned(left: 0, right: 0, bottom: 24 + MediaQuery.paddingOf(context).bottom, child: _comandi(t)),
+        if (_pannelloAperto) Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: _pannello(t))),
       ]),
     );
   }
 }
 
-/// Punti bianchi col bordo verde sugli angoli, spigoli gialli tratteggiati con la misura in un'etichetta blu
+/// Mirino al centro, punti bianchi col bordo verde sugli angoli segnati, spigoli gialli con la misura in
+/// un'etichetta blu; l'ultimo, tratteggiato, segue il mirino
 class DisegnoMisura extends CustomPainter {
-  DisegnoMisura({required this.punti, required this.schermo, required this.finita});
+  DisegnoMisura({required this.punti, this.mira, this.fotogramma, required this.mirino, required this.buono});
 
   final List<List<double>> punti;
-  final List<Offset?> schermo;
-  final bool finita;
+  final List<double>? mira;
+  final FotogrammaMisura? fotogramma;
+  final bool mirino, buono;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = finita ? MisuraScatola.spigoli(punti) : null;
-    if (s != null && schermo.length == 4) {
-      for (final j in [s.alto, ...s.base]) {
-        final a = schermo[s.comune], b = schermo[j];
+    final f = fotogramma;
+    if (f != null) {
+      final tutti = [...punti, if (mira != null) mira!];
+      final schermo = [for (final p in tutti) f.sulloSchermo(p, size)];
+      for (var i = 1; i < tutti.length; i++) {
+        final a = schermo[i - 1], b = schermo[i];
         if (a == null || b == null) continue;
-        _tratteggio(canvas, a, b);
-        _etichetta(canvas, Offset.lerp(a, b, 0.5)!, '${math.max(1, (MisuraScatola.distanza(punti[s.comune], punti[j]) * 100).round())} cm');
+        if (i < punti.length) {
+          canvas.drawLine(a, b, Paint()..color = const Color(0xFFF8EC2E)..strokeWidth = 3);
+        } else {
+          _tratteggio(canvas, a, b);
+        }
+        // la misura di adesso sta un po' sopra la linea, per non coprire il mirino sulle scatole piccole
+        _etichetta(canvas, Offset.lerp(a, b, 0.5)! - Offset(0, i < punti.length ? 0 : 34),
+            '${MisuraScatola.centimetri(MisuraScatola.distanza(tutti[i - 1], tutti[i]))} cm');
+      }
+      for (final p in schermo.take(punti.length).whereType<Offset>()) {
+        canvas.drawCircle(p, 6, Paint()..color = Colors.white);
+        canvas.drawCircle(
+            p, 6, Paint()..color = const Color(0xFF2E7D32)..style = PaintingStyle.stroke..strokeWidth = 3);
       }
     }
-    for (final p in schermo.whereType<Offset>()) {
-      canvas.drawCircle(p, 8, Paint()..color = Colors.white);
-      canvas.drawCircle(
-          p, 8, Paint()..color = const Color(0xFF2E7D32)..style = PaintingStyle.stroke..strokeWidth = 4);
+    if (!mirino) return;
+    final centro = size.center(Offset.zero);
+    final colore = buono ? Colors.white : Colors.white54;
+    for (final (largo, c) in [(4.0, Colors.black38), (2.0, colore)]) {
+      canvas.drawCircle(centro, 24, Paint()..color = c..style = PaintingStyle.stroke..strokeWidth = largo);
     }
+    canvas.drawCircle(centro, 3.5, Paint()..color = Colors.black38);
+    canvas.drawCircle(centro, 2.5, Paint()..color = colore);
   }
 
   void _tratteggio(Canvas canvas, Offset a, Offset b) {

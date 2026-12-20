@@ -8,7 +8,6 @@ import 'package:docsparcels_app/servizi/chiave.dart';
 import 'package:docsparcels_app/servizi/misura.dart';
 import 'package:docsparcels_app/servizi/voce.dart';
 import 'package:docsparcels_app/testi.dart';
-import 'package:docsparcels_app/widget/misura_scatola.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,78 +46,11 @@ void main() {
     MisuraScatola.dimentica();
   });
 
-  group('643, misure dai quattro angoli', () {
-    const comune = [0.10, 0.25, -0.5], a = [0.50, 0.25, -0.5], b = [0.10, 0.25, -0.8], giu = [0.10, 0.0, -0.5];
-
-    test('40 × 30 × 25 cm in qualunque ordine si tocchino', () {
-      for (final p in [[comune, a, b, giu], [giu, b, comune, a], [a, b, giu, comune]]) {
-        expect(MisuraScatola.misure(p), (lunghezza: 40, larghezza: 30, altezza: 25));
-      }
-    });
-    test("l'altezza e' lo spigolo verticale anche quando e' il piu' lungo", () {
-      expect(MisuraScatola.misure([comune, a, b, [0.10, -0.75, -0.5]]), (lunghezza: 40, larghezza: 30, altezza: 100));
-    });
-    test('angoli che non tornano o punti sullo sfondo: niente misure', () {
-      expect(MisuraScatola.misure([comune, a, [0.45, 0.25, -0.6], giu]), null);
-      expect(MisuraScatola.misure([comune, a, b, comune]), null);
-      expect(MisuraScatola.misure([comune, [5.5, 0.25, -0.5], b, giu]), null);
-      expect(MisuraScatola.misure([comune, a]), null);
-    });
-  });
-
-  testWidgets('643: «Misura» compare solo dove il telefono può', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    for (final puo in [false, true]) {
-      _telefonoMisura(tester, puo: puo);
-      await tester.pumpWidget(MaterialApp(key: ValueKey(puo), home: Scaffold(body: PulsanteMisura(onMisure: (_) {}))));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.straighten), findsNothing);
-      expect(find.byType(TextButton), puo ? findsOneWidget : findsNothing);
-    }
-    debugDefaultTargetPlatformOverride = null;
-  });
-
-  testWidgets('643: quattro punti, misure trovate, correzione a mano, «Usa queste misure»', (tester) async {
-    late void Function(Map<String, dynamic>) punti;
-    Object? esito;
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('it'),
-      supportedLocales: const [Locale('it')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: Builder(
-        builder: (c) => TextButton(
-          onPressed: () async => esito = await Navigator.of(c).push(MaterialPageRoute(
-              builder: (_) => SchermataMisuraScatola(vistaFinta: (f) {
-                    punti = f;
-                    return const SizedBox.expand();
-                  }))),
-          child: const Text('apri'),
-        ),
-      ),
-    ));
-    await tester.tap(find.text('apri'));
-    await tester.pumpAndSettle();
-    expect(find.text('Misura la scatola'), findsOneWidget);
-    punti({'segue': true, 'mondo': <double>[], 'schermo': <double>[]});
-    await tester.pump();
-    expect(find.textContaining('Inquadra la scatola e tocca gli angoli'), findsOneWidget);
-    punti({
-      'segue': true,
-      'mondo': [0.10, 0.25, -0.5, 0.50, 0.25, -0.5, 0.10, 0.25, -0.8, 0.10, 0.0, -0.5],
-      'schermo': [185.0, 325.0, 1.0, 345.0, 260.0, 1.0, 95.0, 270.0, 1.0, 185.0, 465.0, 1.0],
-    });
-    await tester.pumpAndSettle();
-    expect(find.text('Misure trovate'), findsOneWidget);
-    expect([for (final c in tester.widgetList<TextField>(find.byType(TextField))) c.controller!.text], ['40', '30', '25']);
-    await tester.enterText(find.byType(TextField).last, '26');
-    await tester.tap(find.text('Usa queste misure'));
-    await tester.pumpAndSettle();
-    expect(esito, (lunghezza: 40, larghezza: 30, altezza: 26));
-  });
-
   test('643: i testi della misura ci sono in tutte le lingue', () {
     for (final lingua in ['it', 'en', 'es', 'fr', 'de']) {
-      for (final k in ['misura', 'misura_titolo', 'misura_inquadra', 'misura_muovi', 'misura_angoli_no', 'misura_trovate',
+      for (final k in ['misura', 'misura_titolo', 'misura_muovi', 'misura_trovate',
+        for (final n in const ['fotocamera', 'passo1', 'passo2', 'passo3', 'passo4', 'vicino', 'lontano', 'dall_alto', 'di_lato', 'spigolo',
+          'squadra', 'spostati', 'non_riesco', 'non_supportata', 'segna', 'indietro', 'scrivi', 'torna']) 'misura_$n',
         'misura_lunghezza', 'misura_larghezza', 'misura_altezza', 'misura_usa', 'misura_rifai', 'misura_correggi',
         'misura_installa', 'misura_non_riuscita']) {
         expect(Testi.chiavi(lingua), contains(k), reason: lingua);
@@ -218,6 +150,9 @@ void main() {
       _telefonoMisura(tester, puo: puo);
       await tester.pumpWidget(MaterialApp(
           key: ValueKey(puo),
+          locale: const Locale('it'),
+          supportedLocales: const [Locale('it')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: Scaffold(
               body: SchedaAssistente(
                   scheda: const {'tipo': 'misure', 'titolo': 'Nuova spedizione', 'mos': 'Italia',
@@ -225,6 +160,7 @@ void main() {
                   attiva: true, conferma: () {}, rifiuta: () {}, misura: () {}, scriviMisure: () {}))));
       await tester.pumpAndSettle();
       expect(find.text('Misura la scatola'), puo ? findsOneWidget : findsNothing);
+      expect(find.textContaining('non può misurare con la fotocamera'), puo ? findsNothing : findsOneWidget);
       expect(find.text('Scrivi misure'), findsOneWidget);
     }
     debugDefaultTargetPlatformOverride = null;

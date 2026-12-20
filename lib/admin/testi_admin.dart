@@ -47,7 +47,13 @@ class TestiAdmin {
     'foto': 'Foto',
     'mostra_costi': 'Mostrami i costi',
     'costi_motivo': 'Sblocca per vedere i costi dei fornitori',
-    'costi_senza_sblocco': "Senza Face ID o impronta i costi dei fornitori restano nascosti.",
+    'costi_senza_sblocco': "I costi dei fornitori restano nascosti.",
+    // nota 655: una delle due, a scelta
+    'costi_titolo': 'Vedi i costi dei fornitori',
+    'costi_biometria': 'Face ID o impronta',
+    'costi_oppure': 'oppure',
+    'costi_password': 'Password dei costi',
+    'costi_mostra': 'Mostra i costi',
     'misura_la_scatola': 'Misura la scatola',
     'scrivi_misure': 'Scrivi misure',
     // ritiri (nota 645)

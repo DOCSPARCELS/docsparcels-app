@@ -39,8 +39,8 @@ import kotlin.math.sqrt
 
 /**
  * Nota 643: misura della scatola con ARCore. Come su iPhone (ios/Runner/MisuraScatola.swift) qui ci sono solo
- * la fotocamera, il punto del mondo sotto il dito e dove i punti toccati si vedono a ogni fotogramma:
- * disegno, testi e calcolo delle misure stanno in Dart.
+ * la fotocamera e, a ogni fotogramma, cosa c'e' sotto il mirino al centro dello schermo (nota 658):
+ * mirino, punti, testi e calcolo delle misure stanno in Dart.
  */
 class MisuraScatola(private val activity: Activity, motore: FlutterEngine) {
     private val principale = Handler(Looper.getMainLooper())
@@ -131,13 +131,10 @@ private class VistaMisura(private val activity: Activity, id: Int, messaggero: B
     private val canale = MethodChannel(messaggero, "docsparcels/misura_vista_$id")
     private val principale = Handler(Looper.getMainLooper())
     private val vista = GLSurfaceView(activity)
-    private val densita = activity.resources.displayMetrics.density
     private var sessione: Session? = null
     private var attiva = false
 
-    // usati solo dal thread del disegno (i tocchi ci arrivano con queueEvent)
-    private val punti = ArrayList<FloatArray>()
-    private var fotogramma: Frame? = null
+    // usati solo dal thread del disegno
     private var texture = 0
     private var programma = 0
     private var largo = 0
@@ -161,7 +158,7 @@ private class VistaMisura(private val activity: Activity, id: Int, messaggero: B
         try {
             val s = sessione ?: Session(activity).also { nuova ->
                 val c = Config(nuova)
-                c.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+                c.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL
                 c.focusMode = Config.FocusMode.AUTO
                 c.updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
                 c.lightEstimationMode = Config.LightEstimationMode.DISABLED
@@ -195,23 +192,6 @@ private class VistaMisura(private val activity: Activity, id: Int, messaggero: B
 
     override fun onMethodCall(chiamata: MethodCall, esito: MethodChannel.Result) {
         when (chiamata.method) {
-            "tocca" -> {
-                val x = (chiamata.argument<Double>("x") ?: 0.0).toFloat() * densita
-                val y = (chiamata.argument<Double>("y") ?: 0.0).toFloat() * densita
-                if (!attiva) {
-                    esito.success(false)
-                    return
-                }
-                vista.queueEvent {
-                    val p = if (punti.size < 4) punto(x, y) else null
-                    if (p != null) punti.add(p)
-                    principale.post { esito.success(p != null) }
-                }
-            }
-            "azzera" -> {
-                vista.queueEvent { punti.clear() }
-                esito.success(null)
-            }
             "pausa" -> {
                 ferma()
                 esito.success(null)
@@ -225,34 +205,25 @@ private class VistaMisura(private val activity: Activity, id: Int, messaggero: B
     }
 
     /**
-     * Il punto del mondo sotto il dito. Sull'angolo di una scatola basta un capello e si prende lo sfondo
-     * dietro: si guarda anche tutto intorno e vale la superficie piu' vicina alla fotocamera.
+     * Il piano orizzontale (tavolo, pavimento) sotto il mirino. Il piano gia' riconosciuto e' il piu' fermo, ma se
+     * il tavolo non e' ancora riconosciuto potrebbe essere il pavimento sotto: allora vale la stima piu' vicina.
      */
-    private fun punto(x: Float, y: Float): FloatArray? {
-        val f = fotogramma ?: return null
-        if (f.camera.trackingState != TrackingState.TRACKING) return null
-        val occhio = f.camera.pose.translation
-        var centro: FloatArray? = null
-        var vicino: FloatArray? = null
-        var minima = Float.MAX_VALUE
-        for ((dx, dy) in INTORNO) {
-            val colpo = f.hitTest(x + dx * densita, y + dy * densita).firstOrNull { h ->
-                val t = h.trackable
-                (t is Plane && t.isPoseInPolygon(h.hitPose)) || t is DepthPoint ||
-                    (t is Point && t.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL)
-            } ?: continue
-            val p = colpo.hitPose.translation
-            if (dx == 0f && dy == 0f) centro = p
-            val d = distanza(occhio, p)
-            if (d < minima) {
-                minima = d
-                vicino = p
+    private fun superficie(f: Frame, occhio: FloatArray): FloatArray? {
+        var piano: FloatArray? = null
+        var stima: FloatArray? = null
+        for (h in f.hitTest(largo / 2f, alto / 2f)) {
+            val t = h.trackable
+            val p = h.hitPose
+            if (t is Plane) {
+                if (piano == null && t.type == Plane.Type.HORIZONTAL_UPWARD_FACING && t.isPoseInPolygon(p)) piano = p.translation
+            } else if (stima == null && p.yAxis[1] > 0.85f &&
+                (t is DepthPoint || (t is Point && t.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL))) {
+                stima = p.translation
             }
         }
-        if (vicino == null || minima < 0.05f || minima > 8f) return null
-        val verso = centro ?: return vicino
-        val lungo = distanza(occhio, verso)
-        return FloatArray(3) { occhio[it] + (verso[it] - occhio[it]) / lungo * minima }
+        val a = piano ?: return stima
+        val b = stima ?: return a
+        return if (distanza(occhio, b) < distanza(occhio, a) - 0.04f) b else a
     }
 
     private fun distanza(a: FloatArray, b: FloatArray): Float {
@@ -300,7 +271,6 @@ private class VistaMisura(private val activity: Activity, id: Int, messaggero: B
             s.setDisplayGeometry(activity.windowManager.defaultDisplay.rotation, largo, alto)
             s.setCameraTextureName(texture)
             val f = s.update()
-            fotogramma = f
             if (f.timestamp != 0L) sfondo(f)
             manda(f)
         } catch (e: Exception) {
@@ -344,33 +314,44 @@ private class VistaMisura(private val activity: Activity, id: Int, messaggero: B
         val ora = System.currentTimeMillis()
         if (ora - ultimoInvio < 30) return
         ultimoInvio = ora
-        val mondo = ArrayList<Double>()
-        val sullo = ArrayList<Double>()
-        if (punti.isNotEmpty()) {
-            val vistaM = FloatArray(16)
-            val proiezione = FloatArray(16)
-            val insieme = FloatArray(16)
-            f.camera.getViewMatrix(vistaM, 0)
-            f.camera.getProjectionMatrix(proiezione, 0, 0.05f, 20f)
-            Matrix.multiplyMM(insieme, 0, proiezione, 0, vistaM, 0)
-            for (p in punti) {
-                val c = FloatArray(4)
-                Matrix.multiplyMV(c, 0, insieme, 0, floatArrayOf(p[0], p[1], p[2], 1f), 0)
-                val davanti = c[3] > 0.001f
-                mondo.addAll(p.map { it.toDouble() })
-                sullo.add(if (davanti) (c[0] / c[3] + 1) / 2.0 * largo / densita else 0.0)
-                sullo.add(if (davanti) (1 - c[1] / c[3]) / 2.0 * alto / densita else 0.0)
-                sullo.add(if (davanti) 1.0 else 0.0)
-            }
+        if (f.camera.trackingState != TrackingState.TRACKING) {
+            spedisci(mapOf("segue" to false))
+            return
         }
-        val dati = mapOf(
-            "segue" to (f.camera.trackingState == TrackingState.TRACKING), "mondo" to mondo, "schermo" to sullo)
-        principale.post { if (attiva) canale.invokeMethod("punti", dati) }
+        val vistaM = FloatArray(16)
+        val proiezione = FloatArray(16)
+        val insieme = FloatArray(16)
+        val inversa = FloatArray(16)
+        f.camera.getViewMatrix(vistaM, 0)
+        f.camera.getProjectionMatrix(proiezione, 0, 0.05f, 20f)
+        Matrix.multiplyMM(insieme, 0, proiezione, 0, vistaM, 0)
+        if (!Matrix.invertM(inversa, 0, insieme, 0)) return
+        // la linea di vista del mirino: dal punto piu' vicino al piu' lontano al centro dello schermo
+        val vicino = nelMondo(inversa, -1f)
+        val lontano = nelMondo(inversa, 1f)
+        val lungo = distanza(vicino, lontano)
+        val verso = FloatArray(3) { (lontano[it] - vicino[it]) / lungo }
+        val occhio = f.camera.pose.translation
+        val dati = HashMap<String, Any>()
+        dati["segue"] = true
+        dati["matrice"] = insieme.map { it.toDouble() }
+        dati["occhio"] = occhio.map { it.toDouble() }
+        dati["verso"] = verso.map { it.toDouble() }
+        superficie(f, occhio)?.let { s -> dati["superficie"] = s.map { it.toDouble() } }
+        spedisci(dati)
+    }
+
+    private fun nelMondo(inversa: FloatArray, z: Float): FloatArray {
+        val p = FloatArray(4)
+        Matrix.multiplyMV(p, 0, inversa, 0, floatArrayOf(0f, 0f, z, 1f), 0)
+        return floatArrayOf(p[0] / p[3], p[1] / p[3], p[2] / p[3])
+    }
+
+    private fun spedisci(dati: Map<String, Any>) {
+        principale.post { if (attiva) canale.invokeMethod("fotogramma", dati) }
     }
 
     companion object {
-        private val INTORNO = listOf(
-            0f to 0f, -7f to 0f, 7f to 0f, 0f to -7f, 0f to 7f, -5f to -5f, 5f to -5f, -5f to 5f, 5f to 5f)
         private const val VERTICI =
             "attribute vec4 posto; attribute vec2 dove; varying vec2 v; void main() { gl_Position = posto; v = dove; }"
         private const val COLORI =
