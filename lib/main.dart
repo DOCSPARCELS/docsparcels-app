@@ -32,9 +32,12 @@ Future<void> main() async {
   await TemaApp.carica();
   final chiave = await ArchivioChiave.leggi();
   final conChiave = chiave != null && chiave.isNotEmpty;
-  // Nota 510 V3: admin e operatori passano sempre dallo sblocco con Face ID o impronta
+  // Nota 510 V3: l'admin passa sempre dallo sblocco con Face ID o impronta.
+  // Nota 677: l'operatore solo se all'entrata l'ha usato (telefono con Face ID o impronta),
+  // come i clienti che l'hanno scelto; senza, si apre direttamente la sua home.
   final staff = conChiave && await ArchivioChiave.eStaff();
-  final conSblocco = conChiave && (staff || await Biometria.scelta() == 'si');
+  final admin = staff && await ArchivioChiave.ruolo() == 'admin';
+  final conSblocco = conChiave && (admin || await Biometria.scelta() == 'si');
   runApp(AppDocsParcels(conChiave: conChiave, conSblocco: conSblocco, staff: staff));
 }
 

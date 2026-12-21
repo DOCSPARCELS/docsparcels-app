@@ -272,9 +272,15 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
   }
 
   /// Dopo la prima entrata: Face ID / impronta per le prossime aperture, se il telefono li ha.
-  /// Nota 510 V3: admin e operatori. Face ID o impronta sono obbligatori: senza, la chiave appena
-  /// creata si chiude e si resta all'entrata; con, si sblocca subito e si va alla home dello staff.
+  /// Nota 510 V3: per l'admin Face ID o impronta sono obbligatori: senza, la chiave appena creata
+  /// si chiude e si resta all'entrata; con, si sblocca subito e si va alla home dello staff.
+  /// Nota 677: l'operatore usa Face ID o impronta se il telefono li ha; se non li ha entra con email
+  /// e password come i clienti, e alle prossime aperture niente sblocco.
   Future<void> _entraStaff(Testi testi) async {
+    if (await ArchivioChiave.ruolo() == 'operatore') {
+      await _entraOperatore(testi);
+      return;
+    }
     if (!await Biometria.disponibile()) {
       await Api.esci();
       if (mounted) setState(() => _errore = TestiAdmin.t('biometria_obbligatoria'));
@@ -287,6 +293,24 @@ class _SchermataEntrataState extends State<SchermataEntrata> {
       return;
     }
     await Biometria.salvaScelta(true);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SchermataHomeStaff()));
+  }
+
+  /// Nota 677: operatore. Con Face ID o impronta sul telefono si sblocca come l'admin (annullato o non
+  /// riconosciuto: si resta all'entrata); senza, la password appena scritta basta.
+  Future<void> _entraOperatore(Testi testi) async {
+    var usa = false;
+    if (await Biometria.disponibile()) {
+      if (!mounted) return;
+      usa = await Biometria.sblocca(testi);
+      if (!usa && !Biometria.ultimoNonDisponibile) {
+        await Api.esci();
+        if (mounted) setState(() => _errore = Biometria.ultimoErrore ?? TestiAdmin.t('sblocco_obbligatorio'));
+        return;
+      }
+    }
+    await Biometria.salvaScelta(usa);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SchermataHomeStaff()));
   }

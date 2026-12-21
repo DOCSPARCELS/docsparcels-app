@@ -17,6 +17,10 @@ class Biometria {
   /// capisce perche' Face ID non parte invece di fallire in silenzio.
   static String? ultimoErrore;
 
+  /// Nota 677: l'ultimo sblocco non e' riuscito perche' sul telefono Face ID o impronta non ci
+  /// sono (o non sono attivabili), non perche' e' stato annullato o non riconosciuto.
+  static bool ultimoNonDisponibile = false;
+
   /// Il telefono ha Face ID o un'impronta registrata?
   /// Nota 373 V11: su iPhone l'elenco dei tipi puo' arrivare vuoto anche con Face ID attivo
   /// (es. prima della prima richiesta): basta che il telefono sappia fare lo sblocco biometrico.
@@ -42,6 +46,7 @@ class Biometria {
   /// [motivo]: il testo della finestra, se non e' quello per entrare nell'app (nota 641: i costi).
   static Future<bool> sblocca(Testi testi, {String? motivo}) async {
     ultimoErrore = null;
+    ultimoNonDisponibile = false;
     try {
       return await _auth.authenticate(
         localizedReason: motivo ?? testi.t('motivo_sblocco'),
@@ -65,6 +70,7 @@ class Biometria {
         case LocalAuthExceptionCode.noCredentialsSet:
         case LocalAuthExceptionCode.biometricHardwareTemporarilyUnavailable:
           ultimoErrore = testi.t('biometria_non_disponibile');
+          ultimoNonDisponibile = true;
         default:
           ultimoErrore = testi.t('biometria_non_riuscita'); // nota 434 V6: niente codici tecnici
       }
