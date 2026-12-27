@@ -75,7 +75,8 @@ jobs:
     concurrency:
       group: app-${{ needs.scelta.outputs.flusso }}
     runs-on: xcode-27   # Mac con l'ultimo Xcode, come «xcode: latest» su Codemagic
-    timeout-minutes: 60
+    # Nota 733: compilazione (circa 15 min) + fino a 60 min di attesa che Apple elabori la build
+    timeout-minutes: 110
     env:
       PROVA: ${{ needs.scelta.outputs.flusso == 'ios-prova' }}
       BUNDLE: ${{ needs.scelta.outputs.flusso == 'ios-prova' && 'com.docsparcels.app.prova' || 'com.docsparcels.app' }}
@@ -233,10 +234,27 @@ jobs:
             app-store-connect publish --path "$IPA"
             echo "✅ App di prova $VERSIONE ($NUMERO) caricata" >> "$GITHUB_STEP_SUMMARY"
           else
-            # in revisione da sola e in vendita appena Apple approva; una revisione in corso viene sostituita
+            # in revisione da sola e in vendita appena Apple approva; una revisione in corso viene sostituita.
+            # Nota 733: Apple elabora la build caricata prima di darla alla revisione; 10 minuti (il
+            # predefinito) non bastavano. Fino a 40 min per trovarla e poi 20 perche' finisca: 60 in tutto.
+            REGISTRO="$RUNNER_TEMP/publish.log"
+            set +e
             app-store-connect publish --path "$IPA" --testflight --app-store --version-string "$VERSIONE" \
               --release-type AFTER_APPROVAL --cancel-previous-submissions \
-              --locale "$LINGUA" --whats-new "@file:$NOVITA_FILE"
+              --max-find-build-wait 40 --max-build-processing-wait 20 \
+              --locale "$LINGUA" --whats-new "@file:$NOVITA_FILE" 2>&1 | tee "$REGISTRO"
+            ESITO=${PIPESTATUS[0]}
+            set -e
+            if [ "$ESITO" -ne 0 ]; then
+              if grep -qE 'took longer than expected|processing timed out|Timeout reached' "$REGISTRO"; then
+                # il Pannello mostra questo testo come motivo della build fallita
+                echo "::error title=Apple::App $VERSIONE ($NUMERO) caricata su App Store Connect, ma Apple non ha finito di elaborarla in 60 minuti: la revisione NON è partita. Rilancia «Revisione Apple» dal Pannello"
+                echo "⚠️ App $VERSIONE ($NUMERO) caricata, ma Apple non ha finito di elaborarla in 60 minuti: revisione non partita" >> "$GITHUB_STEP_SUMMARY"
+              elif grep -qE 'UPLOAD SUCCEEDED|successfully uploaded' "$REGISTRO"; then
+                echo "::error title=Apple::App $VERSIONE ($NUMERO) caricata su App Store Connect, ma la revisione NON è partita: guarda il registro su GitHub"
+              fi
+              exit "$ESITO"
+            fi
             echo "✅ App $VERSIONE ($NUMERO) mandata in revisione ad Apple" >> "$GITHUB_STEP_SUMMARY"
           fi
 
