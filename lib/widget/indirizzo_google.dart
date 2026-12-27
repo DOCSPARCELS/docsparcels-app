@@ -140,7 +140,7 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
         dati['scritto'] = _scritto;
         dati['scritto_fra_i_suggerimenti'] =
             _opzioni.any((o) => '${o['testo'] ?? ''}'.trim().toUpperCase() == _scritto.trim().toUpperCase());
-        dati['messaggio_cap'] = testi.t('cap_non_trovato');
+        dati['messaggio_cap'] = testi.t('cap_incompleto'); // nota 725 V3: solo il CAP incompleto blocca
         if ('${dati['cap'] ?? ''}'.trim().isEmpty) _rimettiScritto();
         _scriviScelta(dati);
         // il testo appena scritto dalla scelta non fa ripartire la ricerca

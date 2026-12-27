@@ -16,6 +16,7 @@ import '../widget/pulisci_campi.dart';
 import '../widget/scelta_nazione.dart';
 import 'entrata.dart';
 import 'nuova_spedizione.dart' show SceltaRubrica, SchermataNuovaSpedizione;
+import '../widget/avviso_cap.dart';
 
 /// Prenota ritiro (nota 373 V18): la stessa richiesta della pagina «Nuovo ritiro» del sito
 /// (POST /cliente/api/ritiri). Indirizzo dall'anagrafica del cliente, corriere, giorno,
@@ -554,7 +555,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                             _mancanti = {};
                             _accordo.scelta(d, daCitta: false);
                           }),
-                          campo: (controller, focus) => CampoCap(
+                          campo: (controller, focus) => AvvisoCap(avviso: _accordo.avviso, child: CampoCap(
                             controller: controller,
                             focus: focus,
                             nazione: _nazione,
@@ -569,7 +570,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                               }
                               _accordo.capScritto();
                             },
-                          ),
+                          )),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -580,6 +581,7 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                         child: _campo(_provincia, t.t('prov'), 'provincia',
                             max: 3, maiuscole: TextCapitalization.characters)),
                   ]),
+                  AvvisoCapScritta(avviso: _accordo.avviso), // nota 725 V3
                   _campo(_telefono, t.t('telefono'), 'telefono', tipo: TextInputType.phone, max: 15),
                   _campo(_email, t.t('email_campo'), 'email', tipo: TextInputType.emailAddress, max: 50),
                   PulisciCampi(pulisci: _pulisci),

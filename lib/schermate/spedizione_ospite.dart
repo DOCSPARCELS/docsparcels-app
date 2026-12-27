@@ -15,6 +15,7 @@ import '../widget/sezione_dogana.dart';
 import '../widget/spunta_consenso.dart';
 import 'pagamento_carta.dart';
 import '../widget/gruppo_campi.dart';
+import '../widget/avviso_cap.dart';
 
 /// Nota 434 V28: spedizione senza account. Arriva dal preventivo pubblico (cosa spedisci, colli,
 /// tratta e servizio scelto) e chiede mittente e destinatario, ritiro, i dati per ricevuta o
@@ -59,8 +60,11 @@ class _Lato {
   /// Nota 488: «No, correggo» delle 9 cifre riporta qui il cursore
   final focusTelefono = FocusNode();
 
-  /// Nota 725 V2: CAP scritto che Google non conosce (citta' scelta dal campo CAP senza CAP)
+  /// Nota 725 V2 / V3: CAP incompleto scelto dal campo CAP (Italia, meno di 5 cifre): blocca
   String? capNonTrovato;
+
+  /// Nota 725 V3: CAP che Google non conosce per quella citta' (20120 Milano): solo avviso
+  final avviso = ValueNotifier<bool>(false);
 
   List<TextEditingController> get tutti => [societa, contatto, indirizzo, cap, citta, provincia, telefono, email];
 
@@ -69,6 +73,7 @@ class _Lato {
       c.dispose();
     }
     focusTelefono.dispose();
+    avviso.dispose();
   }
 }
 
@@ -378,7 +383,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
     for (final (p, l) in [('mitt', _mitt), ('dest', _dest)]) {
       if (l.capNonTrovato != null && l.capNonTrovato == l.cap.text.trim()) {
         mancanti.add('${p}_cap');
-        capSbagliato ??= _t.t('cap_non_trovato');
+        capSbagliato ??= _t.t('cap_incompleto');
       }
     }
     if (mancanti.isEmpty) {
@@ -508,6 +513,8 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
           maxLength: massimo,
           textCapitalization: maiuscole ? TextCapitalization.characters : TextCapitalization.none,
           onChanged: (_) {
+            // nota 725 V3: il CAP cambiato a mano toglie l'avviso
+            if (chiave.endsWith('_cap')) (chiave.startsWith('mitt') ? _mitt : _dest).avviso.value = false;
             // nota 725 V2: corretto l'ultimo campo rosso, sparisce anche il messaggio
             if (_mancanti.contains(chiave)) {
               setState(() {
@@ -536,14 +543,19 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
         if (prov.isNotEmpty && prov.length <= 3) l.provincia.text = prov.toUpperCase();
         _mancanti.removeAll(['${p}_indirizzo', '${p}_citta', '${p}_cap', '${p}_provincia']);
         l.capNonTrovato = null;
-        // Nota 725 V2: citta' senza CAP scelta dal campo CAP: resta il numero scritto; se Google non lo
-        // conosce (incompleto o inesistente) CAP rosso e niente invio finche' non si corregge
+        l.avviso.value = false;
+        // Nota 725 V2 / V3: citta' senza CAP scelta dal campo CAP: resta il numero scritto. Incompleto
+        // (Italia, meno di 5 cifre): rosso e niente invio. Completo ma che Google non conosce: avviso.
         if (daCap && v('cap').isEmpty) {
           if (v('scritto').isNotEmpty) l.cap.text = v('scritto');
-          if (l.cap.text.trim().isNotEmpty && d['scritto_fra_i_suggerimenti'] != true) {
-            l.capNonTrovato = l.cap.text.trim();
+          final cap = l.cap.text.trim();
+          final italia = '${widget.calcolo['${p}_codice_nazione'] ?? ''}'.toUpperCase() == 'IT';
+          if (italia && RegExp(r'^\d{1,4}$').hasMatch(cap)) {
+            l.capNonTrovato = cap;
             _mancanti.add('${p}_cap');
-            _errore = _t.t('cap_non_trovato');
+            _errore = _t.t('cap_incompleto');
+          } else if (cap.isNotEmpty && d['scritto_fra_i_suggerimenti'] != true) {
+            l.avviso.value = true;
           }
         }
       });
@@ -589,7 +601,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
               codiceNazione: codice,
               pubblico: true,
               localita: true,
-              campo: (c, focus) => _campo(c, t.t('cap'), '${p}_cap', focus: focus),
+              campo: (c, focus) => AvvisoCap(avviso: l.avviso, child: _campo(c, t.t('cap'), '${p}_cap', focus: focus)),
               scelto: (d) => _sceltoGoogle(p, l, d, daCap: true),
             ),
           ),
@@ -598,6 +610,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
             Expanded(child: _campo(l.provincia, t.t('provincia'), '${p}_provincia', massimo: 2, maiuscole: true)),
           ],
         ]),
+        AvvisoCapScritta(avviso: l.avviso), // nota 725 V3
         _campo(l.telefono, t.t('telefono'), '${p}_telefono', tastiera: TextInputType.phone, focus: l.focusTelefono),
         _campo(l.email, t.t('email_campo'), '${p}_email', tastiera: TextInputType.emailAddress),
       ]),

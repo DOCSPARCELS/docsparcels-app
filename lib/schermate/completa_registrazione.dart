@@ -10,6 +10,7 @@ import '../widget/scelta_nazione.dart';
 import '../widget/spunta_consenso.dart';
 import '../widget/gruppo_campi.dart';
 import '../widget/indirizzo_google.dart';
+import '../widget/avviso_cap.dart';
 
 /// Nota 434 V28: primo accesso con Google o Apple di chi non e' ancora cliente. L'account e'
 /// gia' stato creato dal server in attesa dell'approvazione di Luca (come la registrazione del
@@ -289,7 +290,7 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
                         localita: true,
                         pubblico: true,
                         campo: (controller, focus) =>
-                            _campo(controller, t.t('cap'), 'cap', focus: focus, cambiato: _accordo.capScritto),
+                            AvvisoCap(avviso: _accordo.avviso, child: _campo(controller, t.t('cap'), 'cap', focus: focus, cambiato: _accordo.capScritto)),
                         scelto: (d) => setState(() {
                           _mancanti.removeAll({'citta', 'cap', 'provincia'});
                           _accordo.scelta(d, daCitta: false);
@@ -301,6 +302,7 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
                       Expanded(child: _campo(_provincia, t.t('provincia'), 'provincia', massimo: 2, maiuscole: true)),
                     ],
                   ]),
+                  AvvisoCapScritta(avviso: _accordo.avviso), // nota 725 V3
                   _campo(_telefono, t.t('telefono'), 'telefono', tastiera: TextInputType.phone),
                   _sceltaTipo(),
                   const SizedBox(height: 12),

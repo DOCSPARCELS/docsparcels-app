@@ -32,6 +32,7 @@ import '../servizi/biometria.dart';
 import '../admin/barra_staff.dart';
 import '../admin/home_staff.dart';
 import '../admin/testi_admin.dart';
+import '../widget/avviso_cap.dart';
 
 /// Il mio profilo (nota 372): account, la mia scheda, rubrica, lingua. Come «Il mio profilo» e
 /// «La mia scheda» del sito; i dati fiscali nell'app sono solo da vedere.
@@ -1522,14 +1523,15 @@ class _SchermataContattoState extends State<SchermataContatto> {
                 controller: _campi['cap_op']!,
                 codiceNazione: _codiceNazione,
                 localita: true,
-                campo: (_, focus) => _campo('cap_op', t.t('cap'),
-                    formati: [CampoCap.senzaSpazi], massimo: 10, focus: focus, cambiato: _accordo.capScritto),
+                campo: (_, focus) => AvvisoCap(avviso: _accordo.avviso, child: _campo('cap_op', t.t('cap'),
+                    formati: [CampoCap.senzaSpazi], massimo: 10, focus: focus, cambiato: _accordo.capScritto)),
                 scelto: (d) => _accordo.scelta(d, daCitta: false),
               ),
             ),
             const SizedBox(width: 12),
             SizedBox(width: 96, child: _campo('provincia_op', t.t('prov'), massimo: 3)),
           ]),
+          AvvisoCapScritta(avviso: _accordo.avviso), // nota 725 V3
           _campo('telefono_op', t.t('telefono'), tastiera: TextInputType.phone),
           _campo('email_op', t.t('email_campo'), tastiera: TextInputType.emailAddress),
           const SizedBox(height: 8),

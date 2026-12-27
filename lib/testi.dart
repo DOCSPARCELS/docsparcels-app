@@ -333,7 +333,8 @@ class Testi {
       'ritiro_richiesto': 'Richiesta di ritiro inviata',
       'tipologia': 'Tipologia',
       'formato_cap': 'Formato del CAP',
-      'cap_non_trovato': 'CAP incompleto o non trovato, controllalo', // nota 725 V2
+      'cap_non_trovato': 'CAP non trovato per questa città, controllalo', // nota 725 V3 (avviso, non blocca)
+      'cap_incompleto': 'CAP incompleto, controllalo', // nota 725 V3 (blocca)
       'formato_cap_assente': 'Formato non indicato',
       'esempio': 'Esempio',
       'pulisci_campi': 'Pulisci campi',
@@ -916,7 +917,8 @@ class Testi {
       'ritiro_richiesto': 'Pickup request sent',
       'tipologia': 'Type',
       'formato_cap': 'Postcode format',
-      'cap_non_trovato': 'Postcode incomplete or not found, please check it', // nota 725 V2
+      'cap_non_trovato': 'Postcode not found for this city, please check it', // nota 725 V3 (avviso, non blocca)
+      'cap_incompleto': 'Postcode incomplete, please check it', // nota 725 V3 (blocca)
       'formato_cap_assente': 'Format not available',
       'esempio': 'Example',
       'pulisci_campi': 'Clear fields',
@@ -1499,7 +1501,8 @@ class Testi {
       'ritiro_richiesto': 'Solicitud de recogida enviada',
       'tipologia': 'Tipo',
       'formato_cap': 'Formato del código postal',
-      'cap_non_trovato': 'Código postal incompleto o no encontrado, revísalo', // nota 725 V2
+      'cap_non_trovato': 'Código postal no encontrado para esta ciudad, revísalo', // nota 725 V3 (avviso, non blocca)
+      'cap_incompleto': 'Código postal incompleto, revísalo', // nota 725 V3 (blocca)
       'formato_cap_assente': 'Formato no indicado',
       'esempio': 'Ejemplo',
       'pulisci_campi': 'Limpiar campos',
@@ -2082,7 +2085,8 @@ class Testi {
       'ritiro_richiesto': "Demande d'enlèvement envoyée",
       'tipologia': 'Type',
       'formato_cap': 'Format du code postal',
-      'cap_non_trovato': 'Code postal incomplet ou introuvable, vérifiez-le', // nota 725 V2
+      'cap_non_trovato': 'Code postal introuvable pour cette ville, vérifiez-le', // nota 725 V3 (avviso, non blocca)
+      'cap_incompleto': 'Code postal incomplet, vérifiez-le', // nota 725 V3 (blocca)
       'formato_cap_assente': 'Format non indiqué',
       'esempio': 'Exemple',
       'pulisci_campi': 'Effacer les champs',
@@ -2665,7 +2669,8 @@ class Testi {
       'ritiro_richiesto': 'Abholanfrage gesendet',
       'tipologia': 'Art',
       'formato_cap': 'Postleitzahl-Format',
-      'cap_non_trovato': 'Postleitzahl unvollständig oder nicht gefunden, bitte prüfen', // nota 725 V2
+      'cap_non_trovato': 'Postleitzahl für diese Stadt nicht gefunden, bitte prüfen', // nota 725 V3 (avviso, non blocca)
+      'cap_incompleto': 'Postleitzahl unvollständig, bitte prüfen', // nota 725 V3 (blocca)
       'formato_cap_assente': 'Format nicht angegeben',
       'esempio': 'Beispiel',
       'pulisci_campi': 'Felder leeren',

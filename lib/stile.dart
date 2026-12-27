@@ -32,6 +32,9 @@ class Stile {
   static Color get grigio => temaScuro ? grigioScuro : grigioChiaro;
   static const Color rosso = Color(0xFFD10001);
 
+  /// Nota 725 V3: avvisi che non bloccano (CAP non trovato per quella citta')
+  static const Color avviso = Color(0xFFE8650A);
+
   /// Nota 434 V50 V35: matita (modifica) arancione e cestino (elimina) rosso, ovunque
   static const Color matita = Color(0xFFF5A623);
   static const Color cestino = Color(0xFFD32F2F);

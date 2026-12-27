@@ -39,12 +39,18 @@ class AccordoCapCitta {
   /// dalla rubrica o da una citta' scelta non filtra, se no non si potrebbe piu' cambiare citta'.
   String _capAMano = '';
 
-  /// Nota 725 V2: CAP scritto dal cliente che Google non conosce (citta' scelta dal campo CAP senza
-  /// CAP): finche' resta questo, CAP rosso e niente calcolo o salvataggio. Cambiandolo si riparte.
+  /// Nota 725 V2 / V3: CAP che blocca finche' resta questo (citta' scelta dal campo CAP senza CAP):
+  /// solo se e' incompleto (Italia, meno di 5 cifre) o di un'altra provincia (nota 468). Cambiandolo si riparte.
   String? _capNonTrovato;
   String _messaggioCap = '';
 
   bool get capNonTrovato => _capNonTrovato != null && _capNonTrovato == cap.text.trim();
+
+  /// Nota 725 V3: CAP che non esiste per quella citta' (Milano con 20120): solo un avviso sotto la
+  /// casella (AvvisoCap), si calcola e si salva lo stesso
+  final avviso = ValueNotifier<bool>(false);
+
+  bool get _italia => const ['IT', 'ITA'].contains(nazione().trim().toUpperCase());
 
   String capFiltro() {
     final c = cap.text.trim();
@@ -54,6 +60,7 @@ class AccordoCapCitta {
   void dispose() {
     _chiuso = true;
     _attesa?.cancel();
+    avviso.dispose();
   }
 
   /// Suggerimento toccato nel campo Citta' ([daCitta]) o nel campo CAP
@@ -61,6 +68,7 @@ class AccordoCapCitta {
     _attesa?.cancel();
     String v(String k) => '${d[k] ?? ''}'.trim();
     _capNonTrovato = null;
+    avviso.value = false;
     if (v('citta').isNotEmpty) citta.text = v('citta');
     if (v('cap').isNotEmpty) cap.text = v('cap');
     final prov = v('provincia');
@@ -71,10 +79,13 @@ class AccordoCapCitta {
       _capAMano = cap.text.trim();
       _messaggioCap = v('messaggio_cap');
       if (cap.text.trim().isEmpty) return;
-      if (d['scritto_fra_i_suggerimenti'] != true) {
-        // Google non conosce quel CAP (incompleto o inesistente, es. 20120): rosso subito
+      final capOra = cap.text.trim();
+      if (_italia && RegExp(r'^\d{1,4}$').hasMatch(capOra)) {
+        // Nota 725 V3: CAP incompleto (2012): resta un errore e blocca
         _segnaCapNonTrovato();
       } else {
+        // Google non lo conosceva (20120) o il gestionale non lo trova per la citta': solo avviso
+        if (d['scritto_fra_i_suggerimenti'] != true) avviso.value = true;
         _capDellaCitta();
       }
       return;
@@ -84,25 +95,34 @@ class AccordoCapCitta {
     if (v('citta').isEmpty) controlla(svuota: citta);
   }
 
-  void _segnaCapNonTrovato() {
+  void _segnaCapNonTrovato([String? messaggio]) {
     _capNonTrovato = cap.text.trim();
-    sbagliati(_messaggioCap.isEmpty ? 'CAP incompleto o non trovato, controllalo' : _messaggioCap, 'cap');
+    _messaggioBlocco = messaggio ?? (_messaggioCap.isEmpty ? 'CAP incompleto, controllalo' : _messaggioCap);
+    sbagliati(_messaggioBlocco, 'cap');
   }
 
-  /// Nota 725 V2: il CAP scritto c'era fra i suggerimenti (es. 00185 e poi «Roma»): resta se e' di
-  /// quella citta' per il gestionale; se no rosso, senza cancellarlo. Senza risposta non si blocca.
+  String _messaggioBlocco = '';
+
+  /// Nota 725 V2 / V3: il CAP scritto resta. Di un'altra provincia per il gestionale (nota 468): rosso
+  /// e blocco, senza cancellarlo. Non fra i CAP veri della citta': avviso. Senza risposta niente.
   Future<void> _capDellaCitta() async {
     final capOra = cap.text.trim();
     final cittaOra = citta.text.trim();
-    final messaggio = await Api.capCittaSbagliati(cittaOra, capOra, nazione(), pubblico: pubblico);
-    if (messaggio == null || _chiuso || cap.text.trim() != capOra || citta.text.trim() != cittaOra) return;
-    _segnaCapNonTrovato();
+    final esito = await Api.capCittaEsito(cittaOra, capOra, nazione(), pubblico: pubblico);
+    if (_chiuso || cap.text.trim() != capOra || citta.text.trim() != cittaOra) return;
+    if (esito.errore != null) {
+      avviso.value = false;
+      _segnaCapNonTrovato(esito.errore);
+    } else if (esito.avviso) {
+      avviso.value = true;
+    }
   }
 
   /// Da chiamare a ogni modifica a mano del CAP
   void capScritto() {
     _attesa?.cancel();
     if (_capNonTrovato != null && _capNonTrovato != cap.text.trim()) _capNonTrovato = null;
+    avviso.value = false; // nota 725 V3: si ricontrolla col CAP nuovo
     _capAMano = cap.text.trim();
     if (citta.text.trim().isEmpty || _capAMano.length < 4) return;
     _attesa = Timer(const Duration(milliseconds: 700), () => controlla(svuota: citta));
@@ -112,15 +132,18 @@ class AccordoCapCitta {
   Future<bool> controlla({TextEditingController? svuota}) async {
     // Nota 725 V2: il CAP che Google non conosce blocca finche' non si corregge
     if (capNonTrovato) {
-      _segnaCapNonTrovato();
+      _segnaCapNonTrovato(_messaggioBlocco.isEmpty ? null : _messaggioBlocco);
       return false;
     }
     final capOra = cap.text.trim();
     final cittaOra = citta.text.trim();
-    final messaggio = await Api.capCittaSbagliati(cittaOra, capOra, nazione(), pubblico: pubblico);
-    if (messaggio == null || _chiuso) return true;
+    final esito = await Api.capCittaEsito(cittaOra, capOra, nazione(), pubblico: pubblico);
+    final messaggio = esito.errore;
     // nel frattempo i campi sono cambiati: vale il controllo successivo
-    if (cap.text.trim() != capOra || citta.text.trim() != cittaOra) return true;
+    if (_chiuso || cap.text.trim() != capOra || citta.text.trim() != cittaOra) return true;
+    // Nota 725 V3: il CAP che non esiste per la citta' e' solo un avviso: si va avanti
+    avviso.value = messaggio == null && esito.avviso;
+    if (messaggio == null) return true;
     svuota?.clear();
     if (identical(svuota, citta)) provincia?.clear();
     sbagliati(messaggio, identical(svuota, citta) ? 'citta' : 'cap');

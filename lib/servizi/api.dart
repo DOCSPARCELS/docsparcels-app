@@ -558,16 +558,23 @@ class Api {
 
   /// Nota 550: CAP e citta' d'accordo? (GET /api/nazioni/cap-citta, la regola unica del gestionale).
   /// Il messaggio da mostrare se non lo sono, null se vanno bene o non si possono controllare.
-  static Future<String?> capCittaSbagliati(String citta, String cap, String nazione, {bool pubblico = false}) async {
-    if (citta.trim().isEmpty || cap.trim().isEmpty) return null;
+  static Future<String?> capCittaSbagliati(String citta, String cap, String nazione, {bool pubblico = false}) async =>
+      (await capCittaEsito(citta, cap, nazione, pubblico: pubblico)).errore;
+
+  /// Nota 725 V3: errore (CAP di un'altra provincia, blocca) e avviso (CAP che non esiste per una
+  /// citta' con piu' CAP, non blocca) del controllo del gestionale. Senza risposta: niente.
+  static Future<({String? errore, bool avviso})> capCittaEsito(String citta, String cap, String nazione,
+      {bool pubblico = false}) async {
+    if (citta.trim().isEmpty || cap.trim().isEmpty) return (errore: null, avviso: false);
     try {
       final q = Uri(queryParameters: {'citta': citta.trim(), 'cap': cap.trim(), 'nazione': nazione}).query;
       final corpo = _corpo(await _manda(() async =>
           http.get(_url('/api/nazioni/cap-citta?$q'), headers: await _intestazioni(conChiave: !pubblico))));
       final d = (corpo['data'] as Map?) ?? {};
-      return d['ok'] == false ? '${d['messaggio'] ?? ''}' : null;
+      if (d['ok'] == false) return (errore: '${d['messaggio'] ?? ''}', avviso: false);
+      return (errore: null, avviso: '${d['avviso'] ?? ''}'.isNotEmpty);
     } catch (_) {
-      return null; // senza risposta non si blocca: il controllo resta sul server
+      return (errore: null, avviso: false); // senza risposta non si blocca: il controllo resta sul server
     }
   }
 

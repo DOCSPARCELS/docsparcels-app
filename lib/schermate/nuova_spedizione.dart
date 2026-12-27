@@ -34,6 +34,7 @@ import '../widget/pulsanti.dart';
 import '../widget/sigla_provincia.dart';
 import '../widget/servizio_card.dart';
 import '../widget/spedizioni_card.dart';
+import '../widget/avviso_cap.dart';
 
 /// Nuova spedizione del cliente (nota 367 V2): la stessa richiesta dell'area cliente web.
 /// Un passo alla volta: mittente, destinatario, colli, servizio, ritiro, riepilogo e invio.
@@ -1893,7 +1894,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               codiceNazione: '${s.nazione?['codice'] ?? ''}',
               localita: true,
               scelto: (d) => _localitaScelta(pre, s, d, daCitta: false),
-              campo: (controller, focus) => CampoCap(
+              campo: (controller, focus) => AvvisoCap(avviso: _accordi[pre]!.avviso, child: CampoCap(
                 controller: controller,
                 focus: focus,
                 nazione: s.nazione,
@@ -1908,7 +1909,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                   }
                   _accordi[pre]!.capScritto();
                 },
-              ),
+              )),
             ),
           ),
           const SizedBox(width: 8),
@@ -1919,6 +1920,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             child: _campo(s.provincia, t.t('prov'), '${pre}_provincia',
                 sezione: s, max: s.italia ? 2 : 3, maiuscole: TextCapitalization.characters)),
       ]),
+      AvvisoCapScritta(avviso: _accordi[pre]!.avviso), // nota 725 V3
       _campo(s.telefono, t.t('telefono'), '${pre}_telefono',
           sezione: s, tipo: TextInputType.phone, max: 15, focus: s.focusTelefono),
       _campo(s.email, t.t('email_campo'), '${pre}_email', sezione: s, tipo: TextInputType.emailAddress, max: 50),

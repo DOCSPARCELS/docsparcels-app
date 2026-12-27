@@ -21,6 +21,7 @@ import '../widget/accordo_cap_citta.dart';
 import '../widget/campo_cap.dart';
 import '../widget/indirizzo_google.dart';
 import 'spedizione_ospite.dart';
+import '../widget/avviso_cap.dart';
 
 /// Preventivo veloce: partenza, arrivo, documenti o pacco, colli e «Calcola».
 /// I prezzi li calcola il server (/cliente/api/calcola), gli stessi dell'area cliente.
@@ -896,7 +897,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                   localita: true,
                   pubblico: widget.pubblico,
                   scelto: (d) => _localitaScelta(luogo, d, prefisso, daCitta: false),
-                  campo: (controller, focus) => CampoCap(
+                  campo: (controller, focus) => AvvisoCap(avviso: _accordi[prefisso]!.avviso, child: CampoCap(
                     controller: controller,
                     focus: focus,
                     nazione: nazione,
@@ -906,7 +907,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                       _cambiato();
                       _accordi[prefisso]!.capScritto();
                     },
-                  ),
+                  )),
                 ),
               ),
               const SizedBox(width: 8),
@@ -927,6 +928,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             ),
           ],
         ),
+        AvvisoCapScritta(avviso: _accordi[prefisso]!.avviso), // nota 725 V3
       ],
     );
   }
