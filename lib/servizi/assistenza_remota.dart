@@ -29,7 +29,8 @@ import 'chiave.dart';
 /// - Campi riservati (password, carta, IBAN, pagina di pagamento, e tutto cio' che sta dentro
 ///   [Riservato]) coperti NEL TELEFONO, prima dell'invio: nell'immagine c'e' gia' il riquadro grigio.
 /// - Il cliente chiude quando vuole con «Chiudi» nella barra in cima.
-/// - Nota 714: al posto della barra verde (copriva il menu) un pallino verde piccolo con le cuffie,
+/// - Nota 714: al posto della barra verde (copriva il menu) un pallino piccolo con le cuffie
+///   (nota 714 V3: 40 punti, arancione),
 ///   sopra le schermate, che il cliente trascina dove vuole; toccandolo si apre un riquadro piccolo
 ///   con «Assistenza con <operatore>» e «Chiudi».
 class AssistenzaRemota extends StatefulWidget {
@@ -265,7 +266,12 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
   // ---------------------------------------------------------------- nota 714: pallino della sessione
 
   static const _pallinoTocco = 44.0; // area che sente il dito (non si vede)
-  static const _pallinoVisto = 28.0; // pallino disegnato
+  static const _pallinoVisto = 40.0; // pallino disegnato (nota 714 V3: era 28)
+  static const _iconaPallino = 23.0; // cuffie in proporzione (16 su 28)
+
+  /// Nota 714 V3: pallino e riquadro arancioni (erano verdi), cuffie e scritte bianche; non dipende
+  /// dal tema, si legge uguale nel chiaro e nello scuro
+  static const arancione = Color(0xFFE8650A);
   static const _margine = 4.0;
 
   /// Lo spazio dove il pallino puo' stare (angolo in alto a sinistra dell'area di tocco): sotto la
@@ -318,15 +324,15 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
           onPanStart: (_) => setState(() => _riquadroAperto = false),
           onPanUpdate: (d) => _spostaPallino(spazio, d.globalPosition - _presa),
           onPanEnd: (_) => _spostaPallino(spazio, _puntoPallino(spazio)),
-          child: Center(
+          child: const Center(
             child: Material(
               elevation: 4,
-              color: Stile.verde,
-              shape: const CircleBorder(),
-              child: const SizedBox(
+              color: arancione,
+              shape: CircleBorder(),
+              child: SizedBox(
                 width: _pallinoVisto,
                 height: _pallinoVisto,
-                child: Icon(Icons.headset_mic, color: Colors.white, size: 16),
+                child: Icon(Icons.headset_mic, color: Colors.white, size: _iconaPallino),
               ),
             ),
           ),
@@ -356,7 +362,7 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
         bottom: sotto ? null : mq.size.height - punto.dy,
         child: Material(
           elevation: 8,
-          color: Stile.verde,
+          color: arancione,
           borderRadius: BorderRadius.circular(8),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),

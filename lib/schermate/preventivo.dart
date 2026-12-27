@@ -62,12 +62,23 @@ class _Luogo {
   final cap = TextEditingController();
   final citta = TextEditingController();
 
+  /// Nota 725: provincia come nella spedizione (non serve per calcolare, passa con «Spedisci»)
+  final provincia = TextEditingController();
+
   /// Contatto scelto dalla rubrica (nota 373 V11): con «Spedisci» passa tutti i suoi dati
   Map<String, dynamic>? contatto;
+
+  /// Nota 725: la provincia che arriva da fuori (rubrica, mittente, preventivo): una sigla, come
+  /// la scelta di Google nella spedizione; un nome per intero non si scrive
+  void mettiProvincia(dynamic p) {
+    final testo = p == null ? '' : '$p'.trim();
+    provincia.text = testo.length > 3 ? '' : testo.toUpperCase();
+  }
 
   void dispose() {
     cap.dispose();
     citta.dispose();
+    provincia.dispose();
   }
 }
 
@@ -181,13 +192,17 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         final codice = '${m['codice_nazione'] ?? ''}'.trim().toUpperCase();
         _partenza.nazione ??= nazioni.where((n) => n['codice'] == (codice.isEmpty ? 'IT' : codice)).firstOrNull;
         if (_partenza.cap.text.isEmpty) _partenza.cap.text = '${m['cap'] ?? ''}'.trim();
-        if (_partenza.citta.text.isEmpty) _partenza.citta.text = '${m['citta'] ?? ''}'.trim();
+        if (_partenza.citta.text.isEmpty) {
+          _partenza.citta.text = '${m['citta'] ?? ''}'.trim();
+          _partenza.mettiProvincia(m['provincia']); // nota 725
+        }
         // Nota 617 V3: il contatto della scheda come arrivo (Spedisci) o partenza (Ricevi)
         void metti(_Luogo luogo, Map<String, dynamic> c) {
           final cn = '${c['codice_nazione_op'] ?? ''}'.toUpperCase();
           luogo.nazione = nazioni.where((n) => '${n['codice']}'.toUpperCase() == cn).firstOrNull ?? luogo.nazione;
           luogo.cap.text = '${c['cap_op'] ?? ''}'.trim();
           luogo.citta.text = '${c['citta_op'] ?? ''}'.trim();
+          luogo.mettiProvincia(c['provincia_op']);
           luogo.contatto = c;
         }
 
@@ -198,6 +213,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             // la partenza non e' il contatto: si scrive
             _partenza.cap.clear();
             _partenza.citta.clear();
+            _partenza.provincia.clear();
           }
           if (widget.partenza != null) metti(_partenza, widget.partenza!);
           if (widget.preventivo != null) _mettiPreventivo(widget.preventivo!, nazioni);
@@ -218,6 +234,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       l.cap.text = v(lato['cap']);
       l.citta.text = v(lato['citta']);
       l.contatto = (lato['contatto'] as Map?)?.cast<String, dynamic>();
+      // Nota 725: la provincia salvata (o quella del contatto, coi server di prima)
+      l.mettiProvincia(v(lato['provincia']).isNotEmpty ? lato['provincia'] : l.contatto?['provincia_op']);
     }
 
     luogo(_partenza, p['mitt'] as Map?);
@@ -261,6 +279,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       _partenza.nazione = null;
       _partenza.cap.clear();
       _partenza.citta.clear();
+      _partenza.provincia.clear();
       _partenza.contatto = null;
       _tariffe = null;
       _tariffaScelta = null;
@@ -357,14 +376,17 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       final n = _partenza.nazione;
       final cap = _partenza.cap.text;
       final citta = _partenza.citta.text;
+      final provincia = _partenza.provincia.text;
       final contatto = _partenza.contatto;
       _partenza.nazione = _arrivo.nazione;
       _partenza.cap.text = _arrivo.cap.text;
       _partenza.citta.text = _arrivo.citta.text;
+      _partenza.provincia.text = _arrivo.provincia.text;
       _partenza.contatto = _arrivo.contatto;
       _arrivo.nazione = n;
       _arrivo.cap.text = cap;
       _arrivo.citta.text = citta;
+      _arrivo.provincia.text = provincia;
       _arrivo.contatto = contatto;
     });
     _cambiato();
@@ -575,7 +597,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
     }
   }
 
-  /// Nota 510 V19: scelta da CAP o Citta': si scrivono tutti e due (il preventivo non ha la provincia)
+  /// Nota 510 V19: scelta da CAP o Citta': si scrivono tutti e due, e la provincia (nota 725)
   void _localitaScelta(_Luogo luogo, Map<String, dynamic> d, String prefisso, {required bool daCitta}) {
     setState(() {
       luogo.contatto = null;
@@ -591,6 +613,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       prefisso: AccordoCapCitta(
           cap: luogo.cap,
           citta: luogo.citta,
+          provincia: luogo.provincia, // nota 725
           pubblico: widget.pubblico,
           nazione: () => '${luogo.nazione?['codice'] ?? ''}',
           sbagliati: (messaggio, campo) => setState(() {
@@ -623,6 +646,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       luogo.nazione = _nazioni.where((n) => '${n['codice']}'.toUpperCase() == codice).firstOrNull ?? luogo.nazione;
       luogo.cap.text = '${scelto['cap_op'] ?? ''}'.trim();
       luogo.citta.text = '${scelto['citta_op'] ?? ''}'.trim();
+      luogo.mettiProvincia(scelto['provincia_op']); // nota 725
       luogo.contatto = scelto;
       _mancanti = {};
     });
@@ -662,6 +686,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           'codice_nazione': l.nazione?['codice'],
           'cap': l.cap.text.trim(),
           'citta': l.citta.text.trim(),
+          'provincia': l.provincia.text.trim().toUpperCase(), // nota 725
           'contatto': l.contatto,
         };
     Navigator.of(context).push(MaterialPageRoute(
@@ -709,7 +734,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         '${pre}_societa': v(c['societa_op']),
         '${pre}_indirizzo': v(c['indirizzo_op']),
         '${pre}_contatto': v(c['contatto'] ?? c['resp_settore_op']),
-        '${pre}_provincia': v(c['provincia_op']),
+        // Nota 725: la provincia del campo (prima solo quella del contatto)
+        '${pre}_provincia': l.provincia.text.trim().isNotEmpty ? l.provincia.text.trim().toUpperCase() : v(c['provincia_op']),
         '${pre}_telefono': v(c['telefono_op']),
         '${pre}_email': v(c['email_op']),
         if (c['tipo'] == 'contatto' && c['id'] != null) '${pre}_contatto_id': c['id'],
@@ -834,13 +860,34 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           ),
         ),
         const SizedBox(height: 12),
+        // Nota 725: Citta' su una riga, poi CAP e Provincia sulla stessa riga, come nella spedizione
+        IndirizzoGoogle(
+          controller: luogo.citta,
+          codiceNazione: '${nazione?['codice'] ?? ''}',
+          localita: true,
+          pubblico: widget.pubblico,
+          // Nota 550: dopo il CAP solo le citta' di quel CAP
+          cap: _accordi[prefisso]!.capFiltro,
+          scelto: (d) => _localitaScelta(luogo, d, prefisso, daCitta: true),
+          campo: (controller, focus) => TextField(
+            controller: controller,
+            focusNode: focus,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            onChanged: (_) {
+              luogo.contatto = null;
+              _cambiato();
+            },
+            decoration: _decorazione(testi.t('citta'), '${prefisso}_citta'),
+          ),
+        ),
+        const SizedBox(height: 12),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Nota 373 V18: CAP come nel gestionale (obbligatorio con formato, o niente se la nazione non lo ha)
             if (CampoCap.serve(nazione)) ...[
-              SizedBox(
-                width: 130,
+              Expanded(
                 // Nota 510 V19: CAP e Citta' coi suggerimenti di Google, come nel gestionale
                 child: IndirizzoGoogle(
                   controller: luogo.cap,
@@ -861,28 +908,20 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: IndirizzoGoogle(
-                controller: luogo.citta,
-                codiceNazione: '${nazione?['codice'] ?? ''}',
-                localita: true,
-                pubblico: widget.pubblico,
-                // Nota 550: dopo il CAP solo le citta' di quel CAP
-                cap: _accordi[prefisso]!.capFiltro,
-                scelto: (d) => _localitaScelta(luogo, d, prefisso, daCitta: true),
-                campo: (controller, focus) => TextField(
-                  controller: controller,
-                  focusNode: focus,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) {
-                    luogo.contatto = null;
-                    _cambiato();
-                  },
-                  decoration: _decorazione(testi.t('citta'), '${prefisso}_citta'),
-                ),
+              const SizedBox(width: 8),
+            ] else
+              const Spacer(),
+            // Nota 725: provincia come nella spedizione (2 lettere in Italia, 3 altrove), non obbligatoria
+            SizedBox(
+              width: 96,
+              child: TextField(
+                controller: luogo.provincia,
+                maxLength: _italia(luogo) ? 2 : 3,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.next,
+                // scritta a mano non e' piu' quella del contatto della rubrica
+                onChanged: (_) => luogo.contatto = null,
+                decoration: _decorazione(testi.t('prov'), '${prefisso}_provincia').copyWith(counterText: ''),
               ),
             ),
           ],
@@ -890,6 +929,8 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       ],
     );
   }
+
+  bool _italia(_Luogo l) => '${l.nazione?['codice'] ?? ''}'.toUpperCase() == 'IT';
 
   // nota 434 V50 V35: l'unita' sta nell'etichetta, niente «cm» dentro il campo
   Widget _numeroCampo(TextEditingController c, String etichetta, String campo) => TextField(

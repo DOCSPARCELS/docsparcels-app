@@ -21,7 +21,7 @@ var sotto = 0;
 
 Widget app() => MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: Stile.tema(scuro: false),
+      theme: Stile.tema(scuro: Platform.environment['TEMA'] == 'scuro'), // nota 714 V3: immagini anche col tema scuro
       locale: const Locale('it'),
       supportedLocales: const [Locale('it')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -137,8 +137,14 @@ void main() {
       final z = zona(tester);
       expect(z.size, const Size(44, 44), reason: 'area del dito 44');
       final visto = tester.getSize(find.descendant(of: pallino, matching: find.byType(Material)));
-      expect(visto, const Size(28, 28), reason: 'pallino disegnato 28');
+      // Nota 714 V3: 40 punti, arancione #E8650A, cuffie bianche in proporzione
+      expect(visto, const Size(40, 40), reason: 'pallino disegnato 40');
+      final disegno = tester.widget<Material>(find.descendant(of: pallino, matching: find.byType(Material)));
+      expect(disegno.color, const Color(0xFFE8650A), reason: 'pallino arancione');
       expect(find.descendant(of: pallino, matching: find.byIcon(Icons.headset_mic)), findsOneWidget);
+      final cuffie = tester.widget<Icon>(find.descendant(of: pallino, matching: find.byIcon(Icons.headset_mic)));
+      expect(cuffie.color, Colors.white);
+      expect(cuffie.size, 23, reason: 'cuffie in proporzione (16 su 28)');
       expect(z.right >= m.value.width - 12 && z.top <= 47 + 34 + 64 + 10, isTrue, reason: 'in alto a destra: $z');
       dentro(tester, m.value);
       for (final voce in ['Home', 'Spedizioni', 'Preventivo', 'Profilo']) {
@@ -214,6 +220,9 @@ void main() {
       expect(find.text('Chiudi'), findsOneWidget);
       final r = tester.getRect(find.byKey(const ValueKey('riquadro_assistenza')));
       expect(r.left >= 0 && r.right <= 390, isTrue, reason: '$r');
+      final riquadro = tester.widget<Material>(find.descendant(
+          of: find.byKey(const ValueKey('riquadro_assistenza')), matching: find.byType(Material)).first);
+      expect(riquadro.color, const Color(0xFFE8650A), reason: 'nota 714 V3: riquadro arancione (era verde), «Chiudi» bianco');
       await foto(tester, 'pallino_aperto');
       await tester.tapAt(const Offset(40, 600));
       await tester.pumpAndSettle();

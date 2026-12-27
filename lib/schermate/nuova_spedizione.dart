@@ -413,11 +413,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       final codice = v(dati['codice_nazione']);
       final cap = v(dati['cap']);
       final citta = v(dati['citta']);
+      // Nota 725: la provincia scritta nel preventivo arriva gia' scritta
+      final provincia = v(dati['provincia']).toUpperCase();
       if (cap.isEmpty && citta.isEmpty && (mittente || codice.isEmpty)) return;
       final cambia = !mittente ||
           codice.toUpperCase() != v(s.nazione?['codice']).toUpperCase() ||
           cap != s.cap.text.trim() ||
-          citta.toLowerCase() != s.citta.text.trim().toLowerCase();
+          citta.toLowerCase() != s.citta.text.trim().toLowerCase() ||
+          (provincia.isNotEmpty && provincia != s.provincia.text.trim().toUpperCase());
       if (!cambia) return;
       if (mittente) {
         // un'altra partenza: l'indirizzo del cliente non vale piu'
@@ -428,6 +431,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       s.nazione = _nazione(codice) ?? s.nazione;
       s.cap.text = cap;
       s.citta.text = citta;
+      s.provincia.text = provincia;
     }
 
     // Nota 617 V3 (staff, «Spedisci» dalla scheda del contatto): il contatto e' il destinatario,
