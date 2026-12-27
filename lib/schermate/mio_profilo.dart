@@ -1342,6 +1342,7 @@ class _SchermataContattoState extends State<SchermataContatto> {
       citta: _campi['citta_op']!,
       provincia: _campi['provincia_op'],
       nazione: () => _codiceNazione,
+      testoNonTrovato: () => Testi.di(context).t('cap_non_trovato'), // nota 725 V5
       sbagliati: (messaggio, _) => _avviso(context, messaggio));
 
   @override

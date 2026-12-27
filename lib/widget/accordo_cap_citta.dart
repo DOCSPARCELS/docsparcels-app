@@ -17,6 +17,7 @@ class AccordoCapCitta {
       this.provincia,
       required this.nazione,
       required this.sbagliati,
+      this.testoNonTrovato,
       this.pubblico = false});
 
   final TextEditingController cap;
@@ -28,6 +29,13 @@ class AccordoCapCitta {
 
   /// CAP e citta' in disaccordo: messaggio e campo da segnare in rosso ('cap' o 'citta')
   final void Function(String messaggio, String campo) sbagliati;
+
+  /// Nota 725 V5: testo «CAP non trovato per questa città, controllalo» nella lingua dell'app, per il
+  /// blocco del CAP che non esiste per la citta'; senza, vale il messaggio del server
+  final String Function()? testoNonTrovato;
+
+  String? _messaggio(({String? errore, bool avviso, bool nonTrovato}) esito) =>
+      esito.errore == null ? null : (esito.nonTrovato ? testoNonTrovato?.call() : null) ?? esito.errore;
 
   /// Senza account (preventivo veloce, registrazione)
   final bool pubblico;
@@ -46,8 +54,9 @@ class AccordoCapCitta {
 
   bool get capNonTrovato => _capNonTrovato != null && _capNonTrovato == cap.text.trim();
 
-  /// Nota 725 V3: CAP che non esiste per quella citta' (Milano con 20120): solo un avviso sotto la
-  /// casella (AvvisoCap), si calcola e si salva lo stesso
+  /// Nota 725 V3: avviso sotto la casella (AvvisoCap), non blocca. Nota 725 V5: resta solo quando
+  /// Google non conosce il CAP ma il gestionale non puo' dire che e' sbagliato; il CAP che non esiste
+  /// per una citta' con piu' CAP (Milano con 20120) ora blocca
   final avviso = ValueNotifier<bool>(false);
 
   bool get _italia => const ['IT', 'ITA'].contains(nazione().trim().toUpperCase());
@@ -111,8 +120,9 @@ class AccordoCapCitta {
     final esito = await Api.capCittaEsito(cittaOra, capOra, nazione(), pubblico: pubblico);
     if (_chiuso || cap.text.trim() != capOra || citta.text.trim() != cittaOra) return;
     if (esito.errore != null) {
+      // nota 725 V5: anche il CAP che non esiste per la citta' (20120 Milano) blocca qui
       avviso.value = false;
-      _segnaCapNonTrovato(esito.errore);
+      _segnaCapNonTrovato(_messaggio(esito));
     } else if (esito.avviso) {
       avviso.value = true;
     }
@@ -138,10 +148,11 @@ class AccordoCapCitta {
     final capOra = cap.text.trim();
     final cittaOra = citta.text.trim();
     final esito = await Api.capCittaEsito(cittaOra, capOra, nazione(), pubblico: pubblico);
-    final messaggio = esito.errore;
+    final messaggio = _messaggio(esito);
     // nel frattempo i campi sono cambiati: vale il controllo successivo
     if (_chiuso || cap.text.trim() != capOra || citta.text.trim() != cittaOra) return true;
-    // Nota 725 V3: il CAP che non esiste per la citta' e' solo un avviso: si va avanti
+    // Nota 725 V3: avviso solo se il server non blocca (V5: il CAP che non esiste ora blocca, come
+    // l'altra provincia della 468: stesso comportamento)
     avviso.value = messaggio == null && esito.avviso;
     if (messaggio == null) return true;
     svuota?.clear();

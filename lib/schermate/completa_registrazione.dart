@@ -78,6 +78,7 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
       provincia: _provincia,
       pubblico: true,
       nazione: () => '${_nazione?['codice'] ?? ''}',
+      testoNonTrovato: () => Testi.di(context).t('cap_non_trovato'), // nota 725 V5
       sbagliati: (messaggio, campo) => setState(() {
             _mancanti = {campo};
             _errore = messaggio;

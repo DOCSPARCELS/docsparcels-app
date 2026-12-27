@@ -801,10 +801,14 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       final pre = _passo == 0 ? 'mitt' : 'dest';
       final s = _passo == 0 ? _mitt : _dest;
       final citta = s.citta.text.trim(), cap = s.cap.text.trim();
-      if (!await Api.capCittaOk(citta, cap, '${s.nazione?['codice'] ?? ''}')) {
+      final esito = await Api.capCittaEsito(citta, cap, '${s.nazione?['codice'] ?? ''}');
+      if (esito.errore != null) {
         if (!mounted) return false;
         _mancanti = {'${pre}_cap', '${pre}_citta'};
-        errore = _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
+        // Nota 725 V5: il CAP che non esiste per la citta' (20120 Milano) blocca col suo testo
+        errore = esito.nonTrovato
+            ? _t.t('cap_non_trovato')
+            : _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
       }
     }
     // Nota 486 V10 / 617 V3: cellulari controllati uscendo dal destinatario e dai servizi
@@ -1764,6 +1768,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           citta: s.citta,
           provincia: s.provincia,
           nazione: () => '${s.nazione?['codice'] ?? ''}',
+          testoNonTrovato: () => Testi.di(context).t('cap_non_trovato'), // nota 725 V5
           sbagliati: (messaggio, campo) => setState(() {
                 _mancanti = {'${pre}_$campo'};
                 _errore = messaggio;

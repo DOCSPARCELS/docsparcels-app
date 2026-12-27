@@ -563,18 +563,23 @@ class Api {
 
   /// Nota 725 V3: errore (CAP di un'altra provincia, blocca) e avviso (CAP che non esiste per una
   /// citta' con piu' CAP, non blocca) del controllo del gestionale. Senza risposta: niente.
-  static Future<({String? errore, bool avviso})> capCittaEsito(String citta, String cap, String nazione,
+  /// Nota 725 V5: il server ora blocca anche il CAP che non esiste (ok false, tipo 'non_trovato'):
+  /// [nonTrovato] dice che l'errore e' quello, per mostrarlo nella lingua dell'app.
+  static Future<({String? errore, bool avviso, bool nonTrovato})> capCittaEsito(String citta, String cap, String nazione,
       {bool pubblico = false}) async {
-    if (citta.trim().isEmpty || cap.trim().isEmpty) return (errore: null, avviso: false);
+    if (citta.trim().isEmpty || cap.trim().isEmpty) return (errore: null, avviso: false, nonTrovato: false);
     try {
       final q = Uri(queryParameters: {'citta': citta.trim(), 'cap': cap.trim(), 'nazione': nazione}).query;
       final corpo = _corpo(await _manda(() async =>
           http.get(_url('/api/nazioni/cap-citta?$q'), headers: await _intestazioni(conChiave: !pubblico))));
       final d = (corpo['data'] as Map?) ?? {};
-      if (d['ok'] == false) return (errore: '${d['messaggio'] ?? ''}', avviso: false);
-      return (errore: null, avviso: '${d['avviso'] ?? ''}'.isNotEmpty);
+      if (d['ok'] == false) {
+        return (errore: '${d['messaggio'] ?? ''}', avviso: false, nonTrovato: d['tipo'] == 'non_trovato');
+      }
+      return (errore: null, avviso: '${d['avviso'] ?? ''}'.isNotEmpty, nonTrovato: false);
     } catch (_) {
-      return (errore: null, avviso: false); // senza risposta non si blocca: il controllo resta sul server
+      // senza risposta non si blocca: il controllo resta sul server
+      return (errore: null, avviso: false, nonTrovato: false);
     }
   }
 

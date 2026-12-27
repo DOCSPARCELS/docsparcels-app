@@ -389,9 +389,14 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
     if (mancanti.isEmpty) {
       for (final (p, l) in [('mitt', _mitt), ('dest', _dest)]) {
         final citta = l.citta.text.trim(), cap = l.cap.text.trim();
-        if (!await Api.capCittaOk(citta, cap, '${widget.calcolo['${p}_codice_nazione'] ?? ''}')) {
+        final esito = await Api.capCittaEsito(citta, cap, '${widget.calcolo['${p}_codice_nazione'] ?? ''}',
+            pubblico: true);
+        if (esito.errore != null) {
           mancanti.addAll({'${p}_cap', '${p}_citta'});
-          capSbagliato ??= _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
+          // Nota 725 V5: il CAP che non esiste per la citta' (20120 Milano) blocca col suo testo
+          capSbagliato ??= esito.nonTrovato
+              ? _t.t('cap_non_trovato')
+              : _t.t('cap_citta_errore').replaceAll('{cap}', cap).replaceAll('{citta}', citta);
         }
       }
       if (!mounted) return;

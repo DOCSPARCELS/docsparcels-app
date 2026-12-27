@@ -618,6 +618,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
           provincia: luogo.provincia, // nota 725
           pubblico: widget.pubblico,
           nazione: () => '${luogo.nazione?['codice'] ?? ''}',
+          testoNonTrovato: () => Testi.di(context).t('cap_non_trovato'), // nota 725 V5
           sbagliati: (messaggio, campo) => setState(() {
                 _mancanti = {'${prefisso}_$campo'};
                 _errore = messaggio;
