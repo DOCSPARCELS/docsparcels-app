@@ -11,6 +11,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../stile.dart';
 import '../testi.dart';
+import '../widget/cornice.dart' show CorniceApp;
 import 'api.dart';
 import 'chiave.dart';
 
@@ -28,6 +29,9 @@ import 'chiave.dart';
 /// - Campi riservati (password, carta, IBAN, pagina di pagamento, e tutto cio' che sta dentro
 ///   [Riservato]) coperti NEL TELEFONO, prima dell'invio: nell'immagine c'e' gia' il riquadro grigio.
 /// - Il cliente chiude quando vuole con «Chiudi» nella barra in cima.
+/// - Nota 714: al posto della barra verde (copriva il menu) un pallino verde piccolo con le cuffie,
+///   sopra le schermate, che il cliente trascina dove vuole; toccandolo si apre un riquadro piccolo
+///   con «Assistenza con <operatore>» e «Chiudi».
 class AssistenzaRemota extends StatefulWidget {
   const AssistenzaRemota({super.key, required this.child});
 
@@ -41,6 +45,18 @@ class AssistenzaRemota extends StatefulWidget {
     if (s == null) return;
     final dati = await Api.assistenzaRichiedi();
     s._applica(dati);
+  }
+
+  /// Solo per le prove: una sessione attiva con [operatore], senza collegarsi al servizio.
+  @visibleForTesting
+  static void sessioneDiProva(String operatore) {
+    final s = _stato;
+    if (s == null) return;
+    // ignore: invalid_use_of_protected_member
+    s.setState(() {
+      s._stato = 'attiva';
+      s._operatore = operatore;
+    });
   }
 
   @override
@@ -83,6 +99,13 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
   String _avviataDa = 'cliente';
   _Trasmissione? _trasmissione;
   final _freccia = ValueNotifier<Offset?>(null);
+
+  /// Nota 714: dove sta il pallino, come frazione dello spazio permesso (0..1 in larghezza e in
+  /// altezza): cambiando pagina o girando lo schermo resta nello stesso punto relativo. null =
+  /// posizione di partenza (in alto a destra). Vale per la sessione: finita, si riparte da capo.
+  Offset? _posPallino;
+  bool _riquadroAperto = false;
+  Offset _presa = Offset.zero; // dove il dito ha preso il pallino: lo segue senza scatti
 
   @override
   void initState() {
@@ -150,6 +173,8 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
       _trasmissione?.ferma();
       _trasmissione = null;
       _freccia.value = null;
+      _posPallino = null;
+      _riquadroAperto = false;
     }
     if (stato != 'nessuna') _programma(_secondiAttivo);
   }
@@ -158,7 +183,11 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
     _trasmissione?.ferma();
     _trasmissione = null;
     _freccia.value = null;
-    setState(() => _stato = 'nessuna');
+    setState(() {
+      _stato = 'nessuna';
+      _posPallino = null;
+      _riquadroAperto = false;
+    });
     try {
       await Api.assistenzaChiudi();
     } catch (_) {}
@@ -188,7 +217,7 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
         ),
       ),
       if (_stato == 'in_attesa' && _codice != null) _riquadroCodice(context, t),
-      if (_stato == 'attiva') _barraSessione(context, t),
+      if (_stato == 'attiva') ..._pallinoSessione(context, t),
     ]);
   }
 
@@ -233,37 +262,124 @@ class _AssistenzaRemotaState extends State<AssistenzaRemota> with WidgetsBinding
     );
   }
 
-  Widget _barraSessione(BuildContext context, Testi t) => Positioned(
-        left: 0,
-        right: 0,
-        bottom: MediaQuery.of(context).padding.bottom + 26,
-        child: Center(
-          child: Material(
-            elevation: 6,
-            color: Stile.verde,
-            borderRadius: BorderRadius.circular(22),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.support_agent, color: Colors.white, size: 18),
-                const SizedBox(width: 8),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 150),
-                  child: Text(
-                    t.t('assistenza_in_corso').replaceAll('{operatore}', _operatore),
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _chiudi,
-                  child: Text(t.t('chiudi'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                ),
-              ]),
+  // ---------------------------------------------------------------- nota 714: pallino della sessione
+
+  static const _pallinoTocco = 44.0; // area che sente il dito (non si vede)
+  static const _pallinoVisto = 28.0; // pallino disegnato
+  static const _margine = 4.0;
+
+  /// Lo spazio dove il pallino puo' stare (angolo in alto a sinistra dell'area di tocco): sotto la
+  /// barra blu e la testata delle schermate, sopra il menu in basso e la riga «Doc's & Parcels ®»;
+  /// con la tastiera aperta sopra la tastiera e la barra «Fine» dell'iPhone.
+  Rect _spazioPallino(MediaQueryData mq) {
+    final tastiera = mq.viewInsets.bottom > 0;
+    final alto = mq.padding.top + 34 + 64 + _margine; // barra blu della cornice + testata (barraApp)
+    final basso = tastiera
+        ? mq.size.height - mq.viewInsets.bottom - CorniceApp.altezzaFine - _margine
+        : mq.size.height - mq.padding.bottom - 30 - 80 - _margine; // riga in fondo + menu (NavigationBar)
+    final sinistra = mq.padding.left + _margine;
+    final destra = mq.size.width - mq.padding.right - _margine - _pallinoTocco;
+    return Rect.fromLTRB(sinistra, alto, math.max(sinistra, destra), math.max(alto, basso - _pallinoTocco));
+  }
+
+  Offset _puntoPallino(Rect spazio) {
+    final f = _posPallino ?? const Offset(1, 0); // partenza: in alto a destra, vicino al bordo
+    return Offset(spazio.left + spazio.width * f.dx.clamp(0.0, 1.0), spazio.top + spazio.height * f.dy.clamp(0.0, 1.0));
+  }
+
+  void _spostaPallino(Rect spazio, Offset punto) {
+    final x = punto.dx.clamp(spazio.left, spazio.right);
+    final y = punto.dy.clamp(spazio.top, spazio.bottom);
+    setState(() => _posPallino = Offset(spazio.width > 0 ? (x - spazio.left) / spazio.width : 1,
+        spazio.height > 0 ? (y - spazio.top) / spazio.height : 0));
+  }
+
+  List<Widget> _pallinoSessione(BuildContext context, Testi t) {
+    final mq = MediaQuery.of(context);
+    final spazio = _spazioPallino(mq);
+    final punto = _puntoPallino(spazio);
+    final testo = t.t('assistenza_in_corso').replaceAll('{operatore}', _operatore);
+    final pallino = Positioned(
+      key: const ValueKey('pallino_assistenza'),
+      left: punto.dx,
+      top: punto.dy,
+      width: _pallinoTocco,
+      height: _pallinoTocco,
+      child: Semantics(
+        button: true,
+        label: '${t.t('assistenza_remota')}. $testo',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => setState(() => _riquadroAperto = !_riquadroAperto),
+          // trascinando il riquadro si chiude e niente arriva alle schermate sotto; il pallino
+          // resta sotto il dito (anche il tratto prima che il trascinamento parta)
+          onPanDown: (d) => _presa = d.globalPosition - punto,
+          onPanStart: (_) => setState(() => _riquadroAperto = false),
+          onPanUpdate: (d) => _spostaPallino(spazio, d.globalPosition - _presa),
+          onPanEnd: (_) => _spostaPallino(spazio, _puntoPallino(spazio)),
+          child: Center(
+            child: Material(
+              elevation: 4,
+              color: Stile.verde,
+              shape: const CircleBorder(),
+              child: const SizedBox(
+                width: _pallinoVisto,
+                height: _pallinoVisto,
+                child: Icon(Icons.headset_mic, color: Colors.white, size: 16),
+              ),
             ),
           ),
         ),
-      );
+      ),
+    );
+    if (!_riquadroAperto) return [pallino];
+    // Riquadro piccolo vicino al pallino: sotto se c'e' posto, se no sopra; dentro lo schermo
+    final largo = math.min(260.0, mq.size.width - 24);
+    final sinistra = (punto.dx + _pallinoTocco - largo).clamp(12.0, mq.size.width - largo - 12);
+    final sotto = punto.dy + _pallinoTocco + 120 < spazio.bottom + _pallinoTocco;
+    return [
+      // un tocco fuori lo richiude
+      Positioned.fill(
+        key: const ValueKey('fuori_riquadro_assistenza'),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => setState(() => _riquadroAperto = false),
+        ),
+      ),
+      Positioned(
+        key: const ValueKey('riquadro_assistenza'),
+        left: sinistra,
+        width: largo,
+        top: sotto ? punto.dy + _pallinoTocco : null,
+        bottom: sotto ? null : mq.size.height - punto.dy,
+        child: Material(
+          elevation: 8,
+          color: Stile.verde,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+            child: Row(children: [
+              const Icon(Icons.headset_mic, color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(testo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              TextButton(
+                onPressed: _chiudi,
+                child: Text(t.t('chiudi'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+      pallino,
+    ];
+  }
 }
 
 /// La freccia di Luca, come il puntatore del mouse, rossa col bordo bianco.
