@@ -1903,6 +1903,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                     setState(() {
                       s.codiceRubrica = null;
                       _mancanti.remove('${pre}_cap');
+                      if (_mancanti.isEmpty) _errore = null; // nota 725 V2: corretto il CAP, via il messaggio
                     });
                   }
                   _accordi[pre]!.capScritto();

@@ -59,6 +59,9 @@ class _Lato {
   /// Nota 488: «No, correggo» delle 9 cifre riporta qui il cursore
   final focusTelefono = FocusNode();
 
+  /// Nota 725 V2: CAP scritto che Google non conosce (citta' scelta dal campo CAP senza CAP)
+  String? capNonTrovato;
+
   List<TextEditingController> get tutti => [societa, contatto, indirizzo, cap, citta, provincia, telefono, email];
 
   void dispose() {
@@ -371,6 +374,13 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
     final mancanti = _controlla();
     // Nota 468: CAP di un'altra provincia rispetto alla citta' (Roma con 90121): bordo rosso e stop
     String? capSbagliato;
+    // Nota 725 V2: il CAP che Google non conosce blocca finche' non si corregge
+    for (final (p, l) in [('mitt', _mitt), ('dest', _dest)]) {
+      if (l.capNonTrovato != null && l.capNonTrovato == l.cap.text.trim()) {
+        mancanti.add('${p}_cap');
+        capSbagliato ??= _t.t('cap_non_trovato');
+      }
+    }
     if (mancanti.isEmpty) {
       for (final (p, l) in [('mitt', _mitt), ('dest', _dest)]) {
         final citta = l.citta.text.trim(), cap = l.cap.text.trim();
@@ -498,7 +508,13 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
           maxLength: massimo,
           textCapitalization: maiuscole ? TextCapitalization.characters : TextCapitalization.none,
           onChanged: (_) {
-            if (_mancanti.contains(chiave)) setState(() => _mancanti.remove(chiave));
+            // nota 725 V2: corretto l'ultimo campo rosso, sparisce anche il messaggio
+            if (_mancanti.contains(chiave)) {
+              setState(() {
+                _mancanti.remove(chiave);
+                if (_mancanti.isEmpty) _errore = null;
+              });
+            }
           },
           decoration: _decorazione(etichetta, chiave).copyWith(counterText: ''),
         ),
@@ -510,7 +526,8 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
       );
 
   /// Nota 459 V2: suggerimento di Google scelto: citta', CAP e provincia (e la via, dall'indirizzo)
-  void _sceltoGoogle(String p, _Lato l, Map<String, dynamic> d, {bool conIndirizzo = false}) => setState(() {
+  void _sceltoGoogle(String p, _Lato l, Map<String, dynamic> d, {bool conIndirizzo = false, bool daCap = false}) =>
+      setState(() {
         String v(String k) => '${d[k] ?? ''}'.trim();
         if (conIndirizzo && v('indirizzo').isNotEmpty) l.indirizzo.text = conCivicoScritto(v('indirizzo'), l.indirizzo.text);
         if (v('citta').isNotEmpty) l.citta.text = v('citta');
@@ -518,6 +535,17 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
         final prov = v('provincia');
         if (prov.isNotEmpty && prov.length <= 3) l.provincia.text = prov.toUpperCase();
         _mancanti.removeAll(['${p}_indirizzo', '${p}_citta', '${p}_cap', '${p}_provincia']);
+        l.capNonTrovato = null;
+        // Nota 725 V2: citta' senza CAP scelta dal campo CAP: resta il numero scritto; se Google non lo
+        // conosce (incompleto o inesistente) CAP rosso e niente invio finche' non si corregge
+        if (daCap && v('cap').isEmpty) {
+          if (v('scritto').isNotEmpty) l.cap.text = v('scritto');
+          if (l.cap.text.trim().isNotEmpty && d['scritto_fra_i_suggerimenti'] != true) {
+            l.capNonTrovato = l.cap.text.trim();
+            _mancanti.add('${p}_cap');
+            _errore = _t.t('cap_non_trovato');
+          }
+        }
       });
 
   Widget _lato(String p, _Lato l, String titolo, String nazione, bool italia) {
@@ -562,7 +590,7 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
               pubblico: true,
               localita: true,
               campo: (c, focus) => _campo(c, t.t('cap'), '${p}_cap', focus: focus),
-              scelto: (d) => _sceltoGoogle(p, l, d),
+              scelto: (d) => _sceltoGoogle(p, l, d, daCap: true),
             ),
           ),
           if (italia) ...[

@@ -71,6 +71,9 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
   /// Nota 463 V2: l'ultimo testo scritto dal cliente (la scelta lo sostituisce nel campo)
   String _scritto = '';
 
+  /// Nota 725 V2: i suggerimenti mostrati per [_scritto] (per sapere se il CAP scritto c'era)
+  List<Map<String, dynamic>> _opzioni = const [];
+
   /// Nota 715: durante la scelta i campi li scrive chi la riceve (es. solo «Newton» al posto di
   /// «Newton, MA, USA»): non e' una ricerca del cliente, se no l'elenco si riapre da solo
   bool _inScelta = false;
@@ -101,11 +104,13 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
     final esito = Completer<Iterable<Map<String, dynamic>>>();
     _attesa = Timer(const Duration(milliseconds: 400), () async {
       try {
-        esito.complete(await Api.suggerimentiIndirizzo(testo, nazione, Testi.di(context).lingua, _sessione,
+        final elenco = await Api.suggerimentiIndirizzo(testo, nazione, Testi.di(context).lingua, _sessione,
             pubblico: widget.pubblico,
             localita: widget.localita,
             citta: widget.citta?.text.trim(),
-            cap: widget.cap?.call()));
+            cap: widget.cap?.call());
+        _opzioni = elenco;
+        esito.complete(elenco);
       } catch (_) {
         esito.complete(const []);
       }
@@ -116,14 +121,27 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
   Future<void> _scegli(Map<String, dynamic> s) async {
     // Nota 510 V19: il testo del suggerimento messo nel campo dalla scelta non e' una nuova ricerca
     _ultimoScelto = '${s['testo'] ?? ''}';
+    final testi = Testi.di(context);
     try {
-      final dati = await Api.dettaglioIndirizzo('${s['id']}', Testi.di(context).lingua, _sessione,
+      final dati = await Api.dettaglioIndirizzo('${s['id']}', testi.lingua, _sessione,
           pubblico: widget.pubblico, localita: widget.localita);
       _sessione = _nuovaSessione();
-      if (dati == null || !mounted) return;
+      if (!mounted) return;
+      if (dati == null) {
+        // Nota 725 V2: senza il dettaglio nel campo resta quello scritto, non il nome del suggerimento
+        _rimettiScritto();
+        return;
+      }
       if (widget.localita) {
         // CAP e citta': chi riceve la scelta scrive i campi; l'indirizzo non si tocca
         dati.remove('indirizzo');
+        // Nota 725 V2: una citta' senza CAP scelta dal campo CAP: nel CAP resta il numero scritto (la
+        // scelta ci aveva messo il nome della citta'). Chi riceve sa se quel numero era fra i suggerimenti
+        dati['scritto'] = _scritto;
+        dati['scritto_fra_i_suggerimenti'] =
+            _opzioni.any((o) => '${o['testo'] ?? ''}'.trim().toUpperCase() == _scritto.trim().toUpperCase());
+        dati['messaggio_cap'] = testi.t('cap_non_trovato');
+        if ('${dati['cap'] ?? ''}'.trim().isEmpty) _rimettiScritto();
         _scriviScelta(dati);
         // il testo appena scritto dalla scelta non fa ripartire la ricerca
         _ultimoScelto = widget.controller.text;
@@ -135,7 +153,21 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
       if (indirizzo.isEmpty && _scritto.isNotEmpty) widget.controller.text = _scritto;
       _ultimoScelto = indirizzo;
       _scriviScelta(dati);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) _rimettiScritto();
+    }
+  }
+
+  /// Nota 725 V2: nel campo torna il testo scritto dal cliente (la scelta ci aveva messo il suggerimento)
+  void _rimettiScritto() {
+    if (_scritto.isEmpty || widget.controller.text == _scritto) return;
+    _inScelta = true;
+    try {
+      widget.controller.text = _scritto;
+    } finally {
+      _inScelta = false;
+    }
+    _ultimoScelto = _scritto;
   }
 
   void _scriviScelta(Map<String, dynamic> dati) {

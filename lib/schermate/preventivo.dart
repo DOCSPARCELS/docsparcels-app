@@ -603,8 +603,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       luogo.contatto = null;
       _mancanti = {};
     });
-    _accordi[prefisso]!.scelta(d, daCitta: daCitta);
+    // nota 725 V2: prima si tolgono le tariffe, poi la scelta (che puo' segnare il CAP in rosso)
     _cambiato();
+    _accordi[prefisso]!.scelta(d, daCitta: daCitta);
   }
 
   /// Nota 550: CAP e citta' non restano mai in disaccordo (regola comune: AccordoCapCitta)

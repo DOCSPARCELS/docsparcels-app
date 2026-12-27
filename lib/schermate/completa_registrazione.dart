@@ -181,7 +181,13 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
           maxLength: massimo,
           textCapitalization: maiuscole ? TextCapitalization.characters : TextCapitalization.none,
           onChanged: (_) {
-            if (_mancanti.contains(chiave)) setState(() => _mancanti.remove(chiave));
+            // nota 725 V2: corretto l'ultimo campo rosso, sparisce anche il messaggio
+            if (_mancanti.contains(chiave)) {
+              setState(() {
+                _mancanti.remove(chiave);
+                if (_mancanti.isEmpty) _errore = null;
+              });
+            }
             cambiato?.call();
           },
           decoration: _decorazione(etichetta, chiave).copyWith(counterText: ''),

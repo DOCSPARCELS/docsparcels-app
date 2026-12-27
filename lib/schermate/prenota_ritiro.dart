@@ -560,7 +560,13 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                             nazione: _nazione,
                             decorazione: _decorazione(t.t('cap'), 'cap'),
                             cambiato: () {
-                              if (_mancanti.contains('cap')) setState(() => _mancanti.remove('cap'));
+                              // nota 725 V2: corretto il CAP rosso, sparisce anche il messaggio
+                              if (_mancanti.contains('cap')) {
+                                setState(() {
+                                  _mancanti.remove('cap');
+                                  if (_mancanti.isEmpty) _errore = null;
+                                });
+                              }
                               _accordo.capScritto();
                             },
                           ),
