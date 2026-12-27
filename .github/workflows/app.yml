@@ -29,6 +29,10 @@ on:
           - iPhone prova (TestFlight interno)
           - iPhone per App Store (va in revisione e poi in vendita)
           - Android per il Play Store (va in revisione e poi in vendita)
+      novita:
+        description: Testo «Novità» per Apple (obbligatorio per iPhone per App Store)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -85,6 +89,27 @@ jobs:
         with:
           persist-credentials: false
 
+      # Nota 723: il testo «Novità» lo scrive Luca nel Pannello e arriva nel messaggio dell'etichetta
+      # build/ios-store-... (dal lancio a mano: campo «novita»). Senza testo la revisione non parte.
+      - name: Testo «Novità» per Apple
+        if: env.PROVA != 'true'
+        env:
+          A_MANO: ${{ inputs.novita }}
+          ETICHETTA: ${{ github.ref_name }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          F="$RUNNER_TEMP/novita.txt"
+          if [ "$EVENTO" = push ]; then
+            git fetch -q --depth 1 origin "+refs/tags/$ETICHETTA:refs/tags/$ETICHETTA"
+            # solo un'etichetta col suo messaggio: altrimenti si leggerebbe il messaggio del commit
+            if [ "$(git cat-file -t "refs/tags/$ETICHETTA")" = tag ]; then
+              git for-each-ref --format='%(contents)' "refs/tags/$ETICHETTA" > "$F"
+            fi
+          else printf '%s' "$A_MANO" > "$F"; fi
+          [ -n "$(tr -d '[:space:]' < "$F" 2>/dev/null)" ] \
+            || { echo "::error::Manca il testo «Novità» per Apple: scrivilo nel Pannello premendo «Revisione Apple»"; exit 1; }
+          echo "NOVITA_FILE=$F" >> "$GITHUB_ENV"
+
       - name: Controllo delle chiavi e file di Firebase
         env:
           ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -127,6 +152,14 @@ jobs:
               echo "::error::La chiave di App Store Connect non ha i permessi, oppure c'e' un contratto Apple da accettare"
             else echo "::error::App Store Connect non risponde come previsto: guarda il registro"; fi
             exit 1
+          fi
+          # Nota 723: il testo «Novità» va nella lingua principale dell'app su App Store Connect
+          if [ "$PROVA" != true ]; then
+            LINGUA=$("$RUNNER_TEMP/cm/bin/app-store-connect" apps get "$APP_STORE_APPLE_ID" --json \
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("attributes") or d)["primaryLocale"])') \
+              || { echo "::error::Lingua principale dell'app non letta da App Store Connect"; exit 1; }
+            echo "LINGUA=$LINGUA" >> "$GITHUB_ENV"
+            echo "::notice title=Lingua Novità::$LINGUA"
           fi
 
       # Nota 634 V2: solo su questa macchina l'app diventa «DocsParcels Prova». Il repository resta quello dell'app vera.
@@ -202,7 +235,8 @@ jobs:
           else
             # in revisione da sola e in vendita appena Apple approva; una revisione in corso viene sostituita
             app-store-connect publish --path "$IPA" --testflight --app-store --version-string "$VERSIONE" \
-              --release-type AFTER_APPROVAL --cancel-previous-submissions
+              --release-type AFTER_APPROVAL --cancel-previous-submissions \
+              --locale "$LINGUA" --whats-new "@file:$NOVITA_FILE"
             echo "✅ App $VERSIONE ($NUMERO) mandata in revisione ad Apple" >> "$GITHUB_STEP_SUMMARY"
           fi
 
