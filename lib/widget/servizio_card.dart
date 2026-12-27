@@ -247,7 +247,12 @@ class ServizioSceltaDueVoci extends StatelessWidget {
       final attiva = scelta == lato;
       return Expanded(
         child: InkWell(
-          onTap: () => onScelta(lato),
+          // Nota 715: il tocco lo prende la voce, non il «tocco fuori» della schermata: si chiudono qui
+          // tastiera ed elenco dei suggerimenti, se no il cursore resta (e torna) sul campo Citta'
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            onScelta(lato);
+          },
           child: Container(
             height: 44,
             alignment: Alignment.center,
@@ -340,15 +345,22 @@ class ServizioRadio<T> extends StatelessWidget {
   final ValueChanged<T?> onChanged;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: () => onChanged(valore),
+  Widget build(BuildContext context) {
+    // Nota 715: come Documenti/Merce, scegliendo si chiudono tastiera ed elenco dei suggerimenti
+    void scegli(T? v) {
+      FocusScope.of(context).unfocus();
+      onChanged(v);
+    }
+
+    return InkWell(
+        onTap: () => scegli(valore),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Radio<T>(
               value: valore,
               groupValue: gruppo,
-              onChanged: onChanged,
+              onChanged: scegli,
               activeColor: Stile.verde,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
@@ -358,6 +370,7 @@ class ServizioRadio<T> extends StatelessWidget {
           ]),
         ),
       );
+  }
 }
 
 /// Nota 434 V50 V35: decorazione delle quattro caselle di peso e misure su una riga: margini interni

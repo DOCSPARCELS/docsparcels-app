@@ -71,6 +71,10 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
   /// Nota 463 V2: l'ultimo testo scritto dal cliente (la scelta lo sostituisce nel campo)
   String _scritto = '';
 
+  /// Nota 715: durante la scelta i campi li scrive chi la riceve (es. solo «Newton» al posto di
+  /// «Newton, MA, USA»): non e' una ricerca del cliente, se no l'elenco si riapre da solo
+  bool _inScelta = false;
+
   static String _nuovaSessione() {
     final r = Random();
     return List.generate(24, (_) => r.nextInt(16).toRadixString(16)).join();
@@ -90,7 +94,7 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
     // Nota 510 V19: si cerca solo se scrive il cliente (campo col focus), non quando il campo
     // viene riempito da un altro (CAP scelto che scrive la citta', rubrica, inverti)
     if (testo.trim().length < (widget.localita ? 2 : 3) || nazione.length != 2 || testo == _ultimoScelto ||
-        !_focus.hasFocus) {
+        !_focus.hasFocus || _inScelta) {
       return Future.value(const []);
     }
     _scritto = testo;
@@ -120,7 +124,7 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
       if (widget.localita) {
         // CAP e citta': chi riceve la scelta scrive i campi; l'indirizzo non si tocca
         dati.remove('indirizzo');
-        widget.scelto(dati);
+        _scriviScelta(dati);
         // il testo appena scritto dalla scelta non fa ripartire la ricerca
         _ultimoScelto = widget.controller.text;
         return;
@@ -130,8 +134,17 @@ class _IndirizzoGoogleState extends State<IndirizzoGoogle> {
       // scelto un luogo senza via (es. una citta'): nel campo resta quello scritto
       if (indirizzo.isEmpty && _scritto.isNotEmpty) widget.controller.text = _scritto;
       _ultimoScelto = indirizzo;
-      widget.scelto(dati);
+      _scriviScelta(dati);
     } catch (_) {}
+  }
+
+  void _scriviScelta(Map<String, dynamic> dati) {
+    _inScelta = true;
+    try {
+      widget.scelto(dati);
+    } finally {
+      _inScelta = false;
+    }
   }
 
   @override
