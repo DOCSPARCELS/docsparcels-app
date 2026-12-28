@@ -4,6 +4,7 @@ import '../schermate/profilo.dart' show SchermataProfiloState;
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
+import '../widget/un_tocco.dart';
 import '../widget/barra.dart';
 import '../widget/pulsanti.dart';
 import '../widget/servizio_card.dart';
@@ -71,7 +72,7 @@ class SchermataFornitori extends StatefulWidget {
   State<SchermataFornitori> createState() => _SchermataFornitoriState();
 }
 
-class _SchermataFornitoriState extends State<SchermataFornitori> {
+class _SchermataFornitoriState extends State<SchermataFornitori> with UnTocco<SchermataFornitori> {
   /// (id del servizio, card)
   List<(String, Map<String, dynamic>)> _card = [];
 
@@ -286,8 +287,8 @@ class _SchermataFornitoriState extends State<SchermataFornitori> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: _scelta == null || _invio ? null : _conferma,
-                        child: _invio
+                        onPressed: _scelta == null || _invio || occupato ? null : () => unTocco(_conferma),
+                        child: _invio || occupato
                             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
                             : Text(TestiAdmin.t('genera')),
                       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
+import '../widget/un_tocco.dart';
 import '../widget/avviso_cellulare.dart';
 import '../widget/barra.dart';
 import '../widget/sigla_provincia.dart';
@@ -36,7 +37,7 @@ class SchermataModificaIncompleta extends StatefulWidget {
 const _campiLato = ['societa', 'contatto', 'indirizzo', 'indirizzo2', 'cap', 'citta', 'provincia', 'telefono', 'email'];
 const _misure = ['peso', 'lunghezza', 'larghezza', 'altezza'];
 
-class _SchermataModificaIncompletaState extends State<SchermataModificaIncompleta> {
+class _SchermataModificaIncompletaState extends State<SchermataModificaIncompleta> with UnTocco<SchermataModificaIncompleta> {
   Map<String, dynamic>? _dati;
   final Map<String, TextEditingController> _campi = {};
   final Map<String, FocusNode> _fuochi = {};
@@ -243,8 +244,8 @@ class _SchermataModificaIncompletaState extends State<SchermataModificaIncomplet
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(48),
                   ),
-                  onPressed: _invio ? null : _salvaETorna,
-                  icon: _invio
+                  onPressed: _invio || occupato ? null : () => unTocco(_salvaETorna),
+                  icon: _invio || occupato
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.fact_check_outlined),
                   label: Text(TestiAdmin.t('torna_al_riepilogo'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),

@@ -12,6 +12,7 @@ import '../admin/pagamento_staff.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
+import '../widget/un_tocco.dart';
 import '../widget/barra.dart';
 import '../widget/fatture_card.dart';
 import '../widget/pulsanti.dart';
@@ -547,7 +548,7 @@ class SchermataFattura extends StatefulWidget {
   State<SchermataFattura> createState() => _SchermataFatturaState();
 }
 
-class _SchermataFatturaState extends State<SchermataFattura> {
+class _SchermataFatturaState extends State<SchermataFattura> with UnTocco<SchermataFattura> {
   Map<String, dynamic>? _f;
   Map<String, dynamic> _credito = {};
   bool _attesa = true;
@@ -828,7 +829,7 @@ class _SchermataFatturaState extends State<SchermataFattura> {
       if (f['pagamento'] != null) ...[
         const SizedBox(height: 12),
         // nota 434 V50 V36 V2: «Paga» resta, verde pieno in rilievo
-        PulsanteInRilievo(onPressed: _paga, child: Text('${t.t('paga')} ${_euro(f['da_pagare'] as num?, t)}')),
+        PulsanteInRilievo(onPressed: occupato ? null : () => unTocco(_paga), child: Text('${t.t('paga')} ${_euro(f['da_pagare'] as num?, t)}')),
       ],
       if (righe.isNotEmpty) ...[
         const SizedBox(height: 24),

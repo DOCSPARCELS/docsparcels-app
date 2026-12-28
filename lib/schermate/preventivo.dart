@@ -5,6 +5,7 @@ import '../admin/per_cliente.dart';
 import '../admin/home_staff.dart';
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
+import '../widget/un_tocco.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../testi.dart';
@@ -87,7 +88,7 @@ class _Luogo {
 const _tipologiaDocumenti = 1;
 const _tipologiaPacco = 2;
 
-class _SchermataPreventivoState extends State<SchermataPreventivo> {
+class _SchermataPreventivoState extends State<SchermataPreventivo> with UnTocco<SchermataPreventivo> {
   final _partenza = _Luogo();
 
   /// Nota 617 V3: contatto della scheda gia' messo (una volta sola)
@@ -570,7 +571,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
         // Nota 617 V3: il preventivo si salva (anche per l'occasionale), come nel gestionale
         salva: (id, scelta) {
           final tariffa = (_tariffe ?? const <Map<String, dynamic>>[]).where((t) => '${t['id']}' == id).firstOrNull;
-          if (tariffa != null) _salvaPreventivo(tariffa);
+          if (tariffa != null) unTocco(() => _salvaPreventivo(tariffa));
         },
       ),
       if (!HomeStaff.puoSpedire)
@@ -1081,7 +1082,7 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
       sottotitolo: scrittaServizio(t, testi.t),
       tempo: t['tempo_consegna'] as String?,
       // Nota 434 V28: senza account si spedisce e si paga con la carta
-      onSpedisci: () => widget.pubblico ? _spedisciOspite(t) : _spedisci(t),
+      onSpedisci: () => widget.pubblico ? unTocco(() => _spedisciOspite(t)) : _spedisci(t),
       // Nota 510 V30: lo staff con «Genera» spento consulta soltanto
       conSpedisci: !(_preventivoStaff && !HomeStaff.puoSpedire),
     );
@@ -1186,9 +1187,9 @@ class _SchermataPreventivoState extends State<SchermataPreventivo> {
             const SizedBox(height: 16),
             // nota 434 V50 V35: Calcola verde in rilievo, tutta larghezza
             PulsanteInRilievo(
-              onPressed: _attesa ? null : _calcola,
+              onPressed: _attesa || occupato ? null : () => unTocco(_calcola),
               altezza: 48,
-              child: _attesa
+              child: _attesa || occupato
                   ? const SizedBox(
                       height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : Text(testi.t('calcola'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),

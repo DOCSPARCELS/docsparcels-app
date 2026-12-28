@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
+import '../widget/un_tocco.dart';
 import '../widget/primo_mancante.dart';
 import '../widget/avviso_cellulare.dart';
 import '../widget/indirizzo_google.dart';
@@ -77,7 +78,7 @@ class _Lato {
   }
 }
 
-class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
+class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> with UnTocco<SchermataSpedizioneOspite> {
   /// Nota 486 V13: cellulari di 9 cifre gia' segnalati (sezione|numero)
   final Set<String> _cellulariAvvertiti = {};
 
@@ -819,8 +820,8 @@ class _SchermataSpedizioneOspiteState extends State<SchermataSpedizioneOspite> {
               const SizedBox(height: 16),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                onPressed: _attesa ? null : _paga,
-                icon: _attesa
+                onPressed: _attesa || occupato ? null : () => unTocco(_paga),
+                icon: _attesa || occupato
                     ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.credit_card),
                 label: Text('${t.t('paga_con_carta')} · € $totale', style: const TextStyle(fontWeight: FontWeight.w700)),

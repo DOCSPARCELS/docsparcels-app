@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../servizi/api.dart';
 import '../stile.dart';
 import '../testi.dart';
+import '../widget/un_tocco.dart';
 import '../widget/barra.dart';
 import '../widget/pulsanti.dart';
 import 'testi_admin.dart';
@@ -27,7 +28,7 @@ class RichiestaPagamentoStaff extends StatefulWidget {
   State<RichiestaPagamentoStaff> createState() => _RichiestaPagamentoStaffState();
 }
 
-class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
+class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> with UnTocco<RichiestaPagamentoStaff> {
   Map<String, dynamic>? _opzioni;
   bool _attesa = false;
 
@@ -208,9 +209,9 @@ class _RichiestaPagamentoStaffState extends State<RichiestaPagamentoStaff> {
         if (richiedi) ...[
           PulsanteInRilievo(
             altezza: 44,
-            onPressed: _attesa ? null : _chiedi,
+            onPressed: _attesa || occupato ? null : () => unTocco(_chiedi),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              _attesa
+              _attesa || occupato
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.euro, size: 20),
               const SizedBox(width: 10),
@@ -249,7 +250,7 @@ class SchermataRegistraPagamento extends StatefulWidget {
   State<SchermataRegistraPagamento> createState() => _SchermataRegistraPagamentoState();
 }
 
-class _SchermataRegistraPagamentoState extends State<SchermataRegistraPagamento> {
+class _SchermataRegistraPagamentoState extends State<SchermataRegistraPagamento> with UnTocco<SchermataRegistraPagamento> {
   late DateTime _data;
   String? _modalita;
   String _filtro = '';
@@ -383,8 +384,8 @@ class _SchermataRegistraPagamentoState extends State<SchermataRegistraPagamento>
                 ),
               PulsanteInRilievo(
                 altezza: 48,
-                onPressed: _invio ? null : _salva,
-                child: _invio
+                onPressed: _invio || occupato ? null : () => unTocco(_salva),
+                child: _invio || occupato
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : Text(TestiAdmin.t('salva_pagamento')),
               ),
@@ -410,7 +411,7 @@ class SchermataRichiestaPagamento extends StatefulWidget {
   State<SchermataRichiestaPagamento> createState() => _SchermataRichiestaPagamentoState();
 }
 
-class _SchermataRichiestaPagamentoState extends State<SchermataRichiestaPagamento> {
+class _SchermataRichiestaPagamentoState extends State<SchermataRichiestaPagamento> with UnTocco<SchermataRichiestaPagamento> {
   static const _fornitori = [
     ('fabrick', 'Fabrick', 'carta_link'),
     ('mypos', 'myPOS', 'carta_link'),
@@ -612,8 +613,8 @@ class _SchermataRichiestaPagamentoState extends State<SchermataRichiestaPagament
           const SizedBox(height: 22),
           PulsanteInRilievo(
             altezza: 48,
-            onPressed: _invio ? null : _invia,
-            child: _invio
+            onPressed: _invio || occupato ? null : () => unTocco(_invia),
+            child: _invio || occupato
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : Text(TestiAdmin.t('invia_richiesta')),
           ),

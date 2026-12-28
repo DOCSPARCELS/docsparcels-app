@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../servizi/api.dart';
+import '../widget/un_tocco.dart';
 import '../widget/accordo_cap_citta.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
@@ -28,7 +29,7 @@ class SchermataCompletaRegistrazione extends StatefulWidget {
   State<SchermataCompletaRegistrazione> createState() => _SchermataCompletaRegistrazioneState();
 }
 
-class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegistrazione> {
+class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegistrazione> with UnTocco<SchermataCompletaRegistrazione> {
   late final _nome = TextEditingController(text: widget.nome);
   late final _cognome = TextEditingController(text: widget.cognome);
   final _email = TextEditingController();
@@ -346,8 +347,8 @@ class _SchermataCompletaRegistrazioneState extends State<SchermataCompletaRegist
               const SizedBox(height: 16),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                onPressed: _attesa ? null : _invia,
-                child: _attesa
+                onPressed: _attesa || occupato ? null : () => unTocco(_invia),
+                child: _attesa || occupato
                     ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(t.t('invia'), style: const TextStyle(fontWeight: FontWeight.w700)),
               ),

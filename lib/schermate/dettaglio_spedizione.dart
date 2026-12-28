@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
+import '../widget/un_tocco.dart';
 import '../widget/condividi_tracciamento.dart';
 import '../widget/elimina_spedizione.dart';
 import '../servizi/notifiche.dart';
@@ -46,7 +47,7 @@ class SchermataDettaglioSpedizione extends StatefulWidget {
   State<SchermataDettaglioSpedizione> createState() => _SchermataDettaglioSpedizioneState();
 }
 
-class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizione> {
+class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizione> with UnTocco<SchermataDettaglioSpedizione> {
   Map<String, dynamic>? _sped;
   List<Map<String, String>> _passaggi = [];
   List<Map<String, String>> _documenti = [];
@@ -461,7 +462,7 @@ class _SchermataDettaglioSpedizioneState extends State<SchermataDettaglioSpedizi
               ),
               icon: const Icon(Icons.payment, size: 20),
               label: Text('${t.t('paga')} ${SchermataProfiloState.euro((_daPagare!['importo'] as num?) ?? 0, t.lingua)}'),
-              onPressed: _paga,
+              onPressed: occupato ? null : () => unTocco(_paga),
             ),
           ),
         if (s['ruolo'] == 'mittente')

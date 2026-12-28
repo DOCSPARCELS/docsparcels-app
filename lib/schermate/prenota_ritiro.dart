@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../admin/per_cliente.dart' show SchermataSceltaCliente;
 import '../admin/testi_admin.dart';
 import '../servizi/api.dart';
+import '../widget/un_tocco.dart';
 import '../widget/primo_mancante.dart';
 import '../stile.dart';
 import '../widget/calendario_ritiro.dart';
@@ -50,7 +51,7 @@ class _Collo {
   }
 }
 
-class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
+class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> with UnTocco<SchermataPrenotaRitiro> {
   bool _attesa = true;
   bool _invio = false;
   String? _errore;
@@ -660,8 +661,8 @@ class _SchermataPrenotaRitiroState extends State<SchermataPrenotaRitiro> {
                   ],
                   const SizedBox(height: 20),
                   ElevatedButton(
-                    onPressed: _invio ? null : _invia,
-                    child: _invio
+                    onPressed: _invio || occupato ? null : () => unTocco(_invia),
+                    child: _invio || occupato
                         ? const SizedBox(
                             width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : Text(widget.vettoriStaff != null ? TestiAdmin.t('salva_ritiro') : t.t('chiedi_ritiro')),
