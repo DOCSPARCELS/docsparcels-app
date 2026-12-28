@@ -163,6 +163,11 @@ const _serviziPoint = {14, 810, 811, 812, 813, 814};
 class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
   int _passo = 0;
   bool _attesa = true;
+  // Nota 739 V2: un tocco, un passo. _occupato si accende al tocco, prima di controlli e
+  // chiamate al server: un secondo tocco mentre il primo lavora non parte (prima «Avanti» si
+  // spegneva solo dopo il controllo del server, e un doppio tocco saltava la pagina dei colli)
+  bool _occupato = false;
+  bool get _impegnato => _attesa || _occupato;
   String? _errore;
   Set<String> _mancanti = {};
 
@@ -684,6 +689,13 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
             if (_imballaggi.isNotEmpty && _colli[i].imballaggio == null) 'imballaggio_$i',
           for (var i = 0; i < _colli.length; i++)
             if (_numero(_colli[i].peso) <= 0) 'peso_$i',
+          // Nota 739 V2: anche le misure, come chiede il server prima di accettare la richiesta
+          // (nota 739 punto 1): prima l'app le lasciava vuote e il server la rifiutava
+          for (var i = 0; i < _colli.length; i++) ...[
+            if (_numero(_colli[i].lunghezza) <= 0) 'lunghezza_$i',
+            if (_numero(_colli[i].larghezza) <= 0) 'larghezza_$i',
+            if (_numero(_colli[i].altezza) <= 0) 'altezza_$i',
+          ],
           if (_descrizione.text.trim().isEmpty) 'descrizione',
           if (_residenziale == null && _puntoDestinazione == null) 'residenziale', // nota 453
         };
@@ -1007,6 +1019,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       _passo = vecchio;
       if (errore != null) {
         final mancanti = _mancanti;
+        // Nota 739 V2: il cliente torna alla pagina nel percorso di sempre (con «Avanti», nella
+        // sua lingua: «Torna al riepilogo» e' dello staff), coi campi mancanti in rosso
+        if (!Api.staff) {
+          _apriPaginaMancante(passo, errore, mancanti);
+          return false;
+        }
         _vaiASezione(passo).then((_) {
           if (mounted) {
             setState(() {
@@ -1021,13 +1039,33 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     return true;
   }
 
+  /// Nota 739 V2 (cliente): manca qualcosa al momento dell'invio -> la pagina [passo] coi campi
+  /// [mancanti] in rosso e il messaggio [errore]; per i servizi si ricalcolano se mancano
+  Future<void> _apriPaginaMancante(int passo, String? errore, Set<String> mancanti) async {
+    setState(() {
+      _dalRiepilogo = false;
+      _passo = passo;
+      _errore = errore;
+      _mancanti = passo < 3 ? mancanti : {};
+    });
+    if (passo == 3 && _servizi == null) {
+      setState(() => _attesa = true);
+      try {
+        await _calcola();
+      } finally {
+        if (mounted) setState(() => _attesa = false);
+      }
+    }
+    if (mounted && _errore != null) mostraPrimoMancante(context);
+  }
+
   /// Nota 632: nel riepilogo dello staff ogni parte si tocca per correggerla, con la matita verde
   /// e «Tocca per modificare» in basso a destra, come nella scheda della spedizione
   Widget _toccabile(int passo, Widget figlio) {
     if (!Api.staff || _solaLettura != null) return figlio;
     return InkWell(
       borderRadius: Stile.angoli,
-      onTap: () => _vaiASezione(passo),
+      onTap: _impegnato ? null : () => _vaiASezione(passo),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         figlio,
         Padding(
@@ -1042,17 +1080,44 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     );
   }
 
+  /// Nota 739 V2: esegue l'azione di un pulsante una volta sola. Il pulsante si spegne subito
+  /// (con la clessidra) e si riaccende sempre alla fine, anche con un errore, un avviso chiuso o
+  /// la rete che cade
+  Future<void> _unTocco(Future<void> Function() azione) async {
+    if (_impegnato) return;
+    setState(() => _occupato = true);
+    try {
+      await azione();
+    } on ErroreApi catch (e) {
+      if (mounted) setState(() => _attesa = false);
+      await _gestisciErrore(e);
+    } catch (e) {
+      debugPrint('❌ Azione non riuscita: $e');
+      if (mounted) {
+        setState(() {
+          _attesa = false;
+          _errore = _t.t('errore_rete');
+        });
+      }
+    } finally {
+      _occupato = false;
+      if (mounted) setState(() {});
+    }
+  }
+
   Future<void> _avanti() async {
     FocusScope.of(context).unfocus();
+    // Nota 739 V2: il passo controllato all'inizio e' quello che si salva e si lascia
+    final passo = _passo;
     // Nota 461 V3: servizio con il punto ma senza punto scelto: si apre la lista invece dell'errore
-    if (_passo == 3 && _servizio != null && _ruoloPuntoMancante() != null) {
+    if (passo == 3 && _servizio != null && _ruoloPuntoMancante() != null) {
       await _apriPuntoMancante();
       if (!mounted || _ruoloPuntoMancante() != null) return;
     }
-    if (!await _passoValido()) return;
+    if (!await _passoValido() || _passo != passo) return;
     // Nota 617 V3 (staff): senza una card toccata vale quella «Scelta» del box (la piu' economica):
     // la si porta nel riepilogo, cosi' Salva la tiene nella bozza e Genera usa quella
-    if (Api.staff && _passo == 3 && _fornitorePreventivo == null) {
+    if (Api.staff && passo == 3 && _fornitorePreventivo == null) {
       final predefinita = _cardPredefinita();
       if (predefinita != null) _scegliFornitoreNuova(predefinita);
     }
@@ -1064,8 +1129,8 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       setState(() => _attesa = false);
       return;
     }
-    if (_passo == 0 || _passo == 1) await _salvaInRubricaSeServe(_passo == 0 ? _mitt : _dest);
-    if (_passo == 2) {
+    if (passo == 0 || passo == 1) await _salvaInRubricaSeServe(passo == 0 ? _mitt : _dest);
+    if (passo == 2) {
       // Nota 461 V3: la tariffa si ricalcola sempre. Se tratta e colli sono quelli di prima e il
       // servizio c'e' ancora, servizio e punti restano; se no si tolgono e, se c'era un punto,
       // un messaggio spiega perche' (mai in silenzio)
@@ -1110,12 +1175,12 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
     }
     // Nota 510 V10: lo staff non paga per il cliente: niente passo del pagamento
-    if (_passo == 4 && !Api.staff) await _caricaPagamento();
+    if (passo == 4 && !Api.staff) await _caricaPagamento();
     if (!mounted) return;
     setState(() {
       _attesa = false;
-      if (_errore == null) {
-        _passo++;
+      if (_errore == null && _passo == passo) {
+        _passo = passo + 1;
         _mancanti = {};
         // nota 373 V17: destinatario gia' compilato (rubrica, preventivo, bozza) -> mancanti subito in rosso
         if (_passo == 1 && _compilata(_dest)) _mancanti = _controllaSezione('dest', _dest);
@@ -1319,8 +1384,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
 
   Future<void> _invia() async {
     final t = _t;
-    // Nota 632: dal riepilogo (anche di una bozza riaperta) ogni sezione deve essere completa
-    if (Api.staff && !_sezioniComplete()) return;
+    // Nota 632: dal riepilogo (anche di una bozza riaperta) ogni sezione deve essere completa.
+    // Nota 739 V2: anche per il cliente (spedizione nuova, bozza ripresa, preventivo, percorso
+    // rapido): se manca qualcosa si apre la pagina giusta coi campi in rosso
+    if (!_sezioniComplete()) return;
     // Nota 617 V3: anche prima di inviare o generare (percorso rapido dal preventivo e bozze
     // riaperte non passano dal destinatario)
     if (!await _cellulariOk()) return;
@@ -1395,6 +1462,15 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       }
       if (e.corpo?['data_non_valida'] == true || e.corpo?['ritiro_incompleto'] == true) {
         await _dataNonPiuValida(ritiro: e.corpo?['ritiro_incompleto'] == true);
+      }
+      // Nota 739 V2: il server ha rifiutato la richiesta coi colli incompleti (nota 739 punto 1):
+      // si torna alla pagina dei colli, col messaggio del server che dice cosa manca
+      if (e.corpo?['colli_incompleti'] == true && mounted) {
+        setState(() {
+          _passo = 2;
+          _dalRiepilogo = Api.staff; // il cliente prosegue con «Avanti», lo staff torna al riepilogo
+          _controllaPasso(); // i campi mancanti che l'app riconosce, in rosso
+        });
       }
       await _gestisciErrore(e);
     } finally {
@@ -2077,11 +2153,11 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                 Row(children: [
                   Expanded(child: _campoNumero(_colli[i].peso, t.t('peso_kg_breve'), 'peso_$i')),
                   const SizedBox(width: 8),
-                  Expanded(child: _campoNumero(_colli[i].lunghezza, t.t('lung_cm'), '')),
+                  Expanded(child: _campoNumero(_colli[i].lunghezza, t.t('lung_cm'), 'lunghezza_$i')),
                   const SizedBox(width: 8),
-                  Expanded(child: _campoNumero(_colli[i].larghezza, t.t('larg_cm'), '')),
+                  Expanded(child: _campoNumero(_colli[i].larghezza, t.t('larg_cm'), 'larghezza_$i')),
                   const SizedBox(width: 8),
-                  Expanded(child: _campoNumero(_colli[i].altezza, t.t('alt_cm'), '')),
+                  Expanded(child: _campoNumero(_colli[i].altezza, t.t('alt_cm'), 'altezza_$i')),
                 ]),
               ]),
             ),
@@ -2584,7 +2660,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
           sottotitolo: scrittaServizio(s, _t.t),
           tempo: s['tempo_consegna'] as String?,
           testoSpedisci: t.t('spedisci'),
-          onSpedisci: _attesa ? null : _avanti,
+          onSpedisci: _impegnato ? null : () => _unTocco(_avanti),
         ),
       if (id != null && _serviziPoint.contains(id)) ...[
         const SizedBox(height: 8),
@@ -2627,7 +2703,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     if (punto == null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: _pulsanteBordo(etichetta, _attesa ? null : scegli, icona: Icons.place),
+        child: _pulsanteBordo(etichetta, _impegnato ? null : scegli, icona: Icons.place),
       );
     }
     const viola = Color(0xFF8E7CC3);
@@ -2637,7 +2713,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
-        onTap: _attesa ? null : scegli,
+        onTap: _impegnato ? null : scegli,
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -2661,7 +2737,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
               tooltip: _t.t('togli_punto'),
               visualDensity: VisualDensity.compact,
               icon: Icon(Icons.close, color: Stile.grigio, size: 18),
-              onPressed: _attesa ? null : togli,
+              onPressed: _impegnato ? null : togli,
             ),
           ]),
         ),
@@ -2748,7 +2824,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
         const SizedBox(height: 8),
         // Nota 617 V3: lo staff col corriere gia' scelto vede subito i punti qui sotto
         if (!Api.staff || _vettoreScelto() == null)
-          _pulsanteBordo(t.t('vedi_punti_vicini'), _attesa ? null : _mostraPuntiVicini, icona: Icons.place_outlined),
+          _pulsanteBordo(t.t('vedi_punti_vicini'), _impegnato ? null : _mostraPuntiVicini, icona: Icons.place_outlined),
       ],
       if (Api.staff) _puntiDropStaff(), // nota 617 V3
       if (_ritiro == true) ...[
@@ -3095,9 +3171,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
       canPop: _passo == 0 && !_dalRiepilogo,
       onPopInvokedWithResult: (fatto, _) {
         // Nota 632: entrati dal riepilogo, la freccia torna al riepilogo (con i controlli)
-        if (!fatto && _dalRiepilogo && !_attesa) {
-          _tornaAlRiepilogo();
-        } else if (!fatto && _passo > 0 && !_attesa) {
+        if (!fatto && _dalRiepilogo && !_impegnato) {
+          _unTocco(_tornaAlRiepilogo);
+        } else if (!fatto && _passo > 0 && !_impegnato) {
           _indietro();
         }
       },
@@ -3156,7 +3232,7 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                                   tooltip: t.t('scegli_da_rubrica'),
                                   iconSize: 28,
                                   icon: const Icon(Icons.people, color: Stile.verde),
-                                  onPressed: _attesa ? null : () => _scegliDaRubrica(_passo == 0 ? _mitt : _dest),
+                                  onPressed: _impegnato ? null : () => _scegliDaRubrica(_passo == 0 ? _mitt : _dest),
                                 ),
                             ]),
                           ),
@@ -3174,9 +3250,9 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                       child: _dalRiepilogo && !ultimo
                           // Nota 632: entrati da una sezione del riepilogo, si torna li'
                           ? PulsanteInRilievo(
-                              onPressed: _attesa ? null : _tornaAlRiepilogo,
+                              onPressed: _impegnato ? null : () => _unTocco(_tornaAlRiepilogo),
                               altezza: 46,
-                              child: _attesa
+                              child: _impegnato
                                   ? const SizedBox(
                                       height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                   : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -3190,13 +3266,13 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                         // Nota 632: nel riepilogo dello staff niente «Indietro» (c'e' la freccia in alto)
                         if (_passo > 0 && !(ultimo && Api.staff)) ...[
                           Expanded(
-                            child: _pulsanteBordo(t.t('indietro'), _attesa ? null : _indietro),
+                            child: _pulsanteBordo(t.t('indietro'), _impegnato ? null : _indietro),
                           ),
                           if (_passo != 3 || Api.staff) const SizedBox(width: 12),
                         ],
                         // Nota 617 V3: nel riepilogo dello staff tre pulsanti, Indietro · Salva · Genera
                         if (ultimo && Api.staff) ...[
-                          Expanded(child: _pulsanteBordo(TestiAdmin.t('salva'), _attesa ? null : _salvaInBozzaStaff)),
+                          Expanded(child: _pulsanteBordo(TestiAdmin.t('salva'), _impegnato ? null : () => _unTocco(_salvaInBozzaStaff))),
                           const SizedBox(width: 12),
                         ],
                         // Nota 434 V50 V35: «Avanti» e «Invia la richiesta» verdi in rilievo.
@@ -3204,10 +3280,10 @@ class _SchermataNuovaSpedizioneState extends State<SchermataNuovaSpedizione> {
                         if (_passo != 3 || Api.staff)
                         Expanded(
                           child: PulsanteInRilievo(
-                            onPressed: _attesa ? null : (ultimo ? _invia : _avanti),
+                            onPressed: _impegnato ? null : () => _unTocco(ultimo ? _invia : _avanti),
                             altezza: 46,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: _attesa
+                            child: _impegnato
                                 ? const SizedBox(
                                     height: 20,
                                     width: 20,
